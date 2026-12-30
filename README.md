@@ -1,0 +1,99 @@
+# trips
+
+A [personal-hub](https://github.com/tkotosz/personal-hub) app built with the
+[Turnout](https://turnout.readthedocs.io/) framework: the owner's trips of several days, each on one page with its
+days, activities, places, weather and photos.
+
+- **A trip is a name and its days.** The owner may write a text about it, a title and a note for each day, and a
+  caption under a photo; choose the photos and the cover; and leave out an activity.
+- **What is kept** is only that. The activities and the photos are asked from the services `activities` and `photos`
+  each time a trip is opened, so a new name or a new photo shows at once.
+- **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `trips`, `trip(id)` (everything its page shows, in
+  one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `captionTripPhoto`,
+  `leaveOutTripActivity`, `removeTrip`.
+- **No events:** it publishes and consumes none, so there is no outbox and no broker connection.
+- `GET /health`, `GET /metrics` (`trips_trips`, `trips_recordings`); JSON logs, traces, migrations in the `-migrate`
+  container, as personal-hub's service contract asks. Kept in its own database.
+- **Failed runs** kept to replay, a span for every Turnout run and stage, `runId` in the log line
+  of a step that threw: see below.
+
+## How a day is made
+
+- **Which day:** by the trip's own time zone, set when it is made. An activity belongs to the day it started, a photo
+  to the day it was taken.
+- **Its title, sport and weather** are those of its longest activity, the title until the owner writes one. A day
+  without an activity has none of them.
+- **Its numbers** add up all its activities. Virtual rides are never part of a trip.
+- **New towns and summits** are those the service activities knows as reached for the first time.
+- **Photos:** the hub suggests up to six a day, evenly from what was taken at least two minutes apart, without videos.
+  It suggests again when a day has other photos than before, until the owner chooses. This happens when the trip is
+  opened, as nobody tells this service that new photos came.
+- **Large pictures** are asked for when photos are suggested or chosen. The service photos makes them in the
+  background.
+- **A photo without a position** is put where the activity was at that time. Outside an activity it is in the day, but
+  not on the map. One that no longer exists is left out.
+- **The heights** of an activity (100 places, the same distance apart) and its places by time are read from its
+  recording once and kept, until the activity has another recording. While a recording cannot be read, the trip is
+  shown without its heights.
+
+Changes to a trip wait for each other (a lock on its row), so two at once never undo each other.
+
+## Failed runs
+
+A run where a step threw (a request, a command, a use case run from a resolver) is kept as a file
+in `var/traces/`, on the volume `trips-traces` (it lasts across versions). Only the failed runs,
+without values (requests and data may be personal): what ran, on which rail, how long, and what
+threw where. At most 200 a pipeline, the oldest removed first. The tests keep none. Every run and stage is also a span in the
+traces (`tkotosz/turnout-opentelemetry`), inside the request's span.
+
+The log line of a step that threw names its run (`runId` beside `traceId`);
+so does its span in the monitoring (`turnout.run_id`). The run's file is
+`var/traces/<pipeline>/<runId>.json`, its pipeline's document in `var/traces/_pipelines/`.
+
+To replay one, copy the pipeline's folder and `_pipelines/` from where it runs (personal-hub's
+`bin/run-fetch trips <run id>` does, and prints the folder), then, here, on the host:
+
+```sh
+vendor/bin/turnout view --traces <that folder>   # on boards, in the browser
+vendor/bin/turnout run <run id> --traces <that folder>   # as text
+```
+
+In a running container: `vendor/bin/turnout runs --failed`.
+
+## Working on it
+
+```sh
+make test      # Behat and PHPUnit, with a PostgreSQL of their own
+make lint      # PHPStan (level max, the layers) and PHPCS
+```
+
+They need only Docker. To run a checkout on a local personal-hub: `make dev service=trips` there; its
+`make contract-verify` checks the service with the others.
+
+## The image
+
+`tkotosz/personal-hub-trips:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`,
+`/health`, `/metrics`.
+
+| Setting | What it is |
+|---|---|
+| `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database` |
+| `SERVICE_TOKEN` | This service's token for the platform's other services |
+| `ACTIVITIES_URL` | The admin subgraph of `activities`; empty: `http://activities:8080/graphql/admin` |
+| `PHOTOS_URL` | The admin subgraph of `photos`, 1.2.0 or later; empty: `http://photos:8080/graphql/admin` |
+| `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
+
+| Command | When |
+|---|---|
+| (the image's own) | The HTTP server |
+| `vendor/bin/turnout db:migrate` | Once before each new version starts |
+
+It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-traces` on the hub.
+
+## Layout and tests
+
+As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/` (`ShowTrip`, `CreateTrip`,
+`ChoosePhotos`, …), `src/Infrastructure/` (PostgreSQL, the platform's services, in memory), and the ways in:
+`src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`). The five kinds of tests: `features/` (Behat),
+`tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`. Every trip in them is
+invented.

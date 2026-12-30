@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Hub;
+
+use App\Domain\HubId;
+use App\Domain\Photo;
+use App\Domain\Photos;
+use App\Domain\Position;
+use App\Domain\SourceUnavailable;
+use App\Domain\Span;
+use App\Infrastructure\Json;
+use RuntimeException;
+
+use function Safe\json_encode;
+
+/** The photos from the platform's service `photos`, over its admin subgraph. */
+final readonly class HubPhotos implements Photos
+{
+    /** What it gives, and makes, at once. */
+    private const int AT_ONCE = 50;
+    private const string FIELDS = 'id takenAt kind position { latitude longitude } width height';
+    private const string PHOTOS = 'query ($from: DateTime, $to: DateTime, $after: String) {'
+        . ' photos(first: 100, after: $after, filter: { from: $from, to: $to }) {'
+        . ' nodes { ' . self::FIELDS . ' } pageInfo { hasNextPage endCursor } } }';
+    private const string LARGE = 'mutation ($photoIds: [ID!]!) {'
+        . ' makeLargePictures(input: { photoIds: $photoIds }) { userErrors { code } } }';
+
+    public function __construct(private Subgraph $photos)
+    {
+    }
+
+    public function in(Span $span): array
+    {
+        try {
+            $photos = [];
+            $after = null;
+            do {
+                $page = $this->photos->ask(self::PHOTOS, [
+                    'from' => WireTime::write($span->from),
+                    'to' => WireTime::write($span->to),
+                    'after' => $after,
+                ])->in('photos');
+                $photos = [...$photos, ...array_map(self::photo(...), $page->list('nodes'))];
+                $more = $page->in('pageInfo');
+                $after = $more->isTrue('hasNextPage') ? $more->text('endCursor') : null;
+            } while ($after !== null);
+        } catch (RuntimeException $exception) {
+            throw self::unavailable($exception);
+        }
+
+        // the service gives the latest first
+        return array_reverse($photos);
+    }
+
+    public function count(array $spans): array
+    {
+        $counts = [];
+        foreach ($spans as $number => $span) {
+            $filter = sprintf(
+                '{ from: %s, to: %s }',
+                json_encode(WireTime::write($span->from)),
+                json_encode(WireTime::write($span->to)),
+            );
+            $counts[] = "s$number: photos(first: 1, filter: $filter) { totalCount }";
+        }
+        if ($counts === []) {
+            return [];
+        }
+        try {
+            $answer = $this->photos->ask('{ ' . implode(' ', $counts) . ' }');
+
+            return array_map(
+                static fn (int $number): int => (int) $answer->in("s$number")->number('totalCount'),
+                array_keys($spans),
+            );
+        } catch (RuntimeException $exception) {
+            throw self::unavailable($exception);
+        }
+    }
+
+    public function of(array $ids): array
+    {
+        $photos = [];
+        try {
+            foreach (array_chunk($ids, self::AT_ONCE) as $some) {
+                $answer = $this->photos->ask('{ ' . implode(' ', array_map(
+                    static fn (int $number, HubId $id): string => "p$number: photo(id: "
+                        . json_encode($id->asString()) . ') { ' . self::FIELDS . ' large { id } thumbnail }',
+                    array_keys($some),
+                    $some,
+                )) . ' }');
+                foreach ($some as $number => $id) {
+                    // null: it no longer exists
+                    if ($answer->has("p$number")) {
+                        $photos[$id->asString()] = self::photo($answer->in("p$number"));
+                    }
+                }
+            }
+        } catch (RuntimeException $exception) {
+            throw self::unavailable($exception);
+        }
+
+        return $photos;
+    }
+
+    public function wantLarge(array $ids): void
+    {
+        try {
+            foreach (array_chunk($ids, self::AT_ONCE) as $some) {
+                $answer = $this->photos->ask(self::LARGE, [
+                    'photoIds' => array_map(static fn (HubId $id): string => $id->asString(), $some),
+                ])->in('makeLargePictures');
+                foreach ($answer->list('userErrors') as $error) {
+                    throw new RuntimeException('It makes no large pictures: ' . $error->text('code'));
+                }
+            }
+        } catch (RuntimeException $exception) {
+            throw self::unavailable($exception);
+        }
+    }
+
+    private static function photo(Json $photo): Photo
+    {
+        return new Photo(
+            HubId::fromTrusted($photo->text('id')),
+            WireTime::read($photo->text('takenAt')),
+            $photo->text('kind') === 'VIDEO',
+            $photo->has('position') ? Position::fromTrusted(
+                $photo->in('position')->number('latitude'),
+                $photo->in('position')->number('longitude'),
+            ) : null,
+            $photo->has('width') ? (int) $photo->number('width') : null,
+            $photo->has('height') ? (int) $photo->number('height') : null,
+            $photo->has('large') ? $photo->in('large')->text('id') : null,
+            $photo->has('thumbnail') ? $photo->text('thumbnail') : null,
+        );
+    }
+
+    private static function unavailable(RuntimeException $exception): SourceUnavailable
+    {
+        return new SourceUnavailable('The service photos did not answer as expected.', $exception);
+    }
+}

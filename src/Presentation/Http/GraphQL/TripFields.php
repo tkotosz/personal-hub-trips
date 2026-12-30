@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Presentation\Http\GraphQL;
+
+use App\Application\ShowTrip\ReadModel\ShownActivity;
+use App\Application\ShowTrip\ReadModel\ShownDay;
+use App\Application\ShowTrip\ReadModel\ShownPhoto;
+use App\Application\ShowTrip\ReadModel\ShownTrip;
+use App\Domain\Activity;
+use App\Domain\Photo;
+use App\Domain\SummitReached;
+use App\Domain\TownReached;
+use App\Domain\Weather;
+use DateTimeImmutable;
+use DateTimeZone;
+
+/** A trip's page as the schema's type `Trip`. */
+final readonly class TripFields
+{
+    /** @return array<string, mixed> */
+    public function trip(ShownTrip $shown): array
+    {
+        $trip = $shown->trip;
+
+        return [
+            'id' => $trip->id->asString(),
+            'name' => $trip->name->asString(),
+            'from' => $trip->period->first()->asString(),
+            'to' => $trip->period->last()->asString(),
+            'timeZone' => $trip->zone->asString(),
+            'text' => $trip->text->orNull(),
+            'cover' => $shown->cover === null ? null : self::photo($shown->cover),
+            'days' => array_map(self::day(...), array_keys($shown->days), $shown->days),
+            'distanceMeters' => $shown->distanceMeters(),
+            'durationSeconds' => $shown->durationSeconds(),
+            'elevationGainMeters' => $shown->elevationGainMeters(),
+            'newTownCount' => $shown->newTowns(),
+            'newSummitCount' => $shown->newSummits(),
+        ];
+    }
+
+    /** @return array{thumbnail: ?string, large: ?array{id: string}} */
+    public static function pictures(Photo $photo): array
+    {
+        return [
+            'thumbnail' => $photo->thumbnail,
+            'large' => $photo->largeFile === null ? null : ['id' => $photo->largeFile],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function day(int $index, ShownDay $day): array
+    {
+        $longest = $day->longest();
+
+        return [
+            'number' => $index + 1,
+            'day' => $day->day->asString(),
+            'startsAt' => self::time($day->span->from),
+            'endsAt' => self::time($day->span->to),
+            'title' => $day->title(),
+            'ownTitle' => $day->ownTitle->orNull(),
+            'note' => $day->note->orNull(),
+            'activities' => array_map(self::activity(...), $day->activities),
+            'leftOut' => array_map(static fn (Activity $activity): array => [
+                'id' => $activity->id->asString(),
+                'sport' => $activity->sport,
+                'name' => $activity->name,
+                'distanceMeters' => $activity->distanceMeters,
+            ], $day->leftOut),
+            'sport' => $longest?->sport,
+            'distanceMeters' => $day->distanceMeters(),
+            'durationSeconds' => $day->durationSeconds(),
+            'elevationGainMeters' => $day->elevationGainMeters(),
+            'weather' => $longest?->weather === null ? null : self::weather($longest->weather),
+            'towns' => array_map(static fn (TownReached $town): array => [
+                'name' => $town->name,
+                'country' => $town->country,
+                'isFirst' => $town->isFirst,
+            ], $day->towns()),
+            'summits' => array_map(static fn (SummitReached $summit): array => [
+                'name' => $summit->name,
+                'isPass' => $summit->isPass,
+                'elevationMeters' => $summit->elevationMeters,
+                'latitude' => $summit->position->latitude,
+                'longitude' => $summit->position->longitude,
+                'isFirst' => $summit->isFirst,
+            ], $day->summits()),
+            'photos' => array_map(self::photo(...), $day->photos),
+            'photoCount' => $day->photoCount,
+            'arePhotosChosen' => $day->arePhotosChosen,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function activity(ShownActivity $shown): array
+    {
+        $activity = $shown->activity;
+
+        return [
+            'id' => $activity->id->asString(),
+            'sport' => $activity->sport,
+            'name' => $activity->name,
+            'startedAt' => self::time($activity->startedAt),
+            'durationSeconds' => $activity->durationSeconds,
+            'distanceMeters' => $activity->distanceMeters,
+            'elevationGainMeters' => $activity->elevationGainMeters,
+            'route' => $activity->route,
+            'heights' => $shown->heights,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function photo(ShownPhoto $shown): array
+    {
+        return [
+            'id' => $shown->photo->id->asString(),
+            'takenAt' => self::time($shown->photo->takenAt),
+            'isVideo' => $shown->photo->isVideo,
+            'caption' => $shown->caption->orNull(),
+            'position' => $shown->place === null ? null : [
+                'latitude' => $shown->place->latitude,
+                'longitude' => $shown->place->longitude,
+            ],
+            'width' => $shown->photo->width,
+            'height' => $shown->photo->height,
+            ...self::pictures($shown->photo),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function weather(Weather $weather): array
+    {
+        return [
+            'temperatureCelsius' => $weather->temperatureCelsius,
+            'lowestCelsius' => $weather->lowestCelsius,
+            'highestCelsius' => $weather->highestCelsius,
+            'feelsLikeCelsius' => $weather->feelsLikeCelsius,
+            'sky' => $weather->sky->value,
+            'daylight' => $weather->daylight,
+            'wind' => [
+                'metersPerSecond' => $weather->windMetersPerSecond,
+                'gustsMetersPerSecond' => $weather->gustsMetersPerSecond,
+                'directionDegrees' => $weather->windDirectionDegrees,
+            ],
+        ];
+    }
+
+    private static function time(DateTimeImmutable $time): string
+    {
+        return $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z');
+    }
+}

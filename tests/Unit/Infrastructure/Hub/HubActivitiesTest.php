@@ -1,0 +1,156 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Infrastructure\Hub;
+
+use App\Domain\Activity;
+use App\Domain\HubId;
+use App\Domain\Position;
+use App\Domain\Recording;
+use App\Domain\Sky;
+use App\Domain\SourceUnavailable;
+use App\Domain\Span;
+use App\Domain\SummitReached;
+use App\Domain\TownReached;
+use App\Domain\Weather;
+use App\Infrastructure\Hub\HubActivities;
+use App\Tests\Support\FakeService;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Safe\DateTimeImmutable;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+/** The activities read from the answers of their service. */
+final class HubActivitiesTest extends TestCase
+{
+    public function testThoseOfATimePageByPageTheFirstOneFirst(): void
+    {
+        $bare = [
+            'sport' => 'cycling',
+            'name' => 'Ride',
+            'startedAt' => '2026-05-01T18:00:00.000Z',
+            'durationSeconds' => 600,
+            'distanceMeters' => 4000,
+            'elevationGainMeters' => null,
+            'route' => null,
+            'weather' => null,
+            'towns' => [],
+            'summits' => [],
+        ];
+        $service = new FakeService(
+            ['activities' => [
+                'nodes' => [['id' => 'a3', ...$bare], ['id' => 'a2', ...$bare]],
+                'pageInfo' => ['hasNextPage' => true, 'endCursor' => 'next'],
+            ]],
+            ['activities' => [
+                'nodes' => [[
+                    'id' => 'a1',
+                    'sport' => 'hiking',
+                    'name' => 'Over Blue Hill',
+                    'startedAt' => '2026-05-01T09:00:00.000Z',
+                    'durationSeconds' => 7200,
+                    'distanceMeters' => 9000.5,
+                    'elevationGainMeters' => 400,
+                    'route' => ['_p~iF~ps|U_ulLnnqC'],
+                    'weather' => [
+                        'temperatureCelsius' => 14,
+                        'lowestCelsius' => 10.5,
+                        'highestCelsius' => 16.5,
+                        'feelsLikeCelsius' => 12,
+                        'sky' => 'PURPLE',
+                        'daylight' => true,
+                        'wind' => ['metersPerSecond' => 4, 'gustsMetersPerSecond' => 9.5, 'directionDegrees' => 270],
+                    ],
+                    'towns' => [
+                        ['isFirst' => true, 'town' => ['id' => 'relation/1', 'name' => 'Northtown', 'country' => 'XW']],
+                    ],
+                    'summits' => [['isFirst' => false, 'summit' => [
+                        'id' => 'node/1',
+                        'name' => 'Low Gap',
+                        'kind' => 'PASS',
+                        'elevationMeters' => null,
+                        'latitude' => 10.5,
+                        'longitude' => 20,
+                    ]]],
+                ]],
+                'pageInfo' => ['hasNextPage' => false, 'endCursor' => 'last'],
+            ]],
+        );
+
+        $activities = new HubActivities($service->subgraph())->in(new Span(
+            new DateTimeImmutable('2026-05-01T00:00:00+01:00'),
+            new DateTimeImmutable('2026-05-02T00:00:00+01:00'),
+        ));
+
+        self::assertSame(['a1', 'a2', 'a3'], array_map(
+            static fn (Activity $activity): string => $activity->id->asString(),
+            $activities,
+        ));
+        self::assertEquals(new Activity(
+            HubId::fromTrusted('a1'),
+            'hiking',
+            'Over Blue Hill',
+            new DateTimeImmutable('2026-05-01T09:00:00Z'),
+            7200,
+            9000.5,
+            400.0,
+            ['_p~iF~ps|U_ulLnnqC'],
+            new Weather(14.0, 10.5, 16.5, 12.0, Sky::Unknown, true, 4.0, 9.5, 270),
+            [new TownReached('relation/1', 'Northtown', 'XW', true)],
+            [new SummitReached('node/1', 'Low Gap', true, null, Position::fromTrusted(10.5, 20.0), false)],
+        ), $activities[0]);
+        self::assertNull($activities[1]->weather);
+        self::assertSame([], $activities[1]->route);
+        self::assertSame(
+            ['from' => '2026-04-30T23:00:00.000Z', 'to' => '2026-05-01T23:00:00.000Z', 'after' => 'next'],
+            $service->variables(1),
+        );
+        self::assertStringContainsString('Bearer secret', $service->headers(0));
+    }
+
+    public function testRecordings(): void
+    {
+        $point = static fn (string $time, ?float $latitude, ?float $elevation): array => [
+            'time' => "2026-05-01T$time:00.000Z",
+            'latitude' => $latitude,
+            'longitude' => $latitude,
+            'elevationMeters' => $elevation,
+        ];
+        $service = new FakeService(
+            ['activity' => ['track' => ['points' => [
+                $point('09:00', 10, 100),
+                $point('09:30', null, null),
+                $point('10:00', 11, 200),
+            ]]]],
+            ['activity' => ['track' => null]],
+            ['activity' => null],
+        );
+        $ids = array_map(HubId::fromTrusted(...), ['a1', 'a2', 'a3']);
+
+        $recordings = new HubActivities($service->subgraph())->recordings($ids);
+
+        self::assertCount(2, $recordings['a1']->places ?? []);
+        self::assertSame(200, $recordings['a1']->heights[99] ?? null);
+        self::assertEquals(Recording::of([]), $recordings['a2'] ?? null);
+        self::assertEquals(Recording::of([]), $recordings['a3'] ?? null);
+        self::assertSame(['id' => 'a1'], $service->variables(0));
+    }
+
+    /** @return iterable<string, array{MockResponse}> */
+    public static function failures(): iterable
+    {
+        yield 'down' => [new MockResponse('', ['http_code' => 502])];
+        yield 'an error' => [new MockResponse('{"errors": [{"message": "No"}], "data": null}')];
+        yield 'something else' => [new MockResponse('{"data": {"activities": {"nodes": [{"id": 1}]}}}')];
+    }
+
+    #[DataProvider('failures')]
+    public function testAnAnswerThatIsNoneIsUnavailable(MockResponse $answer): void
+    {
+        $activities = new HubActivities(FakeService::answering($answer));
+        $this->expectException(SourceUnavailable::class);
+
+        $activities->in(new Span(new DateTimeImmutable('2026-05-01'), new DateTimeImmutable('2026-05-02')));
+    }
+}

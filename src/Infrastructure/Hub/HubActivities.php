@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Hub;
+
+use App\Domain\Activities;
+use App\Domain\Activity;
+use App\Domain\HubId;
+use App\Domain\Position;
+use App\Domain\Recording;
+use App\Domain\Sky;
+use App\Domain\SourceUnavailable;
+use App\Domain\Span;
+use App\Domain\SummitReached;
+use App\Domain\TownReached;
+use App\Domain\TrackPoint;
+use App\Domain\Weather;
+use App\Infrastructure\Json;
+use RuntimeException;
+
+/** The activities from the platform's service `activities`, over its admin subgraph. */
+final readonly class HubActivities implements Activities
+{
+    private const string ACTIVITIES = 'query ($from: DateTime, $to: DateTime, $after: String) {'
+        . ' activities(first: 100, after: $after, from: $from, to: $to) { nodes {'
+        . ' id sport name startedAt durationSeconds distanceMeters elevationGainMeters route'
+        . ' weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight'
+        . ' wind { metersPerSecond gustsMetersPerSecond directionDegrees } }'
+        . ' towns { isFirst town { id name country } }'
+        . ' summits { isFirst summit { id name kind elevationMeters latitude longitude } }'
+        . ' } pageInfo { hasNextPage endCursor } } }';
+    private const string TRACK = 'query ($id: ID!) { activity(id: $id) {'
+        . ' track(maxPoints: 1000) { points { time latitude longitude elevationMeters } } } }';
+
+    public function __construct(private Subgraph $activities)
+    {
+    }
+
+    public function in(Span $span): array
+    {
+        try {
+            $activities = [];
+            $after = null;
+            do {
+                $page = $this->activities->ask(self::ACTIVITIES, [
+                    'from' => WireTime::write($span->from),
+                    'to' => WireTime::write($span->to),
+                    'after' => $after,
+                ])->in('activities');
+                $activities = [...$activities, ...array_map(self::activity(...), $page->list('nodes'))];
+                $more = $page->in('pageInfo');
+                $after = $more->isTrue('hasNextPage') ? $more->text('endCursor') : null;
+            } while ($after !== null);
+        } catch (RuntimeException $exception) {
+            throw self::unavailable($exception);
+        }
+
+        // the service gives the newest first
+        return array_reverse($activities);
+    }
+
+    public function recordings(array $ids): array
+    {
+        $recordings = [];
+        try {
+            foreach ($ids as $id) {
+                $activity = $this->activities->ask(self::TRACK, ['id' => $id->asString()]);
+                $activity = $activity->has('activity') ? $activity->in('activity') : null;
+                $recordings[$id->asString()] = Recording::of($activity?->has('track') === true
+                    ? array_map(self::point(...), $activity->in('track')->list('points'))
+                    : []);
+            }
+        } catch (RuntimeException $exception) {
+            throw self::unavailable($exception);
+        }
+
+        return $recordings;
+    }
+
+    private static function activity(Json $activity): Activity
+    {
+        return new Activity(
+            HubId::fromTrusted($activity->text('id')),
+            $activity->text('sport'),
+            $activity->text('name'),
+            WireTime::read($activity->text('startedAt')),
+            (int) $activity->number('durationSeconds'),
+            $activity->number('distanceMeters'),
+            $activity->has('elevationGainMeters') ? $activity->number('elevationGainMeters') : null,
+            // no route: its file was not read yet, or it has no positions
+            $activity->has('route') ? $activity->texts('route') : [],
+            $activity->has('weather') ? self::weather($activity->in('weather')) : null,
+            array_map(static fn (Json $reached): TownReached => new TownReached(
+                $reached->in('town')->text('id'),
+                $reached->in('town')->text('name'),
+                $reached->in('town')->text('country'),
+                $reached->isTrue('isFirst'),
+            ), $activity->list('towns')),
+            array_map(static fn (Json $reached): SummitReached => self::summit(
+                $reached->in('summit'),
+                $reached->isTrue('isFirst'),
+            ), $activity->list('summits')),
+        );
+    }
+
+    private static function weather(Json $weather): Weather
+    {
+        $wind = $weather->in('wind');
+
+        return new Weather(
+            $weather->number('temperatureCelsius'),
+            $weather->number('lowestCelsius'),
+            $weather->number('highestCelsius'),
+            $weather->number('feelsLikeCelsius'),
+            // a kind of sky that is new there
+            Sky::tryFrom($weather->text('sky')) ?? Sky::Unknown,
+            $weather->isTrue('daylight'),
+            $wind->number('metersPerSecond'),
+            $wind->number('gustsMetersPerSecond'),
+            (int) $wind->number('directionDegrees'),
+        );
+    }
+
+    private static function summit(Json $summit, bool $isFirst): SummitReached
+    {
+        return new SummitReached(
+            $summit->text('id'),
+            $summit->text('name'),
+            $summit->text('kind') === 'PASS',
+            $summit->has('elevationMeters') ? (int) $summit->number('elevationMeters') : null,
+            Position::fromTrusted($summit->number('latitude'), $summit->number('longitude')),
+            $isFirst,
+        );
+    }
+
+    private static function point(Json $point): TrackPoint
+    {
+        return new TrackPoint(
+            WireTime::read($point->text('time')),
+            $point->has('latitude') && $point->has('longitude')
+                ? Position::fromTrusted($point->number('latitude'), $point->number('longitude'))
+                : null,
+            $point->has('elevationMeters') ? $point->number('elevationMeters') : null,
+        );
+    }
+
+    private static function unavailable(RuntimeException $exception): SourceUnavailable
+    {
+        return new SourceUnavailable('The service activities did not answer as expected.', $exception);
+    }
+}

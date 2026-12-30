@@ -18,7 +18,6 @@ use App\Domain\Photos;
 use App\Domain\Position;
 use App\Domain\Recording;
 use App\Domain\Recordings;
-use App\Domain\SourceUnavailable;
 use App\Domain\Trip;
 use DateTimeImmutable;
 
@@ -127,18 +126,21 @@ final readonly class PutTogether
     private function recordings(array $activities): array
     {
         $kept = $this->recordings->of($activities);
-        foreach ($activities as $activity) {
-            $id = $activity->id->asString();
-            if (isset($kept[$id])) {
-                continue;
+        $missing = array_values(array_filter(
+            $activities,
+            static fn (Activity $activity): bool => !isset($kept[$activity->id->asString()]),
+        ));
+        $read = $this->activities->recordings(array_map(
+            static fn (Activity $activity): HubId => $activity->id,
+            $missing,
+        ));
+        foreach ($missing as $activity) {
+            // without one the trip is shown without its heights, and it is read the next time
+            $recording = $read[$activity->id->asString()] ?? null;
+            if ($recording !== null) {
+                $this->recordings->keep($activity, $recording);
+                $kept[$activity->id->asString()] = $recording;
             }
-            try {
-                $kept[$id] = $this->activities->recordings([$activity->id])[$id] ?? Recording::of([]);
-            } catch (SourceUnavailable) {
-                // the trip is shown without its heights, and it is tried again the next time
-                continue;
-            }
-            $this->recordings->keep($activity, $kept[$id]);
         }
 
         return $kept;

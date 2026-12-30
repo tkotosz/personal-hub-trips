@@ -22,6 +22,8 @@ use RuntimeException;
 /** The activities from the platform's service `activities`, over its admin subgraph. */
 final readonly class HubActivities implements Activities
 {
+    /** For a recording the service reads a whole file, half a second each. */
+    private const int FILES_AT_ONCE = 4;
     private const string ACTIVITIES = 'query ($from: DateTime, $to: DateTime, $after: String) {'
         . ' activities(first: 100, after: $after, from: $from, to: $to) { nodes {'
         . ' id sport name startedAt durationSeconds distanceMeters elevationGainMeters route'
@@ -62,20 +64,32 @@ final readonly class HubActivities implements Activities
 
     public function recordings(array $ids): array
     {
+        $answers = $this->activities->askEach(array_map(
+            static fn (HubId $id): array => [self::TRACK, ['id' => $id->asString()]],
+            $ids,
+        ), self::FILES_AT_ONCE);
         $recordings = [];
-        try {
-            foreach ($ids as $id) {
-                $activity = $this->activities->ask(self::TRACK, ['id' => $id->asString()]);
-                $activity = $activity->has('activity') ? $activity->in('activity') : null;
-                $recordings[$id->asString()] = Recording::of($activity?->has('track') === true
-                    ? array_map(self::point(...), $activity->in('track')->list('points'))
-                    : []);
+        foreach ($ids as $number => $id) {
+            try {
+                $recordings[$id->asString()] = self::recording($answers[$number]);
+            } catch (RuntimeException) {
+                // it is read another time
             }
-        } catch (RuntimeException $exception) {
-            throw self::unavailable($exception);
         }
 
         return $recordings;
+    }
+
+    private static function recording(Json|RuntimeException $answer): Recording
+    {
+        if ($answer instanceof RuntimeException) {
+            throw $answer;
+        }
+        $activity = $answer->has('activity') ? $answer->in('activity') : null;
+
+        return Recording::of($activity?->has('track') === true
+            ? array_map(self::point(...), $activity->in('track')->list('points'))
+            : []);
     }
 
     private static function activity(Json $activity): Activity

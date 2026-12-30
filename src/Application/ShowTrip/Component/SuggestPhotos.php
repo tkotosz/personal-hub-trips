@@ -49,7 +49,7 @@ final readonly class SuggestPhotos
             return $trip;
         });
 
-        return $trip instanceof Trip ? new CountedTrip($trip, $counted->photos) : $trip;
+        return $trip instanceof Trip ? new CountedTrip($trip, $counted->photos, $counted->share) : $trip;
     }
 
     private function suggestionFor(Day $day, CountedTrip $counted): PickedPhotos

@@ -6,6 +6,7 @@ use App\Tests\Application\ChangeTripContext;
 use App\Tests\Application\CreateTripContext;
 use App\Tests\Application\HubContext;
 use App\Tests\Application\PhotosContext;
+use App\Tests\Application\SharingContext;
 use App\Tests\Application\ShowTripContext;
 use App\Tests\Application\ShowTripsContext;
 use App\Tests\TestContainer;
@@ -30,6 +31,7 @@ return new Config()->withProfile(
             ShowTripsContext::class,
             ChangeTripContext::class,
             PhotosContext::class,
+            SharingContext::class,
         ),
     ),
 );

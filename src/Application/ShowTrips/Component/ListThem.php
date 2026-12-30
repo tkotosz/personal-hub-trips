@@ -8,12 +8,13 @@ use App\Application\ShowTrips\Data\TripsQuery;
 use App\Application\ShowTrips\ReadModel\ListedTrip;
 use App\Application\ShowTrips\ReadModel\ListedTrips;
 use App\Domain\Photos;
+use App\Domain\Shares;
 use App\Domain\Trip;
 use App\Domain\Trips;
 
 final readonly class ListThem
 {
-    public function __construct(private Trips $trips, private Photos $photos)
+    public function __construct(private Trips $trips, private Photos $photos, private Shares $shares)
     {
     }
 
@@ -25,9 +26,12 @@ final readonly class ListThem
             $trips,
         ))));
 
+        $shares = $this->shares->all();
+
         return new ListedTrips(array_map(static fn (Trip $trip): ListedTrip => new ListedTrip(
             $trip,
             $covers[$trip->coverPhoto()?->asString() ?? ''] ?? null,
+            isset($shares[$trip->id->asString()]),
         ), $trips));
     }
 }

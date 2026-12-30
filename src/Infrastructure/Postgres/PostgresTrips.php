@@ -62,6 +62,11 @@ final readonly class PostgresTrips implements Trips
             $changed = $change($trip);
             if ($changed instanceof Trip) {
                 $this->write($changed);
+                // what guests see of it is no longer as it is
+                $this->database->run(
+                    'UPDATE trip_shares SET state = state + 1 WHERE trip = :id',
+                    ['id' => $id->asString()],
+                );
             }
 
             return $changed;

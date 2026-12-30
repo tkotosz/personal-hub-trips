@@ -10,6 +10,7 @@ use App\Application\ShowTrip\ReadModel\ShownPhoto;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Domain\Activity;
 use App\Domain\Photo;
+use App\Domain\Share;
 use App\Domain\SummitReached;
 use App\Domain\TownReached;
 use App\Domain\Weather;
@@ -19,6 +20,11 @@ use DateTimeZone;
 /** A trip's page as the schema's type `Trip`. */
 final readonly class TripFields
 {
+    /** @param string $shareBaseUrl where guests open a shared trip, without the slash at its end */
+    public function __construct(private string $shareBaseUrl)
+    {
+    }
+
     /** @return array<string, mixed> */
     public function trip(ShownTrip $shown): array
     {
@@ -38,6 +44,18 @@ final readonly class TripFields
             'elevationGainMeters' => $shown->elevationGainMeters(),
             'newTownCount' => $shown->newTowns(),
             'newSummitCount' => $shown->newSummits(),
+            'share' => $shown->share === null ? null : $this->share($shown->share),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function share(Share $share): array
+    {
+        return [
+            'url' => "$this->shareBaseUrl/trip/{$share->address->asString()}",
+            'withPhotos' => $share->withPhotos,
+            'withNotes' => $share->withNotes,
+            'sharedAt' => self::time($share->sharedAt),
         ];
     }
 

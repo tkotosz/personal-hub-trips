@@ -24,6 +24,8 @@ type TripSummary {
   to: String!
   "Null when none of its photos is shown."
   cover: TripCover
+  "Whether everyone with its address can see it."
+  isShared: Boolean!
 }
 
 type TripCover {
@@ -59,6 +61,18 @@ type Trip {
   newTownCount: Int!
   "Peaks and passes the owner had not reached before."
   newSummitCount: Int!
+  "Null while only the owner sees it."
+  share: TripShare
+}
+
+"How a trip is shared: everyone with the address sees it, without a login."
+type TripShare {
+  url: String!
+  "With its photos and what stands under them."
+  withPhotos: Boolean!
+  "With the text about the trip and the notes of its days."
+  withNotes: Boolean!
+  sharedAt: DateTime!
 }
 
 type TripDay {
@@ -271,6 +285,14 @@ input CaptionTripPhotoInput {
   caption: String!
 }
 
+input ShareTripInput {
+  tripId: ID!
+  "The photos and what stands under them."
+  withPhotos: Boolean! = true
+  "The text about the trip and the notes of its days."
+  withNotes: Boolean! = true
+}
+
 input LeaveOutTripActivityInput {
   tripId: ID!
   activityId: ID!
@@ -295,6 +317,10 @@ type Mutation {
   captionTripPhoto(input: CaptionTripPhotoInput!): TripPayload!
   "Takes an activity of the trip's days out of the trip, or puts it back. The activity itself does not change."
   leaveOutTripActivity(input: LeaveOutTripActivityInput!): TripPayload!
+  "Gives a trip an address everyone can open. Of one that is shared already, what is shown changes and the address stays."
+  shareTrip(input: ShareTripInput!): TripPayload!
+  "Its address ends at once. Shared again, the trip gets another one."
+  stopSharingTrip(tripId: ID!): TripPayload!
   "Removes a trip with all that was written about it. Activities and photos stay where they are."
   removeTrip(id: ID!): RemoveTripPayload!
 }

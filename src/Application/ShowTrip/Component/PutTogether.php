@@ -60,6 +60,7 @@ final readonly class PutTogether
                 $trip->period->days,
             ),
             self::cover($trip, $shown),
+            $counted->share,
         );
     }
 

@@ -19,6 +19,8 @@ use App\Application\LeaveOutActivity\LeaveOutActivity;
 use App\Application\RemoveTrip\Data\RemovedTrip;
 use App\Application\RemoveTrip\Data\TripToRemove;
 use App\Application\RemoveTrip\RemoveTrip;
+use App\Application\ShareTrip\Data\TripToShare;
+use App\Application\ShareTrip\ShareTrip;
 use App\Application\ShowTrip\Data\TripQuery;
 use App\Application\ShowTrip\ReadModel\ShownActivity;
 use App\Application\ShowTrip\ReadModel\ShownDay;
@@ -28,6 +30,8 @@ use App\Application\ShowTrip\ShowTrip;
 use App\Application\ShowTrips\ReadModel\ListedTrip;
 use App\Application\ShowTrips\ReadModel\ListedTrips;
 use App\Application\ShowTrips\ShowTrips;
+use App\Application\StopSharing\Data\TripToHide;
+use App\Application\StopSharing\StopSharing;
 use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\HubId;
@@ -36,6 +40,8 @@ use App\Domain\NoSuchTrip;
 use App\Domain\Period;
 use App\Domain\Photo;
 use App\Domain\Position;
+use App\Domain\Share;
+use App\Domain\ShareAddress;
 use App\Domain\Sky;
 use App\Domain\SummitReached;
 use App\Domain\TimeZone;
@@ -81,8 +87,8 @@ final class AdminGraphQLEndpointTest extends TestCase
     public function testTheTrips(): void
     {
         $show = StandIn::giving(new ListedTrips([
-            new ListedTrip(self::trip(), self::photo()->photo),
-            new ListedTrip(self::trip(), null),
+            new ListedTrip(self::trip(), self::photo()->photo, true),
+            new ListedTrip(self::trip(), null, false),
         ]));
 
         self::assertSame(['data' => ['trips' => [
@@ -92,6 +98,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'from' => '2026-05-01',
                 'to' => '2026-05-02',
                 'cover' => ['thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
+                'isShared' => true,
             ],
             [
                 'id' => self::ID,
@@ -99,9 +106,10 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'from' => '2026-05-01',
                 'to' => '2026-05-02',
                 'cover' => null,
+                'isShared' => false,
             ],
         ]]], self::ask(
-            '{ trips { id name from to cover { thumbnail large { id } } } }',
+            '{ trips { id name from to cover { thumbnail large { id } } isShared } }',
             [ShowTrips::class => $show],
         ));
     }
@@ -322,6 +330,58 @@ final class AdminGraphQLEndpointTest extends TestCase
         );
     }
 
+    public function testShared(): void
+    {
+        $share = StandIn::giving(self::shown(new Share(
+            self::trip()->id,
+            ShareAddress::fromTrusted('AAAAAAAAAAAAAAAAAAAAAA'),
+            true,
+            false,
+            new DateTimeImmutable('2026-12-10T12:00:00Z'),
+        )));
+        $asked = '{ trip { share { url withPhotos withNotes sharedAt } } userErrors { path code } }';
+        $query = 'mutation ($input: ShareTripInput!) { shareTrip(input: $input) ' . $asked . ' }';
+
+        self::assertSame(['data' => ['shareTrip' => ['trip' => ['share' => [
+            'url' => 'https://share.localhost/trip/AAAAAAAAAAAAAAAAAAAAAA',
+            'withPhotos' => true,
+            'withNotes' => false,
+            'sharedAt' => '2026-12-10T12:00:00.000Z',
+        ]], 'userErrors' => []]]], self::ask(
+            $query,
+            [ShareTrip::class => $share],
+            ['tripId' => 'x', 'withNotes' => false],
+        ));
+        self::assertEquals(new TripToShare('x', true, false), $share->received());
+        self::assertSame(
+            ['data' => ['shareTrip' => [
+                'trip' => null,
+                'userErrors' => [['path' => ['input', 'tripId'], 'code' => 'NOT_FOUND']],
+            ]]],
+            self::ask($query, [ShareTrip::class => StandIn::giving(new NoSuchTrip())], ['tripId' => 'x']),
+        );
+    }
+
+    public function testNoLongerShared(): void
+    {
+        $query = 'mutation { stopSharingTrip(tripId: "x")'
+            . ' { trip { share { url } } userErrors { path code } } }';
+        $stop = StandIn::giving(self::trip());
+
+        self::assertSame(
+            ['data' => ['stopSharingTrip' => ['trip' => ['share' => null], 'userErrors' => []]]],
+            self::ask($query, [StopSharing::class => $stop, ShowTrip::class => StandIn::giving(self::shown())]),
+        );
+        self::assertEquals(new TripToHide('x'), $stop->received());
+        self::assertSame(
+            ['data' => ['stopSharingTrip' => [
+                'trip' => null,
+                'userErrors' => [['path' => ['tripId'], 'code' => 'NOT_FOUND']],
+            ]]],
+            self::ask($query, [StopSharing::class => StandIn::giving(new NoSuchTrip())]),
+        );
+    }
+
     public function testRemoved(): void
     {
         $query = 'mutation { removeTrip(id: "x") { removedId userErrors { path code } } }';
@@ -372,7 +432,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         );
     }
 
-    private static function shown(): ShownTrip
+    private static function shown(?Share $share = null): ShownTrip
     {
         $trip = self::trip();
         [$first, $second] = [Day::fromTrusted('2026-05-01'), Day::fromTrusted('2026-05-02')];
@@ -390,7 +450,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 true,
             ),
             new ShownDay($second, $second->in($trip->zone), Words::none(), Words::none(), [], [], [], 0, false),
-        ], self::photo());
+        ], self::photo(), $share);
     }
 
     private static function activity(string $id): Activity

@@ -18,11 +18,15 @@ use App\Application\LeaveOutActivity\Data\ActivityToLeaveOut;
 use App\Application\LeaveOutActivity\LeaveOutActivity;
 use App\Application\RemoveTrip\Data\TripToRemove;
 use App\Application\RemoveTrip\RemoveTrip;
+use App\Application\ShareTrip\Data\TripToShare;
+use App\Application\ShareTrip\ShareTrip;
 use App\Application\ShowTrip\Data\TripQuery;
 use App\Application\ShowTrip\ShowTrip;
 use App\Application\ShowTrips\Data\TripsQuery;
 use App\Application\ShowTrips\ReadModel\ListedTrip;
 use App\Application\ShowTrips\ShowTrips;
+use App\Application\StopSharing\Data\TripToHide;
+use App\Application\StopSharing\StopSharing;
 use App\Domain\InvalidValue;
 use App\Domain\NoSuchTrip;
 use App\Domain\Trip;
@@ -63,6 +67,10 @@ final class AdminSubgraph
                     => $this->caption(self::input($args)),
                 'Mutation.leaveOutTripActivity' => fn (mixed $root, array $args): array
                     => $this->leaveOut(self::input($args)),
+                'Mutation.shareTrip' => fn (mixed $root, array $args): array
+                    => $this->share(self::input($args)),
+                'Mutation.stopSharingTrip' => fn (mixed $root, array $args): array
+                    => $this->stopSharing(self::text($args, 'tripId')),
                 'Mutation.removeTrip' => fn (mixed $root, array $args): array
                     => $this->remove(self::text($args, 'id')),
             ],
@@ -82,6 +90,7 @@ final class AdminSubgraph
                 'from' => $listed->trip->period->first()->asString(),
                 'to' => $listed->trip->period->last()->asString(),
                 'cover' => $listed->cover === null ? null : TripFields::pictures($listed->cover),
+                'isShared' => $listed->isShared,
             ], $listed->trips);
     }
 
@@ -181,6 +190,35 @@ final class AdminSubgraph
             self::text($input, 'activityId'),
             ($input['leftOut'] ?? true) === true,
         )), 'tripId');
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function share(array $input): array
+    {
+        $shown = $this->pipelines->run(ShareTrip::class, new TripToShare(
+            self::text($input, 'tripId'),
+            ($input['withPhotos'] ?? true) === true,
+            ($input['withNotes'] ?? true) === true,
+        ));
+
+        return match (true) {
+            $shown instanceof BrokenPipe => throw self::failure($shown),
+            $shown instanceof NoSuchTrip => ['trip' => null, 'userErrors' => [self::noSuchTrip(['input', 'tripId'])]],
+            default => ['trip' => $this->fields->trip($shown), 'userErrors' => []],
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private function stopSharing(string $id): array
+    {
+        $trip = $this->pipelines->run(StopSharing::class, new TripToHide($id));
+
+        return $trip instanceof NoSuchTrip
+            ? ['trip' => null, 'userErrors' => [self::noSuchTrip(['tripId'])]]
+            : $this->changed($trip, 'tripId');
     }
 
     /** @return array<string, mixed> */

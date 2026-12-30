@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ShowTrip\ReadModel;
 
+use App\Domain\Share;
 use App\Domain\SummitReached;
 use App\Domain\TownReached;
 use App\Domain\Trip;
@@ -11,9 +12,16 @@ use App\Domain\Trip;
 /** A trip, as its page shows it. */
 final readonly class ShownTrip
 {
-    /** @param list<ShownDay> $days */
-    public function __construct(public Trip $trip, public array $days, public ?ShownPhoto $cover)
-    {
+    /**
+     * @param list<ShownDay> $days
+     * @param ?Share $share as it was before the trip was read; null when only the owner sees it
+     */
+    public function __construct(
+        public Trip $trip,
+        public array $days,
+        public ?ShownPhoto $cover,
+        public ?Share $share = null,
+    ) {
     }
 
     public function distanceMeters(): float

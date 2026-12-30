@@ -10,9 +10,11 @@ days, activities, places, weather and photos.
   each time a trip is opened, so a new name or a new photo shows at once.
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `trips`, `trip(id)` (everything its page shows, in
   one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `captionTripPhoto`,
-  `leaveOutTripActivity`, `removeTrip`.
+  `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`.
+- **For guests of a shared trip**, the only two routes meant to be reached from outside: `GET /trip/<address>/data`
+  (JSON) and `GET /trip/<address>/photos/<name>` (WebP). See "Sharing".
 - **No events:** it publishes and consumes none, so there is no outbox and no broker connection.
-- `GET /health`, `GET /metrics` (`trips_trips`, `trips_recordings`); JSON logs, traces, migrations in the `-migrate`
+- `GET /health`, `GET /metrics` (`trips_trips`, `trips_shared`, `trips_recordings`); JSON logs, traces, migrations in the `-migrate`
   container, as personal-hub's service contract asks. Kept in its own database.
 - **Failed runs** kept to replay, a span for every Turnout run and stage, `runId` in the log line
   of a step that threw: see below.
@@ -37,6 +39,22 @@ days, activities, places, weather and photos.
   shown without its heights.
 
 Changes to a trip wait for each other (a lock on its row), so two at once never undo each other.
+
+## Sharing
+
+The owner gives a trip an address of 22 random characters: whoever has it sees the trip without a login.
+
+- **A guest gets a copy**, never what the services say at that moment. It is made when the trip is shared, by the
+  worker within seconds of a change, and once an hour for what changed elsewhere (another name of an activity, a large
+  picture made since).
+- **What is in the copy** is named field by field in `src/Application/GuestCopy.php`, and `GuestCopyTest` lists the same
+  fields: a new one reaches guests only on purpose. No ids of the hub, nothing left out, no photo that is not on the
+  page. Photos and notes can be kept out of it.
+- **Photos** have a name of their own at each address. Only those in the copy can be had.
+- **When sharing ends** the address and the copy are deleted. That address, one that never was and a photo that is not on the
+  page get the same 404. Shared again, a trip gets another address.
+- **A copy is only put in place while the trip is as it was read:** one that was being made while the owner took something
+  away is dropped.
 
 ## Failed runs
 
@@ -73,7 +91,7 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 ## The image
 
 `tkotosz/personal-hub-trips:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`,
-`/health`, `/metrics`.
+`/health`, `/metrics`, and for guests `/trip/<address>/data` and `/trip/<address>/photos/<name>`.
 
 | Setting | What it is |
 |---|---|
@@ -81,12 +99,15 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 | `SERVICE_TOKEN` | This service's token for the platform's other services |
 | `ACTIVITIES_URL` | The admin subgraph of `activities`; empty: `http://activities:8080/graphql/admin` |
 | `PHOTOS_URL` | The admin subgraph of `photos`, 1.2.0 or later; empty: `http://photos:8080/graphql/admin` |
+| `FILES_URL` | The service `files`, which it may read the folder `photos` of; empty: `http://files:8080` |
+| `SHARE_BASE_URL` | Where guests open a shared trip, without a slash at the end; empty: `https://share.localhost` |
 | `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
 
 | Command | When |
 |---|---|
 | (the image's own) | The HTTP server |
 | `vendor/bin/turnout db:migrate` | Once before each new version starts |
+| `vendor/bin/turnout shares:renew` | Always running, once: keeps the copies of shared trips up to date |
 
 It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-traces` on the hub.
 
@@ -94,6 +115,6 @@ It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/` (`ShowTrip`, `CreateTrip`,
 `ChoosePhotos`, …), `src/Infrastructure/` (PostgreSQL, the platform's services, in memory), and the ways in:
-`src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`). The five kinds of tests: `features/` (Behat),
+`src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`, `shares:renew`). The five kinds of tests: `features/` (Behat),
 `tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`. Every trip in them is
 invented.

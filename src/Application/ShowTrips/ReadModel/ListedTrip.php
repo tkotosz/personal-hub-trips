@@ -9,7 +9,7 @@ use App\Domain\Trip;
 
 final readonly class ListedTrip
 {
-    public function __construct(public Trip $trip, public ?Photo $cover)
+    public function __construct(public Trip $trip, public ?Photo $cover, public bool $isShared)
     {
     }
 }

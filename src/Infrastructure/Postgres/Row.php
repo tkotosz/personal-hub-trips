@@ -45,12 +45,18 @@ final readonly class Row
     /** @return list<mixed> from a JSON array */
     public function list(string $column): array
     {
+        return array_values($this->byName($column));
+    }
+
+    /** @return array<array-key, mixed> from a JSON object */
+    public function byName(string $column): array
+    {
         try {
             $values = json_decode($this->text($column), true);
         } catch (JsonException $exception) {
             throw new RuntimeException("The column $column has no list", 0, $exception);
         }
 
-        return is_array($values) ? array_values($values) : [];
+        return is_array($values) ? $values : [];
     }
 }

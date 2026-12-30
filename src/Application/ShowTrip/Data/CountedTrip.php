@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Application\ShowTrip\Data;
 
 use App\Domain\Day;
+use App\Domain\Share;
 use App\Domain\Trip;
 
 /** A trip, and how many photos each of its days has. */
 final readonly class CountedTrip
 {
     /** @param array<string, int> $photos by day */
-    public function __construct(public Trip $trip, public array $photos)
+    public function __construct(public Trip $trip, public array $photos, public ?Share $share = null)
     {
     }
 

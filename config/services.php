@@ -4,17 +4,22 @@ declare(strict_types=1);
 
 use App\Domain\Activities;
 use App\Domain\Photos;
+use App\Domain\Pictures;
 use App\Domain\Recordings;
+use App\Domain\Shares;
 use App\Domain\Trips;
 use App\Infrastructure\Hub\HubActivities;
 use App\Infrastructure\Hub\HubPhotos;
+use App\Infrastructure\Hub\HubPictures;
 use App\Infrastructure\Hub\Subgraph;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresRecordings;
+use App\Infrastructure\Postgres\PostgresShares;
 use App\Infrastructure\Postgres\PostgresTrips;
 use App\Infrastructure\SystemClock;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
+use App\Presentation\Http\GraphQL\TripFields;
 use App\Presentation\Http\Middleware;
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\StreamHandler;
@@ -54,9 +59,10 @@ return [
     Middlewares::class => Middleware::class,
     Commands::class => Cli::class,
 
-    // its database: the trips, and what was read once from the activities' files
+    // its database: the trips, what is shared of them, and what was read once from the activities' files
     PDO::class => static fn (Container $c): PDO => Connection::fromUrl($required($c, 'DATABASE_URL')),
     Trips::class => PostgresTrips::class,
+    Shares::class => PostgresShares::class,
     Recordings::class => PostgresRecordings::class,
 
     // the activities and the photos: the platform's own services, asked with this service's token
@@ -70,7 +76,18 @@ return [
         $setting($c, 'PHOTOS_URL', 'http://photos:8080/graphql/admin'),
         $required($c, 'SERVICE_TOKEN'),
     )),
+    // the large pictures guests see: files of the platform's service files
+    Pictures::class => static fn (Container $c): Pictures => new HubPictures(
+        HttpClient::create(),
+        $setting($c, 'FILES_URL', 'http://files:8080'),
+        $required($c, 'SERVICE_TOKEN'),
+    ),
     ClockInterface::class => SystemClock::class,
+
+    // where guests open a shared trip
+    TripFields::class => static fn (Container $c): TripFields => new TripFields(
+        $setting($c, 'SHARE_BASE_URL', 'https://share.localhost'),
+    ),
 
     // log lines: JSON on the error output, with service, level, correlationId and traceId
     // (personal-hub contract); LOG_LEVEL sets the lowest level written (info by default). The

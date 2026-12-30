@@ -16,7 +16,7 @@ when a release needs a new setting, container or event label, which then changes
 
 - Hub conventions as plain code: `src/Presentation/Http/GraphQL/` (the subgraph, resolvers
   running use cases; expected problems as `userErrors`, a `BrokenPipe` as a GraphQL error),
-  `src/Presentation/Http/Operations/` (health, metrics), `src/Presentation/Cli/` (`db:migrate`),
+  `src/Presentation/Http/Operations/` (health, metrics), `src/Presentation/Cli/` (`db:migrate`, `shares:renew`),
   `config/services.php` (database, clock, logger, the runs kept, the spans).
 - Runs: the runs where a step threw are kept in `var/traces/` (`Traces`: no values, 200 a
   pipeline), a named volume in production (README "Failed runs"); every run and stage is a span
@@ -24,6 +24,11 @@ when a release needs a new setting, container or event label, which then changes
   step that threw carries `runId` beside `traceId`. Use cases run from resolvers through
   `Pipelines::run()`, so they are kept, logged and traced as requests are. The tests keep no runs
   (`TestContainer`: `Traces => null`). The volume is listed in `personal-hub.writable-volumes` there.
+- **What guests of a shared trip get** is named field by field in `GuestCopy`, and again in its test. Never give them a
+  read model as it is, an id of the hub, or an answer that depends on another service. Only the two endpoints in
+  `src/Presentation/Http/Shared/` are routed from outside, by their exact paths (personal-hub's `services/trips.yaml`).
+- Every change of a trip moves the state of its share on (`PostgresTrips::change()`), and a copy counts only for the
+  state it was made of.
 - The service publishes and consumes no events: no outbox, no broker connection, no event labels. A
   change that needs events takes them from the service template on purpose.
 - **It keeps only what the owner decided.** What an activity or a photo is comes from its service each time; only the

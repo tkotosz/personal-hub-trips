@@ -18,8 +18,11 @@ use function Safe\json_encode;
 /** The photos from the platform's service `photos`, over its admin subgraph. */
 final readonly class HubPhotos implements Photos
 {
-    /** What it gives, and makes, at once. */
+    /** What it makes at once. */
     private const int AT_ONCE = 50;
+    /** How many pictures one question asks for, and how many such questions are asked at the same time. */
+    private const int PICTURES = 10;
+    private const int ASKED_AT_ONCE = 6;
     private const string FIELDS = 'id takenAt kind position { latitude longitude } width height';
     private const string PHOTOS = 'query ($from: DateTime, $to: DateTime, $after: String) {'
         . ' photos(first: 100, after: $after, filter: { from: $from, to: $to }) {'
@@ -82,16 +85,20 @@ final readonly class HubPhotos implements Photos
 
     public function of(array $ids): array
     {
+        $parts = array_chunk($ids, self::PICTURES);
+        $answers = $this->photos->askEach(array_map(static fn (array $some): array => ['{ ' . implode(' ', array_map(
+            static fn (int $number, HubId $id): string => "p$number: photo(id: "
+                . json_encode($id->asString()) . ') { ' . self::FIELDS . ' large { id } thumbnail }',
+            array_keys($some),
+            $some,
+        )) . ' }', []], $parts), self::ASKED_AT_ONCE);
         $photos = [];
         try {
-            foreach (array_chunk($ids, self::AT_ONCE) as $some) {
-                $answer = $this->photos->ask('{ ' . implode(' ', array_map(
-                    static fn (int $number, HubId $id): string => "p$number: photo(id: "
-                        . json_encode($id->asString()) . ') { ' . self::FIELDS . ' large { id } thumbnail }',
-                    array_keys($some),
-                    $some,
-                )) . ' }');
-                foreach ($some as $number => $id) {
+            foreach ($answers as $part => $answer) {
+                if ($answer instanceof RuntimeException) {
+                    throw $answer;
+                }
+                foreach ($parts[$part] as $number => $id) {
                     // null: it no longer exists
                     if ($answer->has("p$number")) {
                         $photos[$id->asString()] = self::photo($answer->in("p$number"));

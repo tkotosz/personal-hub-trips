@@ -82,24 +82,24 @@ final class HubPhotosTest extends TestCase
         self::assertStringContainsString('p1: photo(id: "gone")', $service->query(0));
     }
 
-    public function testManyAreAskedForFiftyAtATime(): void
+    public function testManyAreAskedForInParts(): void
     {
         $ids = self::ids(...array_map(static fn (int $n): string => "p$n", range(1, 60)));
-        $service = new FakeService([], [], ['makeLargePictures' => ['userErrors' => []]], [
+        $service = new FakeService([], [], [], [], [], [], ['makeLargePictures' => ['userErrors' => []]], [
             'makeLargePictures' => ['userErrors' => []],
         ]);
         $photos = new HubPhotos($service->subgraph());
 
         self::assertSame([], $photos->of($ids));
-        self::assertSame(2, $service->timesAsked());
+        self::assertSame(6, $service->timesAsked());
 
         $photos->wantLarge($ids);
 
-        self::assertSame(4, $service->timesAsked());
+        self::assertSame(8, $service->timesAsked());
         self::assertSame(['photoIds' => array_map(
             static fn (int $n): string => "p$n",
             range(51, 60),
-        )], $service->variables(3));
+        )], $service->variables(7));
     }
 
     public function testNothingIsAskedForNothing(): void

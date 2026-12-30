@@ -7,7 +7,6 @@ namespace App\Infrastructure\InMemory;
 use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\Recording;
-use App\Domain\SourceUnavailable;
 use App\Domain\Span;
 
 /** Activities a test makes up. */
@@ -35,7 +34,7 @@ final class InMemoryActivities implements Activities
     public function recordings(array $ids): array
     {
         if (!$this->areRecordingsReadable) {
-            throw new SourceUnavailable('The files are not there');
+            return [];
         }
         $recordings = [];
         foreach ($ids as $id) {

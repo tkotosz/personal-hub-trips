@@ -137,6 +137,20 @@ final class HubActivitiesTest extends TestCase
         self::assertSame(['id' => 'a1'], $service->variables(0));
     }
 
+    public function testARecordingThatCanNotBeReadIsLeftOut(): void
+    {
+        $service = new FakeService(
+            ['activity' => ['track' => ['points' => [['time' => 1]]]]],
+            ['activity' => ['track' => null]],
+        );
+        $ids = array_map(HubId::fromTrusted(...), ['a1', 'a2']);
+
+        self::assertSame(['a2'], array_keys(new HubActivities($service->subgraph())->recordings($ids)));
+
+        $down = FakeService::answering(new MockResponse('', ['http_code' => 502]));
+        self::assertSame([], new HubActivities($down)->recordings([$ids[0]]));
+    }
+
     /** @return iterable<string, array{MockResponse}> */
     public static function failures(): iterable
     {

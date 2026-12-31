@@ -17,7 +17,7 @@ use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\NotAccepted;
 use Turnout\Pipeline\Pipeline;
 
-/** GET /trip/{address}/data: what a guest's page shows, as JSON. One of the two routes that are reached from outside. */
+/** GET /trip/{address}/data: what a guest's page shows, as JSON. One of the routes that are reached from outside. */
 final readonly class SharedTripEndpoint
 {
     public function __construct(private Respond $respond, private GuestAnswer $answer)

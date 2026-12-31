@@ -104,6 +104,7 @@ final readonly class TripFields
             'id' => $activity->id->asString(),
             'sport' => $activity->sport,
             'name' => $activity->name,
+            'startedAt' => self::time($activity->startedAt),
             'distanceMeters' => $activity->distanceMeters,
         ];
     }

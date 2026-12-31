@@ -78,7 +78,7 @@ final class AdminGraphQLTrailsTest extends TestCase
         . ' summits { name } photos { photo { id caption position { latitude longitude } } stage alongMeters }'
         . ' photoCount arePhotosChosen }'
         . ' asked { id sport name day startedAt distanceMeters route share onTrailMeters stages isLikely }'
-        . ' declined { id sport name distanceMeters } } }';
+        . ' declined { id sport name startedAt distanceMeters } } }';
 
     public function testTheAdventures(): void
     {
@@ -241,7 +241,13 @@ final class AdminGraphQLTrailsTest extends TestCase
                 'stages' => [6],
                 'isLikely' => true,
             ]],
-            'declined' => [['id' => 'a3', 'sport' => 'hiking', 'name' => 'Walk', 'distanceMeters' => 4000.5]],
+            'declined' => [[
+                'id' => 'a3',
+                'sport' => 'hiking',
+                'name' => 'Walk',
+                'startedAt' => '2026-05-01T09:00:00.000Z',
+                'distanceMeters' => 4000.5,
+            ]],
         ]]], $answer);
     }
 

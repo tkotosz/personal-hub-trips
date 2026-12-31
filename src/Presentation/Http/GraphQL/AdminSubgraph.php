@@ -4,22 +4,40 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
+use App\Application\AnswerActivity\AnswerActivity;
+use App\Application\AnswerActivity\Data\AnswerToKeep;
 use App\Application\CaptionPhoto\CaptionPhoto;
 use App\Application\CaptionPhoto\Data\CaptionToWrite;
 use App\Application\ChangeDay\ChangeDay;
 use App\Application\ChangeDay\Data\DayChange;
+use App\Application\ChangeTrail\ChangeTrail;
+use App\Application\ChangeTrail\Data\TrailChange;
 use App\Application\ChangeTrip\ChangeTrip;
 use App\Application\ChangeTrip\Data\TripChange;
+use App\Application\ChooseOutingPhotos\ChooseOutingPhotos;
+use App\Application\ChooseOutingPhotos\Data\OutingPhotos;
 use App\Application\ChoosePhotos\ChoosePhotos;
 use App\Application\ChoosePhotos\Data\PhotosToShow;
+use App\Application\CreateTrail\CreateTrail;
+use App\Application\CreateTrail\Data\TrailToCreate;
 use App\Application\CreateTrip\CreateTrip;
 use App\Application\CreateTrip\Data\TripToCreate;
+use App\Application\DrawTrail\Data\TrailToDraw;
+use App\Application\DrawTrail\DrawTrail;
 use App\Application\LeaveOutActivity\Data\ActivityToLeaveOut;
 use App\Application\LeaveOutActivity\LeaveOutActivity;
+use App\Application\NoteOuting\Data\OutingNote;
+use App\Application\NoteOuting\NoteOuting;
+use App\Application\RemoveTrail\Data\TrailToRemove;
+use App\Application\RemoveTrail\RemoveTrail;
 use App\Application\RemoveTrip\Data\TripToRemove;
 use App\Application\RemoveTrip\RemoveTrip;
 use App\Application\ShareTrip\Data\TripToShare;
 use App\Application\ShareTrip\ShareTrip;
+use App\Application\ShowAdventures\Data\AdventuresQuery;
+use App\Application\ShowAdventures\ShowAdventures;
+use App\Application\ShowTrail\Data\TrailQuery;
+use App\Application\ShowTrail\ShowTrail;
 use App\Application\ShowTrip\Data\TripQuery;
 use App\Application\ShowTrip\ShowTrip;
 use App\Application\ShowTrips\Data\TripsQuery;
@@ -28,7 +46,10 @@ use App\Application\ShowTrips\ShowTrips;
 use App\Application\StopSharing\Data\TripToHide;
 use App\Application\StopSharing\StopSharing;
 use App\Domain\InvalidValue;
+use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
+use App\Domain\Trail;
+use App\Domain\TrailKind;
 use App\Domain\Trip;
 use RuntimeException;
 use Tkotosz\GraphQLFederation\Subgraph;
@@ -73,6 +94,21 @@ final class AdminSubgraph
                     => $this->stopSharing(self::text($args, 'tripId')),
                 'Mutation.removeTrip' => fn (mixed $root, array $args): array
                     => $this->remove(self::text($args, 'id')),
+                'Query.adventures' => fn (): array => $this->adventures(),
+                'Query.trail' => fn (mixed $root, array $args): ?array => $this->trail(self::text($args, 'id')),
+                'Mutation.createTrail' => fn (mixed $root, array $args): array
+                    => $this->createTrail(self::input($args)),
+                'Mutation.changeTrail' => fn (mixed $root, array $args): array
+                    => $this->changeTrail(self::input($args)),
+                'Mutation.drawTrail' => fn (mixed $root, array $args): array => $this->drawTrail(self::input($args)),
+                'Mutation.answerTrailActivity' => fn (mixed $root, array $args): array
+                    => $this->answerActivity(self::input($args)),
+                'Mutation.noteTrailOuting' => fn (mixed $root, array $args): array
+                    => $this->noteOuting(self::input($args)),
+                'Mutation.chooseTrailPhotos' => fn (mixed $root, array $args): array
+                    => $this->chooseOutingPhotos(self::input($args)),
+                'Mutation.removeTrail' => fn (mixed $root, array $args): array
+                    => $this->removeTrail(self::text($args, 'id')),
             ],
         );
     }
@@ -157,12 +193,10 @@ final class AdminSubgraph
      */
     private function choosePhotos(array $input): array
     {
-        $ids = is_array($input['photoIds'] ?? null) ? $input['photoIds'] : [];
-
         return $this->changed($this->pipelines->run(ChoosePhotos::class, new PhotosToShow(
             self::text($input, 'tripId'),
             self::text($input, 'day'),
-            array_values(array_filter($ids, is_string(...))),
+            self::texts($input, 'photoIds'),
         )), 'tripId');
     }
 
@@ -247,14 +281,159 @@ final class AdminSubgraph
                 'trip' => null,
                 'userErrors' => [self::noSuchTrip(['input', $id])],
             ],
-            $result instanceof InvalidValue => ['trip' => null, 'userErrors' => [[
-                'path' => ['input', $result->field],
-                'code' => $result->code,
-                'message' => $result->message,
-            ]]],
+            $result instanceof InvalidValue => ['trip' => null, 'userErrors' => [self::invalid($result)]],
             // called by GraphQL only when it is asked for
             default => ['trip' => fn (): ?array => $this->trip($result->id->asString()), 'userErrors' => []],
         };
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function adventures(): array
+    {
+        $listed = $this->pipelines->run(ShowAdventures::class, new AdventuresQuery());
+
+        return $listed instanceof BrokenPipe
+            ? throw self::failure($listed)
+            : array_map(TrailFields::adventure(...), $listed->adventures);
+    }
+
+    /** @return ?array<string, mixed> */
+    private function trail(string $id): ?array
+    {
+        $shown = $this->pipelines->run(ShowTrail::class, new TrailQuery($id));
+
+        return match (true) {
+            $shown instanceof BrokenPipe => throw self::failure($shown),
+            $shown instanceof NoSuchTrail => null,
+            default => TrailFields::trail($shown),
+        };
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function createTrail(array $input): array
+    {
+        return $this->changedTrail($this->pipelines->run(CreateTrail::class, new TrailToCreate(
+            self::text($input, 'name'),
+            TrailKind::from(self::text($input, 'kind')),
+            self::text($input, 'timeZone'),
+            self::text($input, 'fileId'),
+        )), 'id');
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function changeTrail(array $input): array
+    {
+        return $this->changedTrail($this->pipelines->run(ChangeTrail::class, new TrailChange(
+            self::text($input, 'id'),
+            self::textOrNull($input, 'name'),
+            self::textOrNull($input, 'text'),
+            is_int($input['officialMeters'] ?? null) ? $input['officialMeters'] : null,
+            self::textOrNull($input, 'coverPhotoId'),
+        )), 'id');
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function drawTrail(array $input): array
+    {
+        return $this->changedTrail($this->pipelines->run(DrawTrail::class, new TrailToDraw(
+            self::text($input, 'trailId'),
+            self::text($input, 'fileId'),
+        )), 'trailId');
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function answerActivity(array $input): array
+    {
+        return $this->changedTrail($this->pipelines->run(AnswerActivity::class, new AnswerToKeep(
+            self::text($input, 'trailId'),
+            self::text($input, 'activityId'),
+            ($input['isPart'] ?? null) === true,
+        )), 'trailId');
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function noteOuting(array $input): array
+    {
+        return $this->changedTrail($this->pipelines->run(NoteOuting::class, new OutingNote(
+            self::text($input, 'trailId'),
+            self::text($input, 'activityId'),
+            self::text($input, 'note'),
+        )), 'trailId');
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function chooseOutingPhotos(array $input): array
+    {
+        return $this->changedTrail($this->pipelines->run(ChooseOutingPhotos::class, new OutingPhotos(
+            self::text($input, 'trailId'),
+            self::text($input, 'activityId'),
+            self::texts($input, 'photoIds'),
+        )), 'trailId');
+    }
+
+    /** @return array<string, mixed> */
+    private function removeTrail(string $id): array
+    {
+        $removed = $this->pipelines->run(RemoveTrail::class, new TrailToRemove($id));
+
+        return match (true) {
+            $removed instanceof BrokenPipe => throw self::failure($removed),
+            $removed instanceof NoSuchTrail => ['removedId' => null, 'userErrors' => [self::noSuchTrail(['id'])]],
+            default => ['removedId' => $removed->id->asString(), 'userErrors' => []],
+        };
+    }
+
+    /**
+     * The trail after a change, or why there was none.
+     *
+     * @param string $id where the trail's id stands in the input
+     * @return array<string, mixed>
+     */
+    private function changedTrail(Trail|InvalidValue|NoSuchTrail|BrokenPipe $result, string $id): array
+    {
+        return match (true) {
+            $result instanceof BrokenPipe => throw self::failure($result),
+            $result instanceof NoSuchTrail => [
+                'trail' => null,
+                'userErrors' => [self::noSuchTrail(['input', $id])],
+            ],
+            $result instanceof InvalidValue => ['trail' => null, 'userErrors' => [self::invalid($result)]],
+            // called by GraphQL only when it is asked for
+            default => ['trail' => fn (): ?array => $this->trail($result->id->asString()), 'userErrors' => []],
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private static function invalid(InvalidValue $why): array
+    {
+        return ['path' => ['input', $why->field], 'code' => $why->code, 'message' => $why->message];
+    }
+
+    /**
+     * @param list<string> $path
+     * @return array<string, mixed>
+     */
+    private static function noSuchTrail(array $path): array
+    {
+        return ['path' => $path, 'code' => 'NOT_FOUND', 'message' => 'There is no such trail.'];
     }
 
     /**
@@ -268,7 +447,7 @@ final class AdminSubgraph
 
     private static function failure(BrokenPipe $why): RuntimeException
     {
-        return new RuntimeException('The trips could not be read or changed', 0, $why->exception);
+        return new RuntimeException('The trips and trails could not be read or changed', 0, $why->exception);
     }
 
     /**
@@ -278,6 +457,15 @@ final class AdminSubgraph
     private static function input(array $args): array
     {
         return is_array($args['input'] ?? null) ? $args['input'] : [];
+    }
+
+    /**
+     * @param array<array-key, mixed> $args
+     * @return list<string>
+     */
+    private static function texts(array $args, string $name): array
+    {
+        return array_values(array_filter(is_array($args[$name] ?? null) ? $args[$name] : [], is_string(...)));
     }
 
     /** @param array<array-key, mixed> $args */

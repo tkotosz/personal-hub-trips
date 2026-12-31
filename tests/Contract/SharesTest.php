@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Contract;
 
 use App\Domain\Day;
+use App\Domain\Name;
 use App\Domain\Period;
 use App\Domain\Share;
 use App\Domain\ShareAddress;
@@ -12,7 +13,6 @@ use App\Domain\SharedPage;
 use App\Domain\Shares;
 use App\Domain\TimeZone;
 use App\Domain\Trip;
-use App\Domain\TripName;
 use App\Domain\Trips;
 use App\Domain\Words;
 use App\Infrastructure\InMemory\InMemoryShares;
@@ -186,7 +186,7 @@ final class SharesTest extends TestCase
     {
         $trip = new Trip(
             $trips->nextId(),
-            TripName::fromTrusted('Silver Coast'),
+            Name::fromTrusted('Silver Coast'),
             Period::fromTrusted(Day::fromTrusted('2026-05-01'), Day::fromTrusted('2026-05-02')),
             TimeZone::fromTrusted('Europe/London'),
             Words::none(),

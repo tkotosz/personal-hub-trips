@@ -36,6 +36,7 @@ use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\HubId;
 use App\Domain\InvalidValue;
+use App\Domain\Name;
 use App\Domain\NoSuchTrip;
 use App\Domain\Period;
 use App\Domain\Photo;
@@ -47,7 +48,6 @@ use App\Domain\SummitReached;
 use App\Domain\TimeZone;
 use App\Domain\TownReached;
 use App\Domain\Trip;
-use App\Domain\TripName;
 use App\Domain\Uuid;
 use App\Domain\Weather;
 use App\Domain\Words;
@@ -424,7 +424,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         return new Trip(
             Uuid::fromTrusted(self::ID),
-            TripName::fromTrusted('Silver Coast'),
+            Name::fromTrusted('Silver Coast'),
             Period::fromTrusted(Day::fromTrusted('2026-05-01'), Day::fromTrusted('2026-05-02')),
             TimeZone::fromTrusted('Europe/London'),
             Words::fromTrusted('Two days of sun'),

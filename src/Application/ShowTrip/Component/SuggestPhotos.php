@@ -5,13 +5,9 @@ declare(strict_types=1);
 namespace App\Application\ShowTrip\Component;
 
 use App\Application\FindTrip;
+use App\Application\PhotosFor;
 use App\Application\ShowTrip\Data\CountedTrip;
-use App\Domain\Day;
-use App\Domain\HubId;
 use App\Domain\NoSuchTrip;
-use App\Domain\Photos;
-use App\Domain\PhotoSuggestion;
-use App\Domain\PickedPhotos;
 use App\Domain\Trip;
 
 /**
@@ -21,7 +17,7 @@ use App\Domain\Trip;
  */
 final readonly class SuggestPhotos
 {
-    public function __construct(private Photos $photos, private FindTrip $find)
+    public function __construct(private PhotosFor $photos, private FindTrip $find)
     {
     }
 
@@ -30,7 +26,10 @@ final readonly class SuggestPhotos
         $suggestions = [];
         foreach ($counted->trip->period->days as $day) {
             if ($counted->trip->day($day)->wantsSuggestion($counted->photosOn($day))) {
-                $suggestions[] = [$day, $this->suggestionFor($day, $counted)];
+                $suggestions[] = [
+                    $day,
+                    $this->photos->span($day->in($counted->trip->zone), $counted->photosOn($day)),
+                ];
             }
         }
         if ($suggestions === []) {
@@ -50,23 +49,5 @@ final readonly class SuggestPhotos
         });
 
         return $trip instanceof Trip ? new CountedTrip($trip, $counted->photos, $counted->share) : $trip;
-    }
-
-    private function suggestionFor(Day $day, CountedTrip $counted): PickedPhotos
-    {
-        $ids = $this->suggested($day, $counted);
-        if ($ids !== []) {
-            $this->photos->wantLarge($ids);
-        }
-
-        return PickedPhotos::suggested($ids, $counted->photosOn($day));
-    }
-
-    /** @return list<HubId> */
-    private function suggested(Day $day, CountedTrip $counted): array
-    {
-        return $counted->photosOn($day) === 0
-            ? []
-            : PhotoSuggestion::from($this->photos->in($day->in($counted->trip->zone)));
     }
 }

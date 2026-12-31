@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Hub;
 
-use App\Domain\Pictures;
+use App\Domain\Files;
 use App\Domain\SourceUnavailable;
 use RuntimeException;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /** The large pictures from the platform's service `files`. */
-final readonly class HubPictures implements Pictures
+final readonly class HubFiles implements Files
 {
     private const int SECONDS = 30;
 

@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\ShowTrail\ReadModel;
+
+use App\Application\ShowTrail\Data\OnTrail;
+use App\Domain\Activity;
+use App\Domain\Day;
+use App\Domain\Photo;
+use App\Domain\Trail;
+use App\Domain\TrailLine;
+use App\Domain\TrailProgress;
+
+/** A trail, as its page shows it. */
+final readonly class ShownTrail
+{
+    /**
+     * @param list<ShownOuting> $outings the first one first
+     * @param list<OnTrail> $asked activities that may be part of it: the owner has not said yet
+     * @param list<Activity> $declined those the owner said no to
+     */
+    public function __construct(
+        public Trail $trail,
+        public TrailLine $line,
+        public TrailProgress $progress,
+        public array $outings,
+        public array $asked,
+        public array $declined,
+        public ?Photo $cover,
+    ) {
+    }
+
+    /** The day a stamping point was first reached; null while it is still ahead. */
+    public function stampedOn(int $stamp): ?Day
+    {
+        return array_find(
+            $this->outings,
+            static fn (ShownOuting $outing): bool => in_array($stamp, $outing->passage->stamps, true),
+        )?->day;
+    }
+}

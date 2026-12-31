@@ -20,7 +20,7 @@ final readonly class Trip
      */
     public function __construct(
         public Uuid $id,
-        public TripName $name,
+        public Name $name,
         public Period $period,
         public TimeZone $zone,
         public Words $text,
@@ -59,7 +59,7 @@ final readonly class Trip
         return $this->captions[$photo->asString()] ?? Words::none();
     }
 
-    public function named(TripName $name): self
+    public function named(Name $name): self
     {
         return $this->with(name: $name);
     }
@@ -120,7 +120,7 @@ final readonly class Trip
      * @param ?list<HubId> $leftOut
      */
     private function with(
-        ?TripName $name = null,
+        ?Name $name = null,
         ?Period $period = null,
         ?TimeZone $zone = null,
         ?Words $text = null,

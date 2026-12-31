@@ -9,10 +9,10 @@ use App\Application\CheckPeriod;
 use App\Application\FindTrip;
 use App\Domain\HubId;
 use App\Domain\InvalidValue;
+use App\Domain\Name;
 use App\Domain\NoSuchTrip;
 use App\Domain\TimeZone;
 use App\Domain\Trip;
-use App\Domain\TripName;
 use App\Domain\Words;
 
 /** All of the change, or nothing of it. */
@@ -32,7 +32,7 @@ final readonly class ApplyChange
 
     private static function changed(Trip $trip, TripChange $change): Trip|InvalidValue
     {
-        $name = $change->name === null ? $trip->name : TripName::from($change->name);
+        $name = $change->name === null ? $trip->name : Name::from($change->name);
         if ($name instanceof InvalidValue) {
             return $name;
         }

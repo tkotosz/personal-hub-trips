@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ShowTrip\Component;
 
+use App\Application\ReadRecordings;
 use App\Application\ShowTrip\Data\CountedTrip;
 use App\Application\ShowTrip\ReadModel\ShownActivity;
 use App\Application\ShowTrip\ReadModel\ShownDay;
@@ -13,11 +14,8 @@ use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\HubId;
-use App\Domain\Photo;
 use App\Domain\Photos;
-use App\Domain\Position;
 use App\Domain\Recording;
-use App\Domain\Recordings;
 use App\Domain\Trip;
 use DateTimeImmutable;
 
@@ -26,7 +24,7 @@ final readonly class PutTogether
 {
     public function __construct(
         private Activities $activities,
-        private Recordings $recordings,
+        private ReadRecordings $recordings,
         private Photos $photos,
     ) {
     }
@@ -46,11 +44,11 @@ final readonly class PutTogether
             $activities,
             static fn (Activity $activity): bool => $activity->id->isIn($trip->leftOut),
         ));
-        $recordings = $this->recordings($part);
+        $recordings = $this->recordings->of($part);
         $photos = $this->photos->of($trip->photos());
         $shown = [];
         foreach ($photos as $id => $photo) {
-            $shown[$id] = new ShownPhoto($photo, $trip->caption($photo->id), self::place($photo, $recordings));
+            $shown[$id] = new ShownPhoto($photo, $trip->caption($photo->id), $photo->place($recordings));
         }
 
         return new ShownTrip(
@@ -116,55 +114,6 @@ final readonly class PutTogether
             $activities,
             static fn (Activity $activity): bool => $when($activity->startedAt),
         ));
-    }
-
-    /**
-     * The recordings of activities: those kept, and the others read now.
-     *
-     * @param list<Activity> $activities
-     * @return array<string, Recording>
-     */
-    private function recordings(array $activities): array
-    {
-        $kept = $this->recordings->of($activities);
-        $missing = array_values(array_filter(
-            $activities,
-            static fn (Activity $activity): bool => !isset($kept[$activity->id->asString()]),
-        ));
-        $read = $this->activities->recordings(array_map(
-            static fn (Activity $activity): HubId => $activity->id,
-            $missing,
-        ));
-        foreach ($missing as $activity) {
-            // without one the trip is shown without its heights, and it is read the next time
-            $recording = $read[$activity->id->asString()] ?? null;
-            if ($recording !== null) {
-                $this->recordings->keep($activity, $recording);
-                $kept[$activity->id->asString()] = $recording;
-            }
-        }
-
-        return $kept;
-    }
-
-    /**
-     * Where a photo belongs on the map: where it was taken, or, when it does not say, where the activity was then.
-     *
-     * @param array<string, Recording> $recordings
-     */
-    private static function place(Photo $photo, array $recordings): ?Position
-    {
-        if ($photo->position !== null) {
-            return $photo->position;
-        }
-        foreach ($recordings as $recording) {
-            $place = $recording->at($photo->takenAt);
-            if ($place !== null) {
-                return $place;
-            }
-        }
-
-        return null;
     }
 
     /** @param array<string, ShownPhoto> $photos */

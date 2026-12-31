@@ -14,6 +14,19 @@ interface Activities
     public function in(Span $span): array;
 
     /**
+     * @return list<Activity> every one, the first one first, without its weather and the places it reached
+     * @throws SourceUnavailable
+     */
+    public function all(): array;
+
+    /**
+     * @param list<Activity> $activities
+     * @return list<Activity> the same, with the towns and summits they reached
+     * @throws SourceUnavailable
+     */
+    public function withPlaces(array $activities): array;
+
+    /**
      * What was recorded on some of them.
      *
      * @param list<HubId> $ids

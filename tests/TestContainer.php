@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use App\Domain\Activities;
+use App\Domain\Files;
 use App\Domain\Photos;
-use App\Domain\Pictures;
 use App\Domain\Recordings;
 use App\Domain\Shares;
+use App\Domain\Trails;
 use App\Domain\Trips;
 use App\Infrastructure\InMemory\InMemoryActivities;
+use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Infrastructure\InMemory\InMemoryPhotos;
-use App\Infrastructure\InMemory\InMemoryPictures;
 use App\Infrastructure\InMemory\InMemoryRecordings;
 use App\Infrastructure\InMemory\InMemoryShares;
+use App\Infrastructure\InMemory\InMemoryTrails;
 use App\Infrastructure\InMemory\InMemoryTrips;
 use App\Tests\Support\TestClock;
 use PDO;
@@ -50,14 +52,15 @@ final class TestContainer
         $activities = new InMemoryActivities();
         $photos = new InMemoryPhotos();
         $shares = new InMemoryShares();
-        $pictures = new InMemoryPictures();
+        $files = new InMemoryFiles();
         $clock = new TestClock();
 
         return Kernel::boot(dirname(__DIR__), [
             Trips::class => new InMemoryTrips($shares),
+            Trails::class => new InMemoryTrails(),
             Shares::class => $shares,
-            InMemoryPictures::class => $pictures,
-            Pictures::class => $pictures,
+            InMemoryFiles::class => $files,
+            Files::class => $files,
             Recordings::class => new InMemoryRecordings(),
             InMemoryActivities::class => $activities,
             Activities::class => $activities,
@@ -79,6 +82,7 @@ final class TestContainer
     {
         $pdo = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $pdo->exec('CREATE TABLE trips (id TEXT)');
+        $pdo->exec('CREATE TABLE trails (id TEXT)');
         $pdo->exec('CREATE TABLE trip_shares (trip TEXT)');
         $pdo->exec('CREATE TABLE recordings (activity TEXT)');
 

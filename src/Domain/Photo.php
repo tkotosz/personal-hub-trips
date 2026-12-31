@@ -22,4 +22,24 @@ final readonly class Photo
         public ?string $thumbnail = null,
     ) {
     }
+
+    /**
+     * Where it belongs on a map: where it was taken, or, when it does not say, where the activity was then.
+     *
+     * @param array<Recording> $recordings
+     */
+    public function place(array $recordings): ?Position
+    {
+        if ($this->position !== null) {
+            return $this->position;
+        }
+        foreach ($recordings as $recording) {
+            $place = $recording->at($this->takenAt);
+            if ($place !== null) {
+                return $place;
+            }
+        }
+
+        return null;
+    }
 }

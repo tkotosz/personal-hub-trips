@@ -1,0 +1,178 @@
+Feature: The page of a trail
+
+  A page shows how far a trail is, what was done of it and what is ahead. How far is measured, never declared.
+
+  Background:
+    Given the trail "Silver Way" on foot, with the stages:
+      | number | name             | km |
+      | 1      | North Gate, Mill | 10 |
+      | 2      | Mill, Lake       | 10 |
+      | 3      | Lake, South Gate | 20 |
+
+  Rule: The hub asks about activities that were on the trail, and only the owner says which are part of it
+
+    Scenario: Half of its way on the trail makes it likely, a kilometer is enough to be asked about
+      Given these activities along the trail:
+        | id     | name        | sport   | started              | from | to   | away |
+        | most   | First walk  | hiking  | 2026-05-01T07:00:00Z | 0    | 9    | 3    |
+        | little | Long detour | hiking  | 2026-05-02T07:00:00Z | 9    | 12   | 9    |
+        | cross  | Crossing    | walking | 2026-05-03T07:00:00Z | 9    | 9.3  | 5    |
+        | later  | Second walk | running | 2026-05-04T07:00:00Z | 12   | 20   | 0    |
+      When the owner opens the trail
+      Then the owner is asked about "Second walk, First walk" as likely ones, and about "Long detour"
+      And 75% of "First walk" was on the trail, 9 km of it
+      And the trail is planned
+
+    Scenario: A trail on foot is not done by bike
+      Given these activities along the trail:
+        | id   | name | sport        | started              | from | to |
+        | ride | Ride | cycling      | 2026-05-01T07:00:00Z | 0    | 20 |
+        | game | Game | virtual_ride | 2026-05-02T07:00:00Z | 0    | 20 |
+      When the owner opens the trail
+      Then the owner is asked about nothing
+
+    Scenario: Yes and no are not asked again
+      Given these activities along the trail:
+        | id  | name       | sport  | started              | from | to |
+        | one | First walk | hiking | 2026-05-01T07:00:00Z | 0    | 9  |
+        | two | Other walk | hiking | 2026-05-02T07:00:00Z | 0    | 9  |
+      And the owner says "First walk" is part of the trail
+      And the owner says "Other walk" is not part of the trail
+      When the owner opens the trail
+      Then the owner is asked about nothing
+      And the outings are "First walk"
+      And "Other walk" was declined
+
+    Scenario: An activity that is gone
+      Given these activities along the trail:
+        | id  | name       | sport  | started              | from | to |
+        | one | First walk | hiking | 2026-05-01T07:00:00Z | 0    | 9  |
+      And the owner says "First walk" is part of the trail
+      And "First walk" is deleted
+      When the owner opens the trail
+      Then there are no outings
+      And 0 km of the trail are done
+
+  Rule: What an outing came by is done, and a stage is done from 80% on
+
+    Scenario: A stage done in two outings
+      Given these activities along the trail:
+        | id  | name       | sport  | started              | from | to |
+        | one | First walk | hiking | 2026-05-01T07:00:00Z | 0    | 5  |
+        | two | Next walk  | hiking | 2026-06-01T07:00:00Z | 5    | 12 |
+      And the owner says "First walk" is part of the trail
+      When the owner opens the trail
+      Then no stage is done
+      And 5 km of the trail are done
+      And of stage 1 the first half is done
+      When the owner says "Next walk" is part of the trail
+      And the owner opens the trail
+      Then the stages done are "1"
+      And 12 km of the trail are done
+      And the trail is ongoing
+
+    Scenario: The same way twice counts once
+      Given these activities along the trail:
+        | id  | name       | sport  | started              | from | to |
+        | one | First walk | hiking | 2026-05-01T07:00:00Z | 0    | 5  |
+        | two | Same walk  | hiking | 2026-06-01T07:00:00Z | 5    | 0  |
+      And the owner says "First walk" is part of the trail
+      And the owner says "Same walk" is part of the trail
+      When the owner opens the trail
+      Then 5 km of the trail are done
+
+    Scenario: A stage that is done counts in full
+      Given these activities along the trail:
+        | id  | name       | sport  | started              | from | to   |
+        | one | First walk | hiking | 2026-05-01T07:00:00Z | 1    | 9.5  |
+      And the owner says "First walk" is part of the trail
+      When the owner opens the trail
+      Then the stages done are "1"
+      And 10 km of the trail are done
+
+    Scenario: All of it
+      Given these activities along the trail:
+        | id  | name     | sport  | started              | from | to |
+        | all | The race | hiking | 2026-05-01T07:00:00Z | 0    | 40 |
+      And the owner says "The race" is part of the trail
+      When the owner opens the trail
+      Then the stages done are "1, 2, 3"
+      And 40 km of the trail are done
+      And the trail is finished
+
+    Scenario: An outing is on the stages it did a kilometer of
+      Given these activities along the trail:
+        | id  | name       | sport  | started              | from | to   |
+        | one | First walk | hiking | 2026-05-01T07:00:00Z | 0    | 10.4 |
+        | two | Next walk  | hiking | 2026-05-02T07:00:00Z | 8    | 22   |
+        | few | Few steps  | hiking | 2026-05-03T07:00:00Z | 30   | 30.6 |
+      And the owner says "First walk" is part of the trail
+      And the owner says "Next walk" is part of the trail
+      And the owner says "Few steps" is part of the trail
+      When the owner opens the trail
+      Then "First walk" was on the stages "1"
+      And "Next walk" was on the stages "1, 2, 3"
+      And "Few steps" was on the stages "3"
+
+  Rule: A stamp counts once an outing came by, on the first day one did
+
+    Scenario: Stamps
+      Given the trail "Stamp Way" on foot, with the stages:
+        | number | name             | km |
+        | 1      | North Gate, Mill | 10 |
+        | 2      | Mill, Lake       | 10 |
+      And its stamps are at:
+        | name       | km  | away |
+        | Lake       | 20  | 0    |
+        | Mill       | 10  | 0.1  |
+        | North Gate | 0   | 0    |
+        | Tower      | 5   | 0.5  |
+      And these activities along the trail:
+        | id  | name       | sport  | started              | from | to |
+        | one | First walk | hiking | 2026-05-01T07:00:00Z | 0    | 11 |
+        | two | Next walk  | hiking | 2026-06-01T07:00:00Z | 9    | 12 |
+      And the owner says "First walk" is part of the trail
+      And the owner says "Next walk" is part of the trail
+      When the owner opens the trail
+      Then the stamps are "North Gate 2026-05-01, Tower, Mill 2026-05-01, Lake"
+
+  Rule: An outing shows its places, and photos as a day of a trip does
+
+    Background:
+      Given these activities along the trail:
+        | id  | name       | sport  | started              | from | to | towns    | summits   |
+        | one | First walk | hiking | 2026-05-01T07:00:00Z | 0    | 10 | Milltown | Blue Hill |
+      And the owner says "First walk" is part of the trail
+
+    Scenario: Towns and summits
+      When the owner opens the trail
+      Then "First walk" reached "Milltown" and "Blue Hill"
+
+    Scenario: The day of an outing is by the clocks of the trail
+      Given these activities along the trail:
+        | id   | name      | sport  | started              | from | to |
+        | late | Late walk | hiking | 2026-05-01T23:30:00Z | 10   | 20 |
+      And the owner says "Late walk" is part of the trail
+      When the owner opens the trail
+      Then "Late walk" was on 2026-05-02
+
+    Scenario: Some photos are suggested
+      Given 20 photos on "First walk", one every 5 minutes
+      When the owner opens the trail
+      Then "First walk" shows 6 of 20 photos
+      And the trail has a cover
+
+    Scenario: Photos taken before and after are not of the outing
+      Given a photo 10 minutes before "First walk"
+      And a photo 10 minutes after "First walk"
+      When the owner opens the trail
+      Then "First walk" shows 0 of 0 photos
+      And the trail has no cover
+
+    Scenario: Where a photo was taken
+      Given a photo on "First walk" after 60 minutes, at km 4
+      And a photo on "First walk" after 70 minutes, 3 km away from the trail
+      And a photo on "First walk" after 100 minutes that does not say where
+      When the owner opens the trail
+      Then the photos of "First walk" are at "km 4, away, km 5"
+      And its recording was read once

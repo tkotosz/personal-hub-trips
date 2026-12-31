@@ -33,6 +33,12 @@ final readonly class Day
         return $valid instanceof self ? $valid : throw new RuntimeException("Stored day \"$day\" is not one");
     }
 
+    /** The one it was by the clocks there. */
+    public static function of(DateTimeImmutable $time, TimeZone $zone): self
+    {
+        return new self($time->setTimezone($zone->zone())->format('Y-m-d'));
+    }
+
     public function asString(): string
     {
         return $this->day;

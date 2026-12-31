@@ -82,30 +82,14 @@ final readonly class TripFields
             'ownTitle' => $day->ownTitle->orNull(),
             'note' => $day->note->orNull(),
             'activities' => array_map(self::activity(...), $day->activities),
-            'leftOut' => array_map(static fn (Activity $activity): array => [
-                'id' => $activity->id->asString(),
-                'sport' => $activity->sport,
-                'name' => $activity->name,
-                'distanceMeters' => $activity->distanceMeters,
-            ], $day->leftOut),
+            'leftOut' => array_map(self::leftOut(...), $day->leftOut),
             'sport' => $longest?->sport,
             'distanceMeters' => $day->distanceMeters(),
             'durationSeconds' => $day->durationSeconds(),
             'elevationGainMeters' => $day->elevationGainMeters(),
             'weather' => $longest?->weather === null ? null : self::weather($longest->weather),
-            'towns' => array_map(static fn (TownReached $town): array => [
-                'name' => $town->name,
-                'country' => $town->country,
-                'isFirst' => $town->isFirst,
-            ], $day->towns()),
-            'summits' => array_map(static fn (SummitReached $summit): array => [
-                'name' => $summit->name,
-                'isPass' => $summit->isPass,
-                'elevationMeters' => $summit->elevationMeters,
-                'latitude' => $summit->position->latitude,
-                'longitude' => $summit->position->longitude,
-                'isFirst' => $summit->isFirst,
-            ], $day->summits()),
+            'towns' => array_map(self::town(...), $day->towns()),
+            'summits' => array_map(self::summit(...), $day->summits()),
             'photos' => array_map(self::photo(...), $day->photos),
             'photoCount' => $day->photoCount,
             'arePhotosChosen' => $day->arePhotosChosen,
@@ -113,7 +97,37 @@ final readonly class TripFields
     }
 
     /** @return array<string, mixed> */
-    private static function activity(ShownActivity $shown): array
+    public static function leftOut(Activity $activity): array
+    {
+        return [
+            'id' => $activity->id->asString(),
+            'sport' => $activity->sport,
+            'name' => $activity->name,
+            'distanceMeters' => $activity->distanceMeters,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function town(TownReached $town): array
+    {
+        return ['name' => $town->name, 'country' => $town->country, 'isFirst' => $town->isFirst];
+    }
+
+    /** @return array<string, mixed> */
+    public static function summit(SummitReached $summit): array
+    {
+        return [
+            'name' => $summit->name,
+            'isPass' => $summit->isPass,
+            'elevationMeters' => $summit->elevationMeters,
+            'latitude' => $summit->position->latitude,
+            'longitude' => $summit->position->longitude,
+            'isFirst' => $summit->isFirst,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function activity(ShownActivity $shown): array
     {
         $activity = $shown->activity;
 
@@ -131,7 +145,7 @@ final readonly class TripFields
     }
 
     /** @return array<string, mixed> */
-    private static function photo(ShownPhoto $shown): array
+    public static function photo(ShownPhoto $shown): array
     {
         return [
             'id' => $shown->photo->id->asString(),
@@ -166,7 +180,7 @@ final readonly class TripFields
         ];
     }
 
-    private static function time(DateTimeImmutable $time): string
+    public static function time(DateTimeImmutable $time): string
     {
         return $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z');
     }

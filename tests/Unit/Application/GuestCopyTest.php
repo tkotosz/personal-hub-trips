@@ -12,6 +12,7 @@ use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\HubId;
+use App\Domain\Name;
 use App\Domain\Period;
 use App\Domain\Photo;
 use App\Domain\Position;
@@ -22,7 +23,6 @@ use App\Domain\SummitReached;
 use App\Domain\TimeZone;
 use App\Domain\TownReached;
 use App\Domain\Trip;
-use App\Domain\TripName;
 use App\Domain\Uuid;
 use App\Domain\Weather;
 use App\Domain\Words;
@@ -132,7 +132,7 @@ final class GuestCopyTest extends TestCase
         ), Words::fromTrusted('Low tide'), Position::fromTrusted(10.0, 20.0));
         $trip = new Trip(
             self::share()->trip,
-            TripName::fromTrusted('Silver Coast'),
+            Name::fromTrusted('Silver Coast'),
             Period::fromTrusted($day, $day),
             $zone,
             Words::fromTrusted('Sun'),

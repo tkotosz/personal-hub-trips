@@ -33,13 +33,15 @@ when a release needs a new setting, container or event label, which then changes
   change that needs events takes them from the service template on purpose.
 - **It keeps only what the owner decided.** What an activity or a photo is comes from its service each time; only the
   recordings are kept, as reading one means reading its whole file (`Recordings`).
-- A trip is changed only through `Trips::change()`: it locks the trip, reads it and keeps the change. Never read a trip,
-  change it and put it back: the app sends several changes at once.
+- A trip is changed only through `Trips::change()`, a trail through `Trails::change()`: it locks it, reads it and keeps the
+  change. Never read one, change it and put it back: the app sends several changes at once.
+- **How far a trail is, is measured each time** (`Corridor`, `TrailProgress`), never kept or declared. The points of a
+  trail are counted from its start through all of its stages (`TrailLine::points()`); those of a stage from 0.
 - The platform's services are asked only through `Activities` and `Photos`. One that does not answer as expected is a
   `SourceUnavailable`, and nothing is shown or changed; only missing recordings leave a trip without its heights.
 - Ids that go into a query as text are `HubId`s, which hold no quotes.
-- **This repository is public:** tests, examples, commit messages and pull requests use invented trips, places and
-  dates. No log line says where a trip went.
+- **This repository is public:** tests, examples, commit messages and pull requests use invented trips, trails, places
+  and dates. No log line says where a trip went. The files trails are made from are never in it.
 - Layers: `src/Domain/` (the model, the interfaces of what it needs), `src/Application/<UseCase>/`
   (a use case: a command in, a domain result or domain errors out; `Data/`, `Component/`,
   `Error/`, and `ReadModel/` for one that only reads), `src/Infrastructure/` (adapters of the
@@ -60,7 +62,7 @@ when a release needs a new setting, container or event label, which then changes
   (`SomethingBroke` last).
 - Steps are small classes with typed `__invoke()`. A domain error is a value returned, never an
   exception thrown.
-- A value with a rule is a value object (`TripName`: a private constructor, `from()` giving the
+- A value with a rule is a value object (`Name`: a private constructor, `from()` giving the
   value or a domain error, `asString()`, `equals()`); what holds one holds a valid one. Every
   dependency is required: no optional constructor argument with a default object.
 - PHP's functions that fail by returning `false` are called as their `Safe\` versions

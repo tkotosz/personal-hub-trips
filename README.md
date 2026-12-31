@@ -15,12 +15,15 @@ far it is, what was done and what is ahead.
   one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `captionTripPhoto`,
   `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`; `trail(id)`, and `createTrail`, `changeTrail`,
   `drawTrail`, `answerTrailActivity`, `noteTrailOuting`, `chooseTrailPhotos`, `removeTrail`; `adventures`, trips and trails
-  in one list.
-- **For guests of a shared trip**, the only two routes meant to be reached from outside: `GET /trip/<address>/data`
-  (JSON) and `GET /trip/<address>/photos/<name>` (WebP). See "Sharing".
+  in one list; `showOnSite`, `takeOffSite` for both.
+- **For guests of a shared trip**, reached from outside: `GET /trip/<address>/data` (JSON) and
+  `GET /trip/<address>/photos/<name>` (WebP). See "Sharing".
+- **For visitors of the owner's site**: public GraphQL at `/graphql/public` (`schema/public.graphql`), asked by the
+  platform's gateway for visitors: `publicAdventures`, `publicAddress`, `publicTrip`, `publicTrail`. And, reached from
+  outside, `GET /pictures/<name>/small` and `/large` (WebP). See "On the owner's site".
 - **No events:** it publishes and consumes none, so there is no outbox and no broker connection.
-- `GET /health`, `GET /metrics` (`trips_trips`, `trips_trails`, `trips_shared`, `trips_recordings`); JSON logs, traces, migrations in the `-migrate`
-  container, as personal-hub's service contract asks. Kept in its own database.
+- `GET /health`, `GET /metrics` (`trips_trips`, `trips_trails`, `trips_shared`, `trips_on_site`, `trips_recordings`); JSON logs,
+  traces, migrations in the `-migrate` container, as personal-hub's service contract asks. Kept in its own database.
 - **Failed runs** kept to replay, a span for every Turnout run and stage, `runId` in the log line
   of a step that threw: see below.
 
@@ -80,6 +83,32 @@ shared yet.
 - **A copy is only put in place while the trip is as it was read:** one that was being made while the owner took something
   away is dropped.
 
+## On the owner's site
+
+The owner puts a trip or a trail on their public site (`showOnSite`) and takes it off again (`takeOffSite`). Anyone can
+read it there, so it says less than a shared trip:
+
+- **A day is there once it has been over for 24 hours**, by the clocks of the trip or the trail. Until then nothing of it
+  is anywhere: no number, no line, no last day, no note, no photo. An outing goes by its day, and how far a trail is, is
+  measured on the outings that may be seen. A trip without such a day can't be put on; a trail nothing was done of can.
+- **Only photos the owner chose.** Those a page shows when it is put on the site are their choice from then on. A day that
+  comes later has no photos there until they choose some. One the service photos has no small picture of is left out.
+- **Visitors get a copy**, named field by field in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`
+  (`src/Application/`), and once more in `SiteCopiesTest`. Never in it: ids of the hub, clock times, activities left out,
+  asked about or declined, virtual rides, what the temperature felt like, the country of a town. `/graphql/public` and the
+  pictures read only the tables `site_pages`, `site_slugs` and `site_pictures`.
+- **What the owner takes away is gone with that change**, also while other services are down: the copy is made anew
+  within it, from the trip or trail as it is now and what the services said the last time (`site_sources`, which no
+  visitor's question reads). What was added comes with the worker, seconds later, and what changed elsewhere, or a day whose
+  time has come, within an hour. Shared trips and the site are one queue.
+- **Pictures** are named by a random key of the page. Taken off the site and put on again, they all have other names.
+  Browsers and the proxy may keep one for five minutes.
+- **Its address** (`/adventures/<slug>`) is made from its name and the year it began, or given by the owner. One it had
+  before leads to it, also in `publicTrip` and `publicTrail`. An address is never given to another, not even when what
+  it led to was removed.
+- **The lines of a card** are simplified: nowhere farther than 60 meters from the real ones. A stage that is done is drawn
+  as done from end to end, as it counts.
+
 ## Failed runs
 
 A run where a step threw (a request, a command, a use case run from a resolver) is kept as a file
@@ -115,7 +144,8 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 ## The image
 
 `tkotosz/personal-hub-trips:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`,
-`/health`, `/metrics`, and for guests `/trip/<address>/data` and `/trip/<address>/photos/<name>`.
+`/graphql/public`, `/health`, `/metrics`, and to be routed from outside: `/trip/<address>/data` and
+`/trip/<address>/photos/<name>` for guests, `/pictures/<name>/<small or large>` on the address of the owner's site.
 
 | Setting | What it is |
 |---|---|
@@ -126,13 +156,14 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 | `PHOTOS_URL` | The admin subgraph of `photos`, 1.2.0 or later; empty: `http://photos:8080/graphql/admin` |
 | `FILES_URL` | The service `files`: the lines of trails in this service's own folder, and the folder `photos`, which it may read; empty: `http://files:8080` |
 | `SHARE_BASE_URL` | Where guests open a shared trip, without a slash at the end; empty: `https://share.localhost` |
+| `SITE_BASE_URL` | The owner's public site, such as `https://example.org`; the server and `shares:renew` get the same. Empty: the hub has none, and `showOnSite` answers `NO_SITE` |
 | `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
 
 | Command | When |
 |---|---|
 | (the image's own) | The HTTP server |
 | `vendor/bin/turnout db:migrate` | Once before each new version starts |
-| `vendor/bin/turnout shares:renew` | Always running, once: keeps the copies of shared trips up to date |
+| `vendor/bin/turnout shares:renew` | Always running, once: keeps the copies of shared trips and of the owner's site up to date |
 
 It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-traces` on the hub.
 

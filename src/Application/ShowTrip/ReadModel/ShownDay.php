@@ -32,17 +32,23 @@ final readonly class ShownDay
     ) {
     }
 
-    /** The one that gives the day its name, sport and weather. */
+    /** The one that went the farthest gives the day its name, sport and weather: a slow walk in the evening does not. */
     public function longest(): ?Activity
     {
         $longest = null;
         foreach ($this->activities as $shown) {
-            if ($longest === null || $shown->activity->durationSeconds > $longest->durationSeconds) {
+            if ($longest === null || self::length($shown->activity) > self::length($longest)) {
                 $longest = $shown->activity;
             }
         }
 
         return $longest;
+    }
+
+    /** @return array{float, int} the time decides between two as far, such as two without a distance */
+    private static function length(Activity $activity): array
+    {
+        return [$activity->distanceMeters, $activity->durationSeconds];
     }
 
     public function title(): ?string

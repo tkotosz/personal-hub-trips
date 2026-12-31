@@ -40,15 +40,23 @@ Feature: The page of a trip
     Background:
       Given these activities:
         | id     | name         | sport            | started              | minutes | km   | climb |
-        | walk   | To the beach | hiking           | 2026-05-01T07:00:00Z | 30      | 2    |       |
+        | walk   | To the beach | hiking           | 2026-05-01T07:00:00Z | 30      | 4    |       |
         | ride   | Coast road   | cycling          | 2026-05-01T09:00:00Z | 240     | 60.5 | 700   |
-        | dinner | To dinner    | cycling          | 2026-05-01T18:00:00Z | 15      | 4    | 20    |
+        | dinner | To dinner    | cycling          | 2026-05-01T18:00:00Z | 15      | 2    | 20    |
 
     Scenario: Several in a day
       When the owner opens the trip
       Then day 1 is called "Coast road" and is a day of cycling
       And day 1 has 66.5 km, 285 minutes and 720 m of climbing
       And the trip has 66.5 km, 285 minutes and 720 m of climbing
+
+    Scenario: The longest is the one that went the farthest, not the one that took the most time
+      Given these activities:
+        | id   | name           | sport   | started              | minutes | km |
+        | last | To the station | cycling | 2026-05-02T09:00:00Z | 30      | 11 |
+        | walk | Evening walk   | walking | 2026-05-02T18:00:00Z | 120     | 5  |
+      When the owner opens the trip
+      Then day 2 is called "To the station" and is a day of cycling
 
     Scenario: The owner calls it something
       Given the owner calls day 1 "The sea at last"

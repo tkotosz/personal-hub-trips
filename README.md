@@ -28,8 +28,8 @@ far it is, what was done and what is ahead.
 
 - **Which day:** by the trip's own time zone, set when it is made. An activity belongs to the day it started, a photo
   to the day it was taken.
-- **Its title, sport and weather** are those of its longest activity, the title until the owner writes one. A day
-  without an activity has none of them.
+- **Its title, sport and weather** are those of its longest activity, the one that went the farthest; the title until
+  the owner writes one. A day without an activity has none of them.
 - **Its numbers** add up all its activities. Virtual rides are never part of a trip.
 - **New towns and summits** are those reached for the first time, as the service explore knows them. Those of an
   activity it has not looked up yet come later.

@@ -43,11 +43,7 @@ final readonly class Check
         // of a trail its way is there also while nothing was done of it
         $first = $adventure instanceof Trip ? $adventure->period->first() : null;
         if ($first?->isLongOver($adventure->zone, $this->clock->now()) === false) {
-            return new InvalidValue(
-                'id',
-                'NOTHING_TO_SHOW',
-                'A day is on the site once it has been over for 24 hours: this trip has none yet.',
-            );
+            return PutOn::nothing();
         }
         $id = AdventureId::of($adventure);
 

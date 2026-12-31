@@ -88,18 +88,22 @@ shared yet.
 The owner puts a trip or a trail on their public site (`showOnSite`) and takes it off again (`takeOffSite`). Anyone can
 read it there, so it says less than a shared trip:
 
-- **A day is there once it has been over for 24 hours**, by the clocks of the trip or the trail. Until then nothing of it
-  is anywhere: no number, no line, no last day, no note, no photo. An outing goes by its day, and how far a trail is, is
-  measured on the outings that may be seen. A trip without such a day can't be put on; a trail nothing was done of can.
-- **Only photos the owner chose.** Those a page shows when it is put on the site are their choice from then on. A day that
-  comes later has no photos there until they choose some. One the service photos has no small picture of is left out.
+- **A day is there once it has been over for 24 hours**, by the clocks of the trip or the trail, and each of its activities
+  too: one can go on past midnight. Until then nothing of it, or of the days after it, is anywhere: no number, no line, no
+  last day, no note, no photo. The same goes for an outing, and how far a trail is, is measured on the outings that may be
+  seen. A trip without such a day can't be put on; a trail nothing was done of can.
+- **An activity ends when its recording ends**: the time it took leaves out its pauses. Of an outing that began more than 14
+  days ago the recording is not read for that. While a recording can't be read, the time it took counts.
+- **Only photos the owner chose.** Those its page showed the last time before it is put on the site are their choice from
+  then on, not those that came since. A day that comes later has no photos there until they choose some. One the service
+  photos has no small picture of is left out.
 - **Visitors get a copy**, named field by field in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`
   (`src/Application/`), and once more in `SiteCopiesTest`. Never in it: ids of the hub, clock times, activities left out,
   asked about or declined, virtual rides, what the temperature felt like, the country of a town. `/graphql/public` and the
   pictures read only the tables `site_pages`, `site_slugs` and `site_pictures`.
 - **What the owner takes away is gone with that change**, also while other services are down: the copy is made anew
   within it, from the trip or trail as it is now and what the services said the last time (`site_sources`, which no
-  visitor's question reads). What was added comes with the worker, seconds later, and what changed elsewhere, or a day whose
+  visitor's question reads). A photo that got its place from an activity taken away has no place any more. What was added comes with the worker, seconds later, and what changed elsewhere, or a day whose
   time has come, within an hour. Shared trips and the site are one queue.
 - **Pictures** are named by a random key of the page. Taken off the site and put on again, they all have other names.
   Browsers and the proxy may keep one for five minutes.

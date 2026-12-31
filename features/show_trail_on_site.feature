@@ -18,6 +18,7 @@ Feature: A trail on the owner's site
     And the owner says "Second walk" is part of the trail
     And the owner says "Third walk" is part of the trail
     And the owner notes "Fog until noon." about "First walk"
+    And the owner opened the trail
 
   Rule: How far it is, is measured on the outings that may be seen
 
@@ -32,6 +33,20 @@ Feature: A trail on the owner's site
       When the site is renewed
       Then visitors see the outings "First walk, Second walk, Third walk" and 20 km done
       And for visitors the trail goes on, 2 of its 3 stages are done
+
+    Scenario: An outing with a pause ends when its recording ends
+      Given "Third walk" was recorded until "2026-12-16T10:00:00Z"
+      And it is "2026-12-17T09:59:59Z"
+      When the owner puts the trail on the site
+      Then visitors see the outings "First walk, Second walk" and 15 km done
+      Given it is "2026-12-17T10:00:00Z"
+      When the site is renewed
+      Then visitors see the outings "First walk, Second walk, Third walk" and 20 km done
+
+    Scenario: Photos that came after the owner opened the trail
+      Given 4 photos on "First walk", one every 20 minutes
+      When the owner puts the trail on the site
+      Then visitors see 2 photos of outing 1
 
     Scenario: What the owner was asked about is not said
       When the owner puts the trail on the site

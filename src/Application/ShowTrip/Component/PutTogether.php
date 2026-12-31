@@ -45,10 +45,17 @@ final readonly class PutTogether
             static fn (Activity $activity): bool => $activity->id->isIn($trip->leftOut),
         ));
         $recordings = $this->recordings->of($part);
+        $part = array_map(static fn (Activity $activity): Activity
+            => $activity->recordedUntil(($recordings[$activity->id->asString()] ?? null)?->end()), $part);
         $photos = $this->photos->of($trip->photos());
         $shown = [];
         foreach ($photos as $id => $photo) {
-            $shown[$id] = new ShownPhoto($photo, $trip->caption($photo->id), $photo->place($recordings));
+            $shown[$id] = new ShownPhoto(
+                $photo,
+                $trip->caption($photo->id),
+                $photo->place($recordings),
+                $photo->placedBy($recordings),
+            );
         }
 
         return new ShownTrip(

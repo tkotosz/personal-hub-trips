@@ -13,6 +13,7 @@ final readonly class Activity
      * @param list<string> $route encoded lines (`EncodedLine`)
      * @param list<TownReached> $towns in the order they were reached
      * @param list<SummitReached> $summits in the order they were reached
+     * @param ?DateTimeImmutable $recordedUntil the end of its recording; null when that was not read
      */
     public function __construct(
         public HubId $id,
@@ -26,7 +27,20 @@ final readonly class Activity
         public ?Weather $weather,
         public array $towns,
         public array $summits,
+        public ?DateTimeImmutable $recordedUntil = null,
     ) {
+    }
+
+    /**
+     * Whether its day was over for 24 hours, and it as well: one can go on past midnight. Until then the owner's site
+     * says nothing of it. How long it took leaves out its pauses, the end of its recording does not.
+     */
+    public function isLongOver(TimeZone $zone, DateTimeImmutable $now): bool
+    {
+        $end = max($this->startedAt->modify("+$this->durationSeconds seconds"), $this->recordedUntil);
+
+        return Day::of($this->startedAt, $zone)->isLongOver($zone, $now)
+            && $now->getTimestamp() - $end->getTimestamp() >= Day::SECONDS_LATER;
     }
 
     /** From its start to its end. */
@@ -53,6 +67,25 @@ final readonly class Activity
             $this->weather,
             $towns,
             $summits,
+            $this->recordedUntil,
+        );
+    }
+
+    public function recordedUntil(?DateTimeImmutable $end): self
+    {
+        return new self(
+            $this->id,
+            $this->sport,
+            $this->name,
+            $this->startedAt,
+            $this->durationSeconds,
+            $this->distanceMeters,
+            $this->elevationGainMeters,
+            $this->route,
+            $this->weather,
+            $this->towns,
+            $this->summits,
+            $end,
         );
     }
 

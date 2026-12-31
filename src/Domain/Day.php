@@ -12,7 +12,8 @@ use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 /** A day of the calendar. */
 final readonly class Day
 {
-    private const int SECONDS_LATER = 86_400;
+    /** How long after the end of something the owner's site may say it. */
+    public const int SECONDS_LATER = 86_400;
 
     private function __construct(private string $day)
     {

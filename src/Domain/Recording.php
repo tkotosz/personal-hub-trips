@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain;
 
 use DateTimeImmutable;
+use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 
 /**
  * What a trip needs of an activity's recording: the heights along its way, to draw them, and where it was when, to
@@ -78,6 +79,14 @@ final readonly class Recording
         }
 
         return null;
+    }
+
+    /** The last time it says where it was; null when it never does. */
+    public function end(): ?DateTimeImmutable
+    {
+        $last = array_last($this->places);
+
+        return $last === null ? null : new SafeDateTimeImmutable("@$last[0]");
     }
 
     /**

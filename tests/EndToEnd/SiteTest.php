@@ -84,6 +84,7 @@ final class SiteTest extends TestCase
             . ' timeZone: "Europe/London" }) { trip { id } }')->in('trip')->text('id');
         self::assertSame(404, $this->get('/pictures/none/small')->getStatusCode());
 
+        $this->ask('/graphql/admin', "{ trip(id: \"$id\") { days { photos { id } } } }");
         $put = $this->admin("showOnSite(input: { id: \"$id\" }) { site { url } userErrors { code } }");
         self::assertSame('https://example.org/adventures/silver-coast-2026', $put->in('site')->text('url'));
         [$one, $other] = $this->photos();

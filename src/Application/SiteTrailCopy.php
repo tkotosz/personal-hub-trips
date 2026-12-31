@@ -31,8 +31,8 @@ use DateTimeImmutable;
 /**
  * What visitors of the owner's site get of a trail. Every field is named here and in `SiteParts`, so nothing new
  * reaches them by itself. Never in it: ids of the hub, clock times, activities the owner was asked about or said no to,
- * photos they did not choose, and anything of an outing whose day was not over for 24 hours yet: how far the trail is,
- * is measured without it.
+ * photos they did not choose, and anything of an outing that, or whose day, was not over for 24 hours yet: how far the
+ * trail is, is measured without it.
  */
 final readonly class SiteTrailCopy
 {
@@ -113,13 +113,13 @@ final readonly class SiteTrailCopy
         );
     }
 
-    /** @return list<ShownOuting> those whose day may be seen, with what the services said */
+    /** @return list<ShownOuting> those that may be seen, with what the services said */
     private static function outings(Trail $trail, TrailLine $line, SiteSource $source, DateTimeImmutable $now): array
     {
         $activities = array_values(array_filter($source->activities, static fn (Activity $activity): bool
             => $trail->has($activity->id)
                 && !$activity->isVirtual()
-                && Day::of($activity->startedAt, $trail->zone)->isLongOver($trail->zone, $now)));
+                && $activity->isLongOver($trail->zone, $now)));
         $corridor = $activities === [] ? null : Corridor::of($line);
         $outings = [];
         foreach ($activities as $activity) {
@@ -132,11 +132,11 @@ final readonly class SiteTrailCopy
                 $passage,
                 $passage->stagesOf($line),
                 $answer->note ?? Words::none(),
-                array_map(static fn (Photo $photo): TrailPhoto => new TrailPhoto(
-                    $photo,
-                    $photo->position,
-                    $photo->position === null ? null : $along->pointAt($photo->position),
-                ), SiteParts::chosen($answer?->photos, $source)),
+                array_map(static function (Photo $photo) use ($source, $activities, $along): TrailPhoto {
+                    $place = $source->placeOf($photo, $activities);
+
+                    return new TrailPhoto($photo, $place, $place === null ? null : $along->pointAt($place));
+                }, SiteParts::chosen($answer?->photos, $source)),
                 0,
                 true,
             );

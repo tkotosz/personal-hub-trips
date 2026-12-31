@@ -11,11 +11,13 @@ Feature: A trip on the owner's site
       | walk | Dune walk  | hiking       | 2026-12-10T15:00:00Z | 60      | 5  |
       | game | Game       | virtual_ride | 2026-12-10T19:00:00Z | 60      | 20 |
       | home | Way home   | cycling      | 2026-12-11T09:00:00Z | 60      | 15 |
+    And "Way home" went from 10, 20 to 10.1, 20.1
     And the trip "Silver Coast" from 2026-12-10 to 2026-12-11 in "Europe/London"
     And 2 photos on 2026-12-10, one every 60 minutes from 10:00
     And a photo without a position on 2026-12-11 at 09:30
     And the owner writes "Two days of sun." about the trip
     And the owner notes "Wind all day." on day 1
+    And the owner opened the trip
 
   Rule: Only what the owner puts on the site is there
 
@@ -36,6 +38,32 @@ Feature: A trip on the owner's site
       And the owner opened the trip
       When the site is renewed
       Then visitors see 1 photo of day 2
+
+    Scenario: Photos that came after the owner opened the trip
+      Given 12 photos on 2026-12-10, one every 5 minutes from 12:00
+      When the owner puts the trip on the site
+      Then visitors see the photos of "10:00, 11:00" on day 1
+      Given 12 photos on 2026-12-11, one every 5 minutes from 12:00
+      When the owner puts the trip on the site as "by-the-sea"
+      Then visitors see 1 photo of day 2
+
+    Scenario: The first photos of a day came after the owner opened the trip
+      Given the trip "Golden Coast" from 2026-12-09 to 2026-12-10 in "Europe/London"
+      And the owner opened the trip
+      And 2 photos on 2026-12-09, one every 60 minutes from 10:00
+      When the owner puts the trip on the site
+      Then visitors see no photos of day 1
+      And visitors see 2 photos of day 2
+      When the owner puts the trip on the site
+      Then visitors see 2 photos of day 1
+
+    Scenario: What was suggested for a day the trip no longer has
+      Given the owner lets the trip end on 2026-12-10
+      When the owner puts the trip on the site
+      And the owner lets the trip end on 2026-12-11
+      And the site is renewed
+      Then visitors see 2 photos of day 1
+      And visitors see no photos of day 2
 
     Scenario: Without the notes
       When the owner puts the trip on the site without notes
@@ -81,6 +109,38 @@ Feature: A trip on the owner's site
       And the site is renewed
       Then visitors see 1 photo of day 3
 
+    Scenario: An activity that goes on past midnight
+      Given these activities:
+        | id    | name       | sport  | started              | minutes | km |
+        | night | Night walk | hiking | 2026-12-11T20:00:00Z | 900     | 30 |
+      And it is "2026-12-13T10:59:59Z"
+      When the owner puts the trip on the site
+      Then visitors see the days "1 Coast road" and 45 km
+      And for visitors the trip goes on
+      Given it is "2026-12-13T11:00:00Z"
+      When the site is renewed
+      Then visitors see the days "1 Coast road, 2 Night walk" and 90 km
+      And for visitors the trip is over since 2026-12-11
+
+    Scenario: An activity with a pause ends when its recording ends
+      Given "Way home" was recorded until "2026-12-12T18:00:00Z"
+      And it is "2026-12-13T17:59:59Z"
+      When the owner puts the trip on the site
+      Then visitors see the days "1 Coast road" and 45 km
+      Given it is "2026-12-13T18:00:00Z"
+      When the site is renewed
+      Then visitors see the days "1 Coast road, 2 Way home" and 60 km
+
+    Scenario: Nothing of the days after one that is held back
+      Given "Coast road" was recorded until "2026-12-12T18:00:00Z"
+      And it is "2026-12-13T12:00:00Z"
+      When the owner puts the trip on the site
+      Then it is refused: "id" is NOTHING_TO_SHOW
+      And visitors find nothing
+      When the owner leaves out "Coast road"
+      And the owner puts the trip on the site
+      Then visitors see the days "1 Dune walk, 2 Way home" and 20 km
+
   Rule: What the owner takes away is gone at once, also while other services are down
 
     Background:
@@ -113,6 +173,13 @@ Feature: A trip on the owner's site
     Scenario: An activity
       When the owner leaves out "Coast road"
       Then visitors see the days "1 Dune walk, 2 Way home" and 20 km
+
+    Scenario: The way of an activity, also where its photos were
+      Then visitors see a photo of day 2 at 10.05, 20.05
+      When the owner leaves out "Way home"
+      Then visitors see 1 photo of day 2
+      And visitors see no place of the photos of day 2
+      And visitors see a photo of day 1 at 10, 20
 
     Scenario: A day
       When the owner lets the trip end on 2026-12-10

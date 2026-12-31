@@ -7,6 +7,7 @@ namespace App\Application\ShowOnSite;
 use App\Application\ShowAdventure\ShowAdventure;
 use App\Application\ShowOnSite\Component\Check;
 use App\Application\ShowOnSite\Component\PutOn;
+use App\Application\ShowOnSite\Component\SettlePhotos;
 use App\Application\ShowOnSite\Data\AdventureToPutOn;
 use App\Application\ShowOnSite\Data\AdventureToShow;
 use App\Application\ShowOnSite\Data\Checked;
@@ -21,7 +22,7 @@ use Turnout\Pipeline\Pipeline;
 
 /**
  * The use case: a trip or a trail is on the owner's site from now on, or is shown there in another way. The photos its
- * page shows now are the owner's choice from then on.
+ * page showed the last time are the owner's choice from then on.
  */
 final readonly class ShowOnSite
 {
@@ -30,6 +31,7 @@ final readonly class ShowOnSite
     {
         return Pipeline::for(AdventureToShow::class, 'Show on site')
             ->pipe(Check::class)
+            ->pipe(SettlePhotos::class)
             ->pipe(Pipeline::all([
                 'checked' => Pipeline::for(Checked::class),
                 'shown' => Pipeline::for(Checked::class, 'Its page')

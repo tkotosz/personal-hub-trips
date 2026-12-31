@@ -213,6 +213,34 @@ final class SiteContext implements Context
         Assert::count($this->day($day)->list('photos'), (int) $count);
     }
 
+    #[Then('/^visitors see the photos of "([^"]+)" on day (\d+)$/')]
+    public function visitorsSeeThePhotosOf(string $times, int $day): void
+    {
+        $this->trip->open();
+        $chosen = $this->trip->shownDay($day);
+        Assert::true($chosen->arePhotosChosen);
+        Assert::same(implode(', ', array_map($this->trip->timeOf(...), $chosen->photos)), $times);
+        Assert::count($this->day($day)->list('photos'), count($chosen->photos));
+    }
+
+    #[Then('/^visitors see a photo of day (\d+) at ([\d.]+), ([\d.]+)$/')]
+    public function visitorsSeeAPhotoAt(int $day, float $latitude, float $longitude): void
+    {
+        $place = $this->day($day)->list('photos')[0]->in('position');
+        Assert::eq(
+            [round($place->number('latitude'), 5), round($place->number('longitude'), 5)],
+            [$latitude, $longitude],
+        );
+    }
+
+    #[Then('/^visitors see no place of the photos of day (\d+)$/')]
+    public function visitorsSeeNoPlace(int $day): void
+    {
+        foreach ($this->day($day)->list('photos') as $photo) {
+            Assert::false($photo->has('position'));
+        }
+    }
+
     #[Then('/^visitors read (?:nothing under the photos|"([^"]+)" under a photo) of day (\d+)$/')]
     public function visitorsReadUnder(string $caption, int $day): void
     {

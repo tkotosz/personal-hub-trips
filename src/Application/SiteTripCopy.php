@@ -23,17 +23,14 @@ use DateTimeImmutable;
 /**
  * What visitors of the owner's site get of a trip. Every field is named here and in `SiteParts`, so nothing new reaches
  * them by itself. Never in it: ids of the hub, clock times, activities left out, photos the owner did not choose, and
- * anything of a day that was not over for 24 hours yet.
+ * anything of a day that was not over for 24 hours yet, or had an activity that was not.
  */
 final readonly class SiteTripCopy
 {
     /** @return ?PublicCopy null while none of its days may be seen */
     public static function of(Trip $trip, SitePage $page, SiteSource $source, DateTimeImmutable $now): ?PublicCopy
     {
-        $days = array_values(array_map(
-            static fn (Day $day): ShownDay => self::shown($day, $trip, $source),
-            array_filter($trip->period->days, static fn (Day $day): bool => $day->isLongOver($trip->zone, $now)),
-        ));
+        $days = self::days($trip, $source, $now);
         if ($days === []) {
             return null;
         }
@@ -80,31 +77,54 @@ final readonly class SiteTripCopy
         );
     }
 
-    /** A day as the owner decided about it, with what the services said. */
-    private static function shown(Day $day, Trip $trip, SiteSource $source): ShownDay
+    /** @return list<ShownDay> up to the first one that may not be seen yet */
+    private static function days(Trip $trip, SiteSource $source, DateTimeImmutable $now): array
+    {
+        $days = $seen = [];
+        foreach ($trip->period->days as $day) {
+            $span = $day->in($trip->zone);
+            $activities = array_values(array_filter($source->activities, static fn (Activity $activity): bool
+                => $span->holds($activity->startedAt)
+                    && !$activity->isVirtual()
+                    && !$activity->id->isIn($trip->leftOut)));
+            $areOver = array_all($activities, static fn (Activity $activity): bool
+                => $activity->isLongOver($trip->zone, $now));
+            if (!$day->isLongOver($trip->zone, $now) || !$areOver) {
+                break;
+            }
+            $seen = [...$seen, ...$activities];
+            $days[] = self::shown($day, $activities, $seen, $trip, $source);
+        }
+
+        return $days;
+    }
+
+    /**
+     * A day as the owner decided about it, with what the services said.
+     *
+     * @param list<Activity> $activities its own
+     * @param list<Activity> $seen those and the ones of the days before: a photo after midnight may be of one of them
+     */
+    private static function shown(Day $day, array $activities, array $seen, Trip $trip, SiteSource $source): ShownDay
     {
         $decided = $trip->day($day);
-        $span = $day->in($trip->zone);
 
         return new ShownDay(
             $day,
-            $span,
+            $day->in($trip->zone),
             $decided->title,
             $decided->note,
-            array_values(array_map(
+            array_map(
                 static fn (Activity $activity): ShownActivity => new ShownActivity(
                     $activity,
                     $source->heights[$activity->id->asString()] ?? [],
                 ),
-                array_filter($source->activities, static fn (Activity $activity): bool
-                    => $span->holds($activity->startedAt)
-                        && !$activity->isVirtual()
-                        && !$activity->id->isIn($trip->leftOut)),
-            )),
+                $activities,
+            ),
             [],
             array_map(
                 static fn (Photo $photo): ShownPhoto
-                    => new ShownPhoto($photo, $trip->caption($photo->id), $photo->position),
+                    => new ShownPhoto($photo, $trip->caption($photo->id), $source->placeOf($photo, $seen)),
                 SiteParts::chosen($decided->photos, $source),
             ),
             0,

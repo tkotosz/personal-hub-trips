@@ -248,6 +248,7 @@ final class SiteTest extends TestCase
         self::assertNotNull($asked, 'what the services said is known');
         self::assertEquals($source->activities, $asked->activities);
         self::assertSame($source->heights, $asked->heights);
+        self::assertEquals($source->placedBy, $asked->placedBy);
         self::assertEquals(self::withoutThumbnails($source->photos), self::withoutThumbnails($asked->photos));
         self::assertSame('{"content":"without a photo"}', $this->content('silver-coast'));
         self::assertNotNull($this->public->picture($stays));
@@ -559,10 +560,11 @@ final class SiteTest extends TestCase
                         new SummitReached('s2', 'Low Pass', true, null, Position::fromTrusted(10.0, 20.5), false),
                     ],
                 ),
-                new Activity(HubId::fromTrusted('a2'), 'hiking', 'Walk', $at, 60, 0.0, null, [], null, [], []),
+                new Activity(HubId::fromTrusted('a2'), 'hiking', 'Walk', $at, 60, 0.0, null, [], null, [], [], $at),
             ],
             ['a1' => [100, 250, 120], 'a2' => []],
             ['p1' => self::photo('p1'), 'p2' => self::photo('p2', isFull: false)],
+            ['p1' => HubId::fromTrusted('a1')],
         );
     }
 

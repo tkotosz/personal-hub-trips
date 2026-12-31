@@ -66,6 +66,13 @@ final readonly class SiteCopies
         );
     }
 
+    /** Whether visitors would find nothing yet. Of a trail its way is there also while nothing was done of it. */
+    public function isEmpty(ShownTrip|ShownTrail $shown, SitePage $page): bool
+    {
+        return $shown instanceof ShownTrip
+            && SiteTripCopy::of($shown->trip, $page, self::sourceOf($shown), $this->clock->now()) === null;
+    }
+
     private function copy(Trip|Trail $adventure, SitePage $page, SiteSource $source): ?PublicCopy
     {
         $now = $this->clock->now();
@@ -79,7 +86,7 @@ final readonly class SiteCopies
 
     private static function sourceOf(ShownTrip|ShownTrail $shown): SiteSource
     {
-        $activities = $heights = $photos = [];
+        $activities = $heights = $photos = $placedBy = [];
         if ($shown instanceof ShownTrip) {
             foreach ($shown->days as $day) {
                 foreach ($day->activities as $activity) {
@@ -87,15 +94,22 @@ final readonly class SiteCopies
                     $heights[$activity->activity->id->asString()] = $activity->heights;
                 }
                 $photos = [...$photos, ...$day->photos];
+                foreach ($day->photos as $photo) {
+                    $placedBy[$photo->photo->id->asString()] = $photo->placedBy;
+                }
             }
         } else {
             foreach ($shown->outings as $outing) {
                 $activities[] = $outing->activity;
                 $photos = [...$photos, ...$outing->photos];
+                foreach ($outing->photos as $photo) {
+                    $isItsOwn = $photo->photo->position !== null;
+                    $placedBy[$photo->photo->id->asString()] = $isItsOwn ? null : $outing->activity->id;
+                }
             }
         }
 
-        return new SiteSource($activities, $heights, self::placed($photos));
+        return new SiteSource($activities, $heights, self::placed($photos), array_filter($placedBy));
     }
 
     /**

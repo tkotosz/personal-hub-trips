@@ -32,7 +32,7 @@ final readonly class SlugFor
         $now = $this->clock->now();
         $first = $shown instanceof ShownTrip ? $shown->trip->period->first() : array_find(
             $shown->outings,
-            static fn (ShownOuting $outing): bool => $outing->day->isLongOver($adventure->zone, $now),
+            static fn (ShownOuting $outing): bool => $outing->activity->isLongOver($adventure->zone, $now),
         )?->day;
         $suggested = Slug::suggested($adventure->name, $first, $id->isTrail ? 'trail' : 'trip');
         $slug = $suggested;

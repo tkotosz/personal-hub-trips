@@ -31,6 +31,7 @@ final readonly class StoredSource
                 'sport' => $activity->sport,
                 'name' => $activity->name,
                 'startedAt' => $activity->startedAt->format('c'),
+                'recordedUntil' => $activity->recordedUntil?->format('c'),
                 'durationSeconds' => $activity->durationSeconds,
                 'distanceMeters' => $activity->distanceMeters,
                 'elevationGainMeters' => $activity->elevationGainMeters,
@@ -48,6 +49,7 @@ final readonly class StoredSource
                 'takenAt' => $photo->takenAt->format('c'),
                 'isVideo' => $photo->isVideo,
                 'position' => $photo->position === null ? null : get_object_vars($photo->position),
+                'placedBy' => ($source->placedBy[$photo->id->asString()] ?? null)?->asString(),
                 'width' => $photo->width,
                 'height' => $photo->height,
                 'file' => $photo->largeFile,
@@ -58,16 +60,19 @@ final readonly class StoredSource
     public static function read(string $json): SiteSource
     {
         $source = Json::object(json_decode($json, true));
-        $activities = $heights = $photos = [];
+        $activities = $heights = $photos = $placedBy = [];
         foreach ($source->list('activities') as $activity) {
             $activities[] = self::activity($activity);
             $heights[$activity->text('id')] = self::heights($activity);
         }
         foreach ($source->list('photos') as $photo) {
             $photos[$photo->text('id')] = self::photo($photo);
+            if ($photo->has('placedBy')) {
+                $placedBy[$photo->text('id')] = HubId::fromTrusted($photo->text('placedBy'));
+            }
         }
 
-        return new SiteSource($activities, $heights, $photos);
+        return new SiteSource($activities, $heights, $photos, $placedBy);
     }
 
     private static function activity(Json $activity): Activity
@@ -96,6 +101,7 @@ final readonly class StoredSource
                 self::position($summit->in('position')),
                 $summit->isTrue('isFirst'),
             ), $activity->list('summits')),
+            $activity->has('recordedUntil') ? self::time($activity->text('recordedUntil')) : null,
         );
     }
 

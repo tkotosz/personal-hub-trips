@@ -86,7 +86,7 @@ type TripDay {
   startsAt: DateTime!
   "The next midnight, no longer part of it."
   endsAt: DateTime!
-  "What the owner called it, else the name of its longest activity. Null for a day without either."
+  "What the owner called it, else the name of its longest activity: the one that went the farthest. Null for a day without either."
   title: String
   "What the owner called it."
   ownTitle: String

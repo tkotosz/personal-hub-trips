@@ -59,6 +59,7 @@ final readonly class PutTogether
             ),
             self::cover($trip, $shown),
             $counted->share,
+            $counted->site,
         );
     }
 

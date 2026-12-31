@@ -5,8 +5,12 @@ declare(strict_types=1);
 use App\Domain\Activities;
 use App\Domain\Files;
 use App\Domain\Photos;
+use App\Domain\PublicPages;
 use App\Domain\Recordings;
+use App\Domain\Renewals;
 use App\Domain\Shares;
+use App\Domain\Site;
+use App\Domain\SitePages;
 use App\Domain\TrailFiles;
 use App\Domain\Trails;
 use App\Domain\Trips;
@@ -16,8 +20,11 @@ use App\Infrastructure\Hub\HubFiles;
 use App\Infrastructure\Hub\HubPhotos;
 use App\Infrastructure\Hub\Subgraph;
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRecordings;
+use App\Infrastructure\Postgres\PostgresRenewals;
 use App\Infrastructure\Postgres\PostgresShares;
+use App\Infrastructure\Postgres\PostgresSitePages;
 use App\Infrastructure\Postgres\PostgresTrails;
 use App\Infrastructure\Postgres\PostgresTrips;
 use App\Infrastructure\SystemClock;
@@ -63,11 +70,15 @@ return [
     Middlewares::class => Middleware::class,
     Commands::class => Cli::class,
 
-    // its database: the trips and trails, what is shared of them, and what was read once from the activities' files
+    // its database: the trips and trails, what others see of them (guests, and visitors of the owner's site), and what
+    // was read once from the activities' files
     PDO::class => static fn (Container $c): PDO => Connection::fromUrl($required($c, 'DATABASE_URL')),
     Trips::class => PostgresTrips::class,
     Trails::class => PostgresTrails::class,
     Shares::class => PostgresShares::class,
+    SitePages::class => PostgresSitePages::class,
+    PublicPages::class => PostgresPublicPages::class,
+    Renewals::class => PostgresRenewals::class,
     Recordings::class => PostgresRecordings::class,
 
     // the activities, the towns they reached and the photos: the platform's own services, asked with this
@@ -89,7 +100,7 @@ return [
         $setting($c, 'PHOTOS_URL', 'http://photos:8080/graphql/admin'),
         $required($c, 'SERVICE_TOKEN'),
     )),
-    // the lines of trails and the large pictures guests see: files of the platform's service files
+    // the lines of trails and the large pictures others see: files of the platform's service files
     TrailFiles::class => GpxTrailFiles::class,
     Files::class => static fn (Container $c): Files => new HubFiles(
         HttpClient::create(),
@@ -102,6 +113,9 @@ return [
     TripFields::class => static fn (Container $c): TripFields => new TripFields(
         $setting($c, 'SHARE_BASE_URL', 'https://share.localhost'),
     ),
+
+    // the owner's site; empty: the hub has none, and nothing is put on it
+    Site::class => static fn (Container $c): Site => new Site($setting($c, 'SITE_BASE_URL', '')),
 
     // log lines: JSON on the error output, with service, level, correlationId and traceId
     // (personal-hub contract); LOG_LEVEL sets the lowest level written (info by default). The

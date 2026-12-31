@@ -1,0 +1,595 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Contract;
+
+use App\Domain\Activity;
+use App\Domain\AdventureId;
+use App\Domain\Day;
+use App\Domain\DrawnStage;
+use App\Domain\HubId;
+use App\Domain\Name;
+use App\Domain\Period;
+use App\Domain\Photo;
+use App\Domain\Position;
+use App\Domain\PublicCopy;
+use App\Domain\PublicPage;
+use App\Domain\PublicPages;
+use App\Domain\Renewals;
+use App\Domain\Share;
+use App\Domain\SharedPage;
+use App\Domain\Shares;
+use App\Domain\SitePage;
+use App\Domain\SitePages;
+use App\Domain\SiteSource;
+use App\Domain\Sky;
+use App\Domain\Slug;
+use App\Domain\SummitReached;
+use App\Domain\TimeZone;
+use App\Domain\TownReached;
+use App\Domain\Trail;
+use App\Domain\TrailKind;
+use App\Domain\TrailLine;
+use App\Domain\Trails;
+use App\Domain\Trip;
+use App\Domain\Trips;
+use App\Domain\Weather;
+use App\Domain\Words;
+use App\Infrastructure\InMemory\InMemoryRenewals;
+use App\Infrastructure\InMemory\InMemoryShares;
+use App\Infrastructure\InMemory\InMemorySite;
+use App\Infrastructure\InMemory\InMemoryTrails;
+use App\Infrastructure\InMemory\InMemoryTrips;
+use App\Infrastructure\Postgres\Database;
+use App\Infrastructure\Postgres\PostgresPublicPages;
+use App\Infrastructure\Postgres\PostgresRenewals;
+use App\Infrastructure\Postgres\PostgresShares;
+use App\Infrastructure\Postgres\PostgresSitePages;
+use App\Infrastructure\Postgres\PostgresTrails;
+use App\Infrastructure\Postgres\PostgresTrips;
+use App\Tests\Support\PostgresSchema;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Safe\DateTimeImmutable;
+
+/** The same cases for the owner's site, in memory and in PostgreSQL, with the trips and trails that are on it. */
+final class SiteTest extends TestCase
+{
+    private const string NOON = '2026-12-10T12:00:00Z';
+
+    private static ?PostgresSchema $schema = null;
+    private SitePages $pages;
+    private PublicPages $public;
+    private Renewals $renewals;
+    private Shares $shares;
+    private Trips $trips;
+    private Trails $trails;
+
+    protected function tearDown(): void
+    {
+        self::$schema?->drop();
+        self::$schema = null;
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function stores(): iterable
+    {
+        yield 'in memory' => [false];
+        yield 'PostgreSQL' => [true];
+    }
+
+    #[DataProvider('stores')]
+    public function testKeptAndTakenOff(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        [$trip, $trail] = [$this->trip(), $this->trail()];
+        self::assertNull($this->pages->of($trip));
+        self::assertNull($this->pages->slugOf($trip));
+
+        $page = $this->keep($trip, 'silver-coast', withNotes: false);
+        $this->keep($trail, 'silver-way');
+
+        self::assertEquals(
+            new SitePage(
+                $trip,
+                Slug::fromTrusted('silver-coast'),
+                false,
+                new DateTimeImmutable(self::NOON),
+                $page->key,
+                $page->state,
+            ),
+            $page,
+        );
+        self::assertEquals($trail, $this->pages->of($trail)?->adventure);
+        self::assertEqualsCanonicalizing([$trip->asString(), $trail->asString()], array_keys($this->pages->all()));
+
+        $this->pages->takeOff($trip);
+
+        self::assertNull($this->pages->of($trip));
+        self::assertSame([$trail->asString()], array_keys($this->pages->all()));
+        self::assertSame('silver-coast', $this->pages->slugOf($trip)?->asString(), 'its address is kept for it');
+        $this->pages->takeOff($trip);
+        self::assertNull($this->pages->of($trip));
+    }
+
+    #[DataProvider('stores')]
+    public function testVisitorsReadTheCopy(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        [$trip, $trail] = [$this->trip(), $this->trail()];
+        $page = $this->keep($trip, 'silver-coast');
+        self::assertSame([], $this->public->cards(), 'nothing before the first copy');
+        self::assertNull($this->content('silver-coast'));
+
+        $pictures = ['n1' => self::photo('p1'), 'n2' => self::photo('p2')];
+        $this->publish($page, self::copy('Árvíztűrő', '1 2026-05-02', $pictures));
+        $this->publish($this->keep($trail, 'silver-way'), self::copy('Way', '2 2026-05-01'));
+
+        self::assertSame(['silver-way', 'silver-coast'], array_map(
+            static fn (PublicPage $card): string => $card->slug->asString(),
+            $this->public->cards(),
+        ));
+        self::assertJsonStringEqualsJsonString('{"card": "Árvíztűrő"}', $this->public->cards()[1]->json);
+        self::assertSame('{"card":"Way"}', $this->public->cardAt(Slug::fromTrusted('silver-way'))?->json);
+        self::assertJsonStringEqualsJsonString('{"content": "Árvíztűrő"}', $this->content('silver-coast') ?? '');
+        self::assertNull($this->content('silver-coast', isTrail: true), 'it is no trail');
+        self::assertSame('{"content":"Way"}', $this->content('silver-way', isTrail: true));
+        self::assertNull($this->content('golden-coast'));
+        self::assertSame('small p1', $this->public->picture('n1')?->smallBytes());
+        self::assertSame('large p1', $this->public->picture('n1')->file);
+        self::assertNull($this->public->picture('n3'));
+
+        $this->pages->takeOff($trip);
+
+        self::assertCount(1, $this->public->cards());
+        self::assertNull($this->content('silver-coast'));
+        self::assertNull($this->public->cardAt(Slug::fromTrusted('silver-coast')));
+        self::assertNull($this->public->picture('n1'));
+        self::assertNull($this->public->picture('n2'));
+    }
+
+    #[DataProvider('stores')]
+    public function testANewCopyTakesThePlaceOfTheOldOne(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $trip = $this->trip();
+        $this->publish($this->keep($trip, 'silver-coast'), self::copy('old', '1', [
+            'n1' => self::photo('p1'),
+            'n2' => self::photo('p2', isFull: false),
+        ]));
+
+        $this->publish($this->page($trip), self::copy('new', '1', [
+            'n2' => self::photo('p2'),
+            'n3' => self::photo('p3'),
+        ]));
+
+        self::assertSame('{"content":"new"}', $this->content('silver-coast'));
+        self::assertNull($this->public->picture('n1'));
+        self::assertSame('large p2', $this->public->picture('n2')?->file, 'it was made in the meantime');
+        self::assertNotNull($this->public->picture('n3'));
+
+        $this->publish($this->page($trip), null);
+
+        self::assertNull($this->content('silver-coast'), 'there is nothing to show');
+        self::assertSame([], $this->public->cards());
+        self::assertNull($this->public->picture('n2'));
+        self::assertNotNull($this->pages->of($trip), 'it stays on, for when there is');
+    }
+
+    #[DataProvider('stores')]
+    public function testACopyOfAnOlderStateIsRefused(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $trip = $this->trip();
+        $page = $this->keep($trip, 'silver-coast');
+        $this->publish($page, self::copy('first', '1'));
+        $old = $this->page($trip);
+
+        // the owner changed it while a copy was made: that one may hold what they took away
+        $this->tell($trip, 'Rain');
+        $this->publish($old, self::copy('old', '1'));
+        self::assertSame('{"content":"first"}', $this->content('silver-coast'));
+
+        // how it is shown changed
+        $old = $this->page($trip);
+        $this->keep($trip, 'silver-coast', withNotes: false);
+        $this->publish($old, self::copy('old', '1'));
+        self::assertSame('{"content":"first"}', $this->content('silver-coast'));
+
+        // it was taken off, and put on again
+        $old = $this->page($trip);
+        $this->pages->takeOff($trip);
+        $this->publish($old, self::copy('old', '1', ['n1' => self::photo('p1')]));
+        self::assertNull($this->content('silver-coast'));
+        $this->keep($trip, 'silver-coast');
+        $this->publish($old, self::copy('old', '1', ['n1' => self::photo('p1')]));
+        self::assertNull($this->content('silver-coast'));
+        self::assertNull($this->public->picture('n1'));
+    }
+
+    #[DataProvider('stores')]
+    public function testATrailWithAnotherLineIsInAnotherState(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $trail = $this->trail();
+        $old = $this->keep($trail, 'silver-way');
+
+        $this->trails->draw($trail->id, self::line());
+        $this->publish($old, self::copy('old', '1'));
+        self::assertNull($this->content('silver-way', isTrail: true));
+
+        $old = $this->page($trail);
+        $this->trails->change($trail->id, static fn (Trail $trail): Trail => $trail->told(Words::fromTrusted('Sun')));
+        $this->publish($old, self::copy('old', '1'));
+        self::assertNull($this->content('silver-way', isTrail: true));
+    }
+
+    #[DataProvider('stores')]
+    public function testTheCopyIsMadeAnewWithinAChange(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $trip = $this->trip();
+        $page = $this->keep($trip, 'silver-coast');
+        $source = self::source();
+        $pictures = [];
+        foreach ($source->photos as $photo) {
+            $pictures[$page->pictureOf($photo->id)] = $photo;
+        }
+        [$stays, $goes] = array_keys($pictures);
+
+        self::assertNull($this->rebuild($trip, self::copy('too early', '1')), 'there is no copy to be made anew');
+        self::assertNull($this->content('silver-coast'));
+
+        $first = self::copy('first', '1', $pictures);
+        $this->pages->publish($this->page($trip), null, $source, $first, new DateTimeImmutable(self::NOON));
+        $asked = $this->rebuild($trip, self::copy('without a photo', '1', [$stays => $pictures[$stays]]));
+
+        self::assertNotNull($asked, 'what the services said is known');
+        self::assertEquals($source->activities, $asked->activities);
+        self::assertSame($source->heights, $asked->heights);
+        self::assertEquals(self::withoutThumbnails($source->photos), self::withoutThumbnails($asked->photos));
+        self::assertSame('{"content":"without a photo"}', $this->content('silver-coast'));
+        self::assertNotNull($this->public->picture($stays));
+        self::assertNull($this->public->picture($goes));
+
+        $asked = $this->rebuild($trip, self::copy('still', '1', [$stays => $pictures[$stays]]));
+        self::assertSame(['p1'], array_keys($asked->photos ?? []), 'one that was taken away has no picture any more');
+
+        $this->rebuild($trip, null);
+        self::assertNull($this->content('silver-coast'));
+        self::assertNull($this->public->picture($stays));
+    }
+
+    #[DataProvider('stores')]
+    public function testASlugIsNeverGivenToAnother(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        [$one, $other] = [$this->trip(), $this->trail()];
+        $this->publish($this->keep($one, 'silver-coast'), self::copy('one', '1'));
+        $this->publish($this->keep($one, 'golden-coast'), self::copy('one', '1'));
+
+        self::assertSame('golden-coast', $this->leadsTo('silver-coast'));
+        foreach (['silver-coast', 'golden-coast'] as $slug) {
+            self::assertTrue($this->pages->isFree(Slug::fromTrusted($slug), $one));
+            self::assertFalse($this->pages->isFree(Slug::fromTrusted($slug), $other));
+        }
+        self::assertFalse($this->pages->keep(self::sitePage($other, 'silver-coast', $this->pages->nextKey())));
+        self::assertNull($this->pages->of($other), 'nothing changed');
+
+        $this->publish($this->keep($one, 'silver-coast'), self::copy('one', '1'));
+        self::assertSame('silver-coast', $this->leadsTo('golden-coast'));
+
+        $this->trips->remove($one->id);
+        self::assertSame([], $this->public->cards());
+        self::assertNull($this->content('silver-coast'));
+        self::assertFalse(
+            $this->pages->isFree(Slug::fromTrusted('silver-coast'), $other),
+            'someone may still have its address',
+        );
+    }
+
+    #[DataProvider('stores')]
+    public function testWhatIsRemovedIsGoneWithItsPictures(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        [$trip, $trail] = [$this->trip(), $this->trail()];
+        $this->publish($this->keep($trip, 'silver-coast'), self::copy('trip', '1', ['n1' => self::photo('p1')]));
+        $this->publish($this->keep($trail, 'silver-way'), self::copy('trail', '1', ['n2' => self::photo('p2')]));
+
+        $this->trips->remove($trip->id);
+        $this->trails->remove($trail->id);
+
+        self::assertSame([], $this->public->cards());
+        self::assertNull($this->public->picture('n1'));
+        self::assertNull($this->public->picture('n2'));
+        self::assertSame([], $this->pages->all());
+    }
+
+    #[DataProvider('stores')]
+    public function testWhatIsToBeRenewed(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $noon = new DateTimeImmutable(self::NOON);
+        $next = fn (int $hours): string => $this->renewals->next(
+            $noon->modify(($hours - 1) . ' hours'),
+            $noon->modify("$hours hours"),
+        )?->asString() ?? '';
+        self::assertSame('', $next(0));
+        [$shared, $onSite, $trail] = [$this->trip(), $this->trip(), $this->trail()];
+        $this->shares->keep(new Share($shared->id, $this->shares->nextAddress(), true, true, $noon));
+        $this->renewShare($shared);
+        $this->renew($this->keep($onSite, 'silver-coast'));
+        self::assertSame('', $next(1), 'an hour old is not older than an hour');
+
+        $this->tell($onSite, 'Sun');
+        self::assertSame($onSite->asString(), $next(1), 'the trip changed');
+        $this->keep($trail, 'silver-way');
+        self::assertSame($trail->asString(), $next(1), 'one never tried goes before one tried again');
+        $again = $this->renewals->next($noon, $noon->modify('2 hours'));
+        self::assertEquals($onSite, $again, 'trips and trails are told apart');
+        self::assertSame($shared->asString(), $next(3), 'the shares are in the same queue');
+        self::assertSame($trail->asString(), $next(4), 'one that could not be renewed holds up no other');
+
+        $this->renew($this->page($onSite));
+        $this->renew($this->page($trail));
+        self::assertSame('', $next(1));
+        self::assertNotSame('', $next(2), 'more than an hour old');
+
+        $this->pages->publish($this->page($trail), null, self::source(), self::copy('new', '1'), $noon);
+        self::assertSame($trail->asString(), $next(1), 'its services were asked before it was changed');
+        $this->pages->takeOff($trail);
+        self::assertSame('', $next(1));
+    }
+
+    #[DataProvider('stores')]
+    public function testOneThatIsSharedAndOnTheSiteIsTriedOnce(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $noon = new DateTimeImmutable(self::NOON);
+        [$both, $other] = [$this->trip(), $this->trip()];
+        $this->shares->keep(new Share($both->id, $this->shares->nextAddress(), true, true, $noon));
+        $this->keep($both, 'silver-coast');
+        $this->shares->keep(new Share($other->id, $this->shares->nextAddress(), true, true, $noon->modify('1 hour')));
+
+        self::assertEquals($both, $this->renewals->next($noon, $noon));
+        self::assertEquals($other, $this->renewals->next($noon, $noon->modify('1 minute')));
+    }
+
+    public function testVisitorsReadOnlyWhatWasMadeForThem(): void
+    {
+        $this->open(true);
+        $this->publish($this->keep($this->trip(), 'silver-coast'), self::copy('one', '1', ['n1' => self::photo('p1')]));
+
+        // whatever else the service has could be gone
+        self::$schema?->pdo->exec(
+            'DROP TABLE site_sources; DROP TABLE trip_shares; DROP TABLE trips CASCADE; DROP TABLE trails CASCADE',
+        );
+
+        self::assertCount(1, $this->public->cards());
+        self::assertSame('{"content":"one"}', $this->content('silver-coast'));
+        self::assertNotNull($this->public->cardAt(Slug::fromTrusted('silver-coast')));
+        self::assertNotNull($this->public->picture('n1'));
+    }
+
+    public function testNobodyCanGuessTheNamesOfPictures(): void
+    {
+        $this->open(false);
+        $trip = $this->trip();
+        [$one, $other] = [$this->pages->nextKey(), $this->pages->nextKey()];
+
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $one);
+        self::assertNotSame($one, $other);
+        $photo = HubId::fromTrusted('p1');
+        $name = self::sitePage($trip, 'silver-coast', $one)->pictureOf($photo);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $name);
+        self::assertSame($name, self::sitePage($trip, 'golden-coast', $one)->pictureOf($photo));
+        self::assertNotSame($name, self::sitePage($trip, 'silver-coast', $other)->pictureOf($photo));
+    }
+
+    private function open(bool $isPostgres): void
+    {
+        if ($isPostgres) {
+            self::$schema = PostgresSchema::create();
+            $database = new Database(self::$schema->pdo);
+            $this->pages = new PostgresSitePages($database);
+            $this->public = new PostgresPublicPages($database);
+            $this->renewals = new PostgresRenewals($database);
+            $this->shares = new PostgresShares($database);
+            $this->trips = new PostgresTrips($database);
+            $this->trails = new PostgresTrails($database);
+
+            return;
+        }
+        $site = new InMemorySite();
+        $shares = new InMemoryShares();
+        $this->pages = $this->public = $site;
+        $this->renewals = new InMemoryRenewals($shares, $site);
+        $this->shares = $shares;
+        $this->trips = new InMemoryTrips($shares, $site);
+        $this->trails = new InMemoryTrails($site);
+    }
+
+    private function keep(AdventureId $adventure, string $slug, bool $withNotes = true): SitePage
+    {
+        self::assertTrue($this->pages->keep(self::sitePage($adventure, $slug, $this->pages->nextKey(), $withNotes)));
+
+        return $this->page($adventure);
+    }
+
+    private function page(AdventureId $adventure): SitePage
+    {
+        $page = $this->pages->of($adventure);
+        self::assertNotNull($page);
+
+        return $page;
+    }
+
+    private function publish(SitePage $page, ?PublicCopy $copy): void
+    {
+        $this->pages->publish($page, $page->state, self::source(), $copy, new DateTimeImmutable(self::NOON));
+    }
+
+    /** @return ?SiteSource what the new copy could be made of; null when none was made */
+    private function rebuild(AdventureId $trip, ?PublicCopy $copy): ?SiteSource
+    {
+        $asked = [];
+        $this->trips->change($trip->id, function (Trip $changed) use ($trip, $copy, &$asked): Trip {
+            $make = static function (SitePage $page, SiteSource $source) use ($copy, &$asked): ?PublicCopy {
+                $asked[] = $source;
+
+                return $copy;
+            };
+            $this->pages->rebuild($trip, $make);
+
+            return $changed;
+        });
+
+        return $asked[0] ?? null;
+    }
+
+    private function renew(SitePage $page): void
+    {
+        $this->publish($page, self::copy('new', '1'));
+    }
+
+    private function renewShare(AdventureId $trip): void
+    {
+        $share = $this->shares->of($trip->id);
+        self::assertNotNull($share);
+        $this->shares->publish($share, new SharedPage(['name' => 'new'], []), new DateTimeImmutable(self::NOON));
+    }
+
+    private function tell(AdventureId $trip, string $text): void
+    {
+        $this->trips->change($trip->id, static fn (Trip $trip): Trip => $trip->told(Words::fromTrusted($text)));
+    }
+
+    private function content(string $slug, bool $isTrail = false): ?string
+    {
+        return $this->public->contentAt(Slug::fromTrusted($slug), $isTrail)?->json;
+    }
+
+    private function leadsTo(string $slug): ?string
+    {
+        return $this->public->contentAt(Slug::fromTrusted($slug), false)?->slug->asString();
+    }
+
+    private function trip(): AdventureId
+    {
+        $trip = new Trip(
+            $this->trips->nextId(),
+            Name::fromTrusted('Silver Coast'),
+            Period::fromTrusted(Day::fromTrusted('2026-05-01'), Day::fromTrusted('2026-05-02')),
+            TimeZone::fromTrusted('Europe/London'),
+            Words::none(),
+            new DateTimeImmutable(self::NOON),
+        );
+        $this->trips->add($trip);
+
+        return AdventureId::of($trip);
+    }
+
+    private function trail(): AdventureId
+    {
+        $trail = new Trail(
+            $this->trails->nextId(),
+            Name::fromTrusted('Silver Way'),
+            TrailKind::OnFoot,
+            TimeZone::fromTrusted('Europe/London'),
+            Words::none(),
+            null,
+            new DateTimeImmutable(self::NOON),
+        );
+        $this->trails->add($trail, self::line());
+
+        return AdventureId::of($trail);
+    }
+
+    private static function line(): TrailLine
+    {
+        $points = [[10.0, 20.0, 100.0], [10.0, 20.1, 120.0]];
+        $line = TrailLine::drawn([new DrawnStage(1, 'North Gate, Mill', $points)], []);
+        self::assertInstanceOf(TrailLine::class, $line);
+
+        return $line;
+    }
+
+    private static function sitePage(
+        AdventureId $adventure,
+        string $slug,
+        string $key,
+        bool $withNotes = true,
+    ): SitePage {
+        return new SitePage(
+            $adventure,
+            Slug::fromTrusted($slug),
+            $withNotes,
+            new DateTimeImmutable(self::NOON),
+            $key,
+        );
+    }
+
+    /** @param array<string, Photo> $pictures */
+    private static function copy(string $what, string $position, array $pictures = []): PublicCopy
+    {
+        return new PublicCopy(['card' => $what], ['content' => $what], $position, $pictures);
+    }
+
+    /** What the services say, with everything there is and with as little as there can be. */
+    private static function source(): SiteSource
+    {
+        $at = new DateTimeImmutable('2026-05-01T09:00:00+01:00');
+
+        return new SiteSource(
+            [
+                new Activity(
+                    HubId::fromTrusted('a1'),
+                    'cycling',
+                    'Coast road',
+                    $at,
+                    7200,
+                    40_000.5,
+                    310.5,
+                    ['_p~iF~ps|U_ulLnnqC'],
+                    new Weather(18.0, 12.5, 21.0, 17.0, Sky::MostlyClear, true, 3.5, 7.0, 270),
+                    [new TownReached('t1', 'Mill', 'XW', true)],
+                    [
+                        new SummitReached('s1', 'Owl Rock', false, 400, Position::fromTrusted(10.5, 20.0), true),
+                        new SummitReached('s2', 'Low Pass', true, null, Position::fromTrusted(10.0, 20.5), false),
+                    ],
+                ),
+                new Activity(HubId::fromTrusted('a2'), 'hiking', 'Walk', $at, 60, 0.0, null, [], null, [], []),
+            ],
+            ['a1' => [100, 250, 120], 'a2' => []],
+            ['p1' => self::photo('p1'), 'p2' => self::photo('p2', isFull: false)],
+        );
+    }
+
+    /** @param bool $isFull with a large picture, a size and a place */
+    private static function photo(string $id, bool $isFull = true): Photo
+    {
+        return new Photo(
+            HubId::fromTrusted($id),
+            new DateTimeImmutable('2026-05-01T10:00:00+00:00'),
+            false,
+            $isFull ? Position::fromTrusted(10.0, 20.0) : null,
+            $isFull ? 400 : null,
+            $isFull ? 300 : null,
+            $isFull ? "large $id" : null,
+            base64_encode("small $id"),
+        );
+    }
+
+    /**
+     * @param array<string, Photo> $photos
+     * @return list<array<mixed>>
+     */
+    private static function withoutThumbnails(array $photos): array
+    {
+        return array_values(array_map(
+            static fn (Photo $photo): array => [...get_object_vars($photo), 'thumbnail' => null],
+            $photos,
+        ));
+    }
+}

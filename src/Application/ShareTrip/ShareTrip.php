@@ -25,6 +25,6 @@ final readonly class ShareTrip
         return Pipeline::for(TripToShare::class, 'Share trip')
             ->pipe(TurnOn::class)
             ->pipe(ShowTrip::class)
-            ->pipe(PublishCopy::class);
+            ->tee(PublishCopy::class);
     }
 }

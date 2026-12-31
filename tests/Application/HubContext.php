@@ -146,7 +146,15 @@ final class HubContext implements Context
         [$hour, $minute] = explode(':', $time);
         $takenAt = $midnight->modify(sprintf('+%d minutes', 60 * (int) $hour + (int) $minute + $minutes));
         $id = 'photo-' . (count($this->photos->photos) + 1);
-        $this->photos->photos[$id] = new Photo(HubId::fromTrusted($id), $takenAt, $isVideo, $position, 400, 300);
+        $this->photos->photos[$id] = new Photo(
+            HubId::fromTrusted($id),
+            $takenAt,
+            $isVideo,
+            $position,
+            400,
+            300,
+            thumbnail: base64_encode("small $id"),
+        );
     }
 
     private function activity(string $name): Activity

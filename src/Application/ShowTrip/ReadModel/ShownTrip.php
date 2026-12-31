@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\ShowTrip\ReadModel;
 
 use App\Domain\Share;
+use App\Domain\SitePage;
 use App\Domain\SummitReached;
 use App\Domain\TownReached;
 use App\Domain\Trip;
@@ -15,12 +16,14 @@ final readonly class ShownTrip
     /**
      * @param list<ShownDay> $days
      * @param ?Share $share as it was before the trip was read; null when only the owner sees it
+     * @param ?SitePage $site as it was before the trip was read; null when it is not on the owner's site
      */
     public function __construct(
         public Trip $trip,
         public array $days,
         public ?ShownPhoto $cover,
         public ?Share $share = null,
+        public ?SitePage $site = null,
     ) {
     }
 

@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Support;
+
+use App\Domain\Activity;
+use App\Domain\AdventureId;
+use App\Domain\Day;
+use App\Domain\DrawnStage;
+use App\Domain\DrawnStamp;
+use App\Domain\EncodedLine;
+use App\Domain\HubId;
+use App\Domain\Name;
+use App\Domain\Period;
+use App\Domain\Photo;
+use App\Domain\PickedPhotos;
+use App\Domain\Position;
+use App\Domain\SitePage;
+use App\Domain\SiteSource;
+use App\Domain\Sky;
+use App\Domain\Slug;
+use App\Domain\SummitReached;
+use App\Domain\TimeZone;
+use App\Domain\TownReached;
+use App\Domain\Trail;
+use App\Domain\TrailAnswer;
+use App\Domain\TrailKind;
+use App\Domain\TrailLine;
+use App\Domain\Trip;
+use App\Domain\TripDay;
+use App\Domain\Uuid;
+use App\Domain\Weather;
+use App\Domain\Words;
+use DateTimeImmutable;
+use LogicException;
+use Safe\DateTimeImmutable as SafeDateTimeImmutable;
+
+/**
+ * An invented trip and an invented trail with everything a page can show, any number of days, outings and photos of
+ * them. All that visitors of the owner's site must never see has "secret" in it.
+ */
+final readonly class InventedSite
+{
+    public const string FIRST_DAY = '2026-05-01';
+    private const int POINTS = 40;
+
+    private function __construct()
+    {
+    }
+
+    /** Its last day is over for long. */
+    public static function later(): DateTimeImmutable
+    {
+        return new SafeDateTimeImmutable('2026-12-10T12:00:00Z');
+    }
+
+    public static function page(Trip|Trail $adventure, bool $withNotes = true, string $key = 'secret-key'): SitePage
+    {
+        $slug = Slug::fromTrusted($adventure instanceof Trail ? 'silver-way' : 'silver-coast');
+
+        return new SitePage(AdventureId::of($adventure), $slug, $withNotes, self::later(), $key);
+    }
+
+    public static function trip(int $days = 2, int $photos = 2): Trip
+    {
+        $period = Period::fromTrusted(self::day(0), self::day($days - 1));
+        $decided = $captions = [];
+        foreach ($period->days as $number => $day) {
+            $picked = PickedPhotos::chosen(self::photoIds($number, $photos));
+            $decided[$day->asString()] = TripDay::fromStore(
+                $day,
+                Words::none(),
+                Words::fromTrusted("Wind on day $number"),
+                $picked instanceof PickedPhotos ? $picked : throw new LogicException('Too many photos'),
+            );
+            foreach (self::photoIds($number, $photos) as $photo) {
+                $captions[$photo->asString()] = Words::fromTrusted('Low tide');
+            }
+        }
+
+        return new Trip(
+            Uuid::fromTrusted('0198c2a0-0000-4000-8000-000000000001'),
+            Name::fromTrusted('Silver Coast'),
+            $period,
+            TimeZone::fromTrusted('Europe/London'),
+            Words::fromTrusted('Sun and wind'),
+            self::later(),
+            null,
+            $decided,
+            $captions,
+            [HubId::fromTrusted('secret-left-out'), HubId::fromTrusted('secret-declined')],
+        );
+    }
+
+    /** Each outing does the stage of its number (`line()`). */
+    public static function trail(int $outings = 2, int $photos = 2): Trail
+    {
+        $answers = [
+            'secret-declined' => TrailAnswer::of(HubId::fromTrusted('secret-declined'), false),
+        ];
+        for ($number = 0; $number < $outings; $number++) {
+            $picked = PickedPhotos::chosen(self::photoIds($number, $photos));
+            $answers["secret-activity-$number"] = TrailAnswer::fromStore(
+                HubId::fromTrusted("secret-activity-$number"),
+                true,
+                Words::fromTrusted("Fog on outing $number"),
+                $picked instanceof PickedPhotos ? $picked : throw new LogicException('Too many photos'),
+            );
+        }
+
+        return new Trail(
+            Uuid::fromTrusted('0198c2a0-0000-4000-8000-000000000002'),
+            Name::fromTrusted('Silver Way'),
+            TrailKind::OnFoot,
+            TimeZone::fromTrusted('Europe/London'),
+            Words::fromTrusted('From gate to gate'),
+            31_000,
+            self::later(),
+            null,
+            $answers,
+        );
+    }
+
+    /** @param int $count of stages, 10 km each */
+    public static function line(int $count = 3): TrailLine
+    {
+        $stages = $stamps = [];
+        for ($number = 1; $number <= $count; $number++) {
+            $from = 10.0 * ($number - 1);
+            $stages[] = new DrawnStage($number, "Gate $number", [
+                [...InventedTrail::at($from), 100.0],
+                [...InventedTrail::at($from + 5.0), 400.0],
+                [...InventedTrail::at($from + 10.0), 100.0],
+            ]);
+            $stamps[] = new DrawnStamp("Stamp $number", ...InventedTrail::at($from + 5.0));
+        }
+        $line = TrailLine::drawn($stages, $stamps);
+
+        return $line instanceof TrailLine ? $line : throw new LogicException('That is no line');
+    }
+
+    /** What the services say: an activity a day, on the stage of its number (`line()`), and what is not of it. */
+    public static function source(int $days = 2, int $photos = 2): SiteSource
+    {
+        $activities = $heights = $taken = [];
+        for ($number = 0; $number < $days; $number++) {
+            $activities[] = self::activity("secret-activity-$number", "Walk $number", 'hiking', $number);
+            $heights["secret-activity-$number"] = array_fill(0, 100, 120);
+            foreach (self::photoIds($number, $photos) as $i => $id) {
+                $taken[$id->asString()] = new Photo(
+                    $id,
+                    self::morning($number)->modify("+$i minutes"),
+                    $i === 1,
+                    Position::fromTrusted(...InventedTrail::at(10.0 * $number + 3.0)),
+                    400,
+                    300,
+                    "secret-file-$number-$i",
+                    base64_encode("small $number $i"),
+                );
+            }
+        }
+        foreach (['left-out' => 'hiking', 'virtual' => 'virtual_ride', 'declined' => 'hiking'] as $what => $sport) {
+            $activities[] = self::activity("secret-$what", "secret $what", $sport, 0);
+        }
+
+        return new SiteSource($activities, $heights, $taken);
+    }
+
+    public static function day(int $number): Day
+    {
+        return Day::of(self::morning($number), TimeZone::fromTrusted('Europe/London'));
+    }
+
+    private static function morning(int $day): DateTimeImmutable
+    {
+        return new SafeDateTimeImmutable(self::FIRST_DAY . 'T07:15:00Z')->modify("+$day days");
+    }
+
+    /** @return list<HubId> */
+    private static function photoIds(int $day, int $count): array
+    {
+        return array_map(
+            static fn (int $i): HubId => HubId::fromTrusted("secret-photo-$day-$i"),
+            $count === 0 ? [] : range(0, $count - 1),
+        );
+    }
+
+    private static function activity(string $id, string $name, string $sport, int $number): Activity
+    {
+        $way = array_map(
+            static fn (int $i): array => InventedTrail::at(10.0 * $number + 10.0 * $i / self::POINTS),
+            range(0, self::POINTS),
+        );
+
+        return new Activity(
+            HubId::fromTrusted($id),
+            $sport,
+            $name,
+            self::morning($number),
+            7200,
+            10_000.0,
+            310.0,
+            [EncodedLine::of($way)],
+            new Weather(18.0, 12.5, 21.0, -77.0, Sky::Clear, true, 3.0, 5.0, 270),
+            [new TownReached('secret-town', 'Mill', 'secret-country', true)],
+            [new SummitReached('secret-summit', 'Owl Rock', false, 400, Position::fromTrusted(10.0, 20.0), true)],
+        );
+    }
+}

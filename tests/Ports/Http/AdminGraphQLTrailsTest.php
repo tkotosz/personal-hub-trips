@@ -91,6 +91,7 @@ final class AdminGraphQLTrailsTest extends TestCase
             AdventureState::Finished,
             self::photo(),
             true,
+            true,
         );
         $trail = new ListedAdventure(
             Uuid::fromTrusted(self::ID),
@@ -100,6 +101,7 @@ final class AdminGraphQLTrailsTest extends TestCase
             null,
             AdventureState::Planned,
             null,
+            false,
             false,
         );
 
@@ -113,6 +115,7 @@ final class AdminGraphQLTrailsTest extends TestCase
                 'state' => 'FINISHED',
                 'cover' => ['id' => 'p1', 'thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
                 'isShared' => true,
+                'isOnSite' => true,
             ],
             [
                 'id' => self::ID,
@@ -129,10 +132,11 @@ final class AdminGraphQLTrailsTest extends TestCase
                 'state' => 'PLANNED',
                 'cover' => null,
                 'isShared' => false,
+                'isOnSite' => false,
             ],
         ]]], self::ask(
             '{ adventures { id name trail { kind distanceMeters doneMeters stageCount doneStageCount } from to state'
-            . ' cover { id thumbnail large { id } } isShared } }',
+            . ' cover { id thumbnail large { id } } isShared isOnSite } }',
             [ShowAdventures::class => StandIn::giving(new ListedAdventures([$trip, $trail]))],
         ));
     }

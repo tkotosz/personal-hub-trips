@@ -68,6 +68,17 @@ final readonly class Json
         return ($this->values[$name] ?? null) === true;
     }
 
+    /** @return list<float> */
+    public function numbers(string $name): array
+    {
+        return array_map(
+            static fn (mixed $value): float => is_int($value) || is_float($value)
+                ? (float) $value
+                : throw new RuntimeException("$name is no number"),
+            array_values($this->in($name)->values),
+        );
+    }
+
     /** @return list<string> */
     public function texts(string $name): array
     {

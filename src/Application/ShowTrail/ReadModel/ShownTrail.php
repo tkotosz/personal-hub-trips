@@ -8,6 +8,7 @@ use App\Application\ShowTrail\Data\OnTrail;
 use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\Photo;
+use App\Domain\SitePage;
 use App\Domain\Trail;
 use App\Domain\TrailLine;
 use App\Domain\TrailProgress;
@@ -19,6 +20,7 @@ final readonly class ShownTrail
      * @param list<ShownOuting> $outings the first one first
      * @param list<OnTrail> $asked activities that may be part of it: the owner has not said yet
      * @param list<Activity> $declined those the owner said no to
+     * @param ?SitePage $site as it was before the trail was read; null when it is not on the owner's site
      */
     public function __construct(
         public Trail $trail,
@@ -28,6 +30,7 @@ final readonly class ShownTrail
         public array $asked,
         public array $declined,
         public ?Photo $cover,
+        public ?SitePage $site = null,
     ) {
     }
 

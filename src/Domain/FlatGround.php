@@ -25,6 +25,12 @@ final readonly class FlatGround
         return ($north * self::METERS_PER_DEGREE) ** 2 + ($east * $this->metersEast) ** 2;
     }
 
+    /** @return array{float, float} to the north and to the east, of a way so many degrees */
+    public function meters(float $north, float $east): array
+    {
+        return [$north * self::METERS_PER_DEGREE, $east * $this->metersEast];
+    }
+
     public static function degreesNorth(float $meters): float
     {
         return $meters / self::METERS_PER_DEGREE;

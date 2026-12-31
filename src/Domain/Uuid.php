@@ -6,7 +6,7 @@ namespace App\Domain;
 
 use RuntimeException;
 
-/** The identity of a trip. The store makes them (`Trips::nextId()`). */
+/** The identity of a trip or a trail. The store makes them (`Trips::nextId()`). */
 final readonly class Uuid
 {
     private const array GROUPS = [8, 4, 4, 4, 12];

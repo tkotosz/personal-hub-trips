@@ -18,9 +18,11 @@ final class InMemoryPhotos implements Photos
     /** @var list<string> the ids large pictures were asked for */
     public array $wanted = [];
     public bool $makesPictures = true;
+    public bool $isReachable = true;
 
     public function in(Span $span): array
     {
+        $this->reach();
         $taken = array_values(array_filter(
             $this->photos,
             static fn (Photo $photo): bool => $span->holds($photo->takenAt),
@@ -37,6 +39,7 @@ final class InMemoryPhotos implements Photos
 
     public function of(array $ids): array
     {
+        $this->reach();
         $photos = [];
         foreach ($ids as $id) {
             $photo = $this->photos[$id->asString()] ?? null;
@@ -50,9 +53,17 @@ final class InMemoryPhotos implements Photos
 
     public function wantLarge(array $ids): void
     {
+        $this->reach();
         if (!$this->makesPictures) {
             throw new SourceUnavailable('No pictures now');
         }
         $this->wanted = [...$this->wanted, ...array_map(static fn (HubId $id): string => $id->asString(), $ids)];
+    }
+
+    private function reach(): void
+    {
+        if (!$this->isReachable) {
+            throw new SourceUnavailable('Out of reach');
+        }
     }
 }

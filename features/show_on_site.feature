@@ -1,0 +1,211 @@
+Feature: A trip on the owner's site
+
+  Anyone can read the site. It has only what the owner put there, and says of a day only once it has been over for a
+  day.
+
+  Background:
+    Given it is "2026-12-16T08:00:00Z"
+    And these activities:
+      | id   | name       | sport        | started              | minutes | km |
+      | ride | Coast road | cycling      | 2026-12-10T09:00:00Z | 120     | 40 |
+      | walk | Dune walk  | hiking       | 2026-12-10T15:00:00Z | 60      | 5  |
+      | game | Game       | virtual_ride | 2026-12-10T19:00:00Z | 60      | 20 |
+      | home | Way home   | cycling      | 2026-12-11T09:00:00Z | 60      | 15 |
+    And the trip "Silver Coast" from 2026-12-10 to 2026-12-11 in "Europe/London"
+    And 2 photos on 2026-12-10, one every 60 minutes from 10:00
+    And a photo without a position on 2026-12-11 at 09:30
+    And the owner writes "Two days of sun." about the trip
+    And the owner notes "Wind all day." on day 1
+
+  Rule: Only what the owner puts on the site is there
+
+    Scenario: A trip is put on the site
+      Then visitors find nothing
+      When the owner puts the trip on the site
+      Then visitors find "silver-coast-2026"
+      And visitors see the days "1 Coast road, 2 Way home" and 60 km
+      And for visitors the trip is over since 2026-12-11
+      And visitors read "Two days of sun." and "Wind all day."
+      And the list of adventures says that it is on the site
+
+    Scenario: What the hub suggested is the owner's choice from then on
+      When the owner puts the trip on the site
+      Then visitors see 2 photos of day 1
+      And visitors see 1 photo of day 2
+      Given 3 photos on 2026-12-11, one every 5 minutes from 12:00
+      And the owner opened the trip
+      When the site is renewed
+      Then visitors see 1 photo of day 2
+
+    Scenario: Without the notes
+      When the owner puts the trip on the site without notes
+      Then visitors find "silver-coast-2026"
+      And visitors read no notes
+      When the owner puts the trip on the site
+      Then visitors read "Two days of sun." and "Wind all day."
+
+    Scenario: A trip that is not there
+      When the owner removes the trip
+      And the owner puts the trip on the site
+      Then there is no such trip or trail
+      When the owner takes the trip off the site
+      Then there is no such trip or trail
+
+  Rule: A day is on the site once it has been over for 24 hours, by the clocks there
+
+    Scenario: A trip under way
+      Given it is "2026-12-11T23:59:59Z"
+      When the owner puts the trip on the site
+      Then it is refused: "id" is NOTHING_TO_SHOW
+      And visitors find nothing
+      Given it is "2026-12-12T00:00:00Z"
+      When the owner puts the trip on the site
+      Then visitors see the days "1 Coast road" and 45 km
+      And for visitors the trip goes on
+      Given it is "2026-12-13T00:00:00Z"
+      When the site is renewed
+      Then visitors see the days "1 Coast road, 2 Way home" and 60 km
+      And for visitors the trip is over since 2026-12-11
+
+    Scenario: A day that comes later has no photos until the owner chooses them
+      Given it is "2026-12-12T00:00:00Z"
+      And the owner chooses the photos of "10:00" for day 1
+      And the owner puts the trip on the site
+      And a photo on 2026-12-12 at 10:00, taken at 10, 20
+      And the owner lets the trip end on 2026-12-12
+      And it is "2026-12-14T00:00:00Z"
+      When the site is renewed
+      Then visitors see the days "1 Coast road, 2 Way home, 3 " and 60 km
+      And visitors see no photos of day 3
+      When the owner chooses all photos of day 3
+      And the site is renewed
+      Then visitors see 1 photo of day 3
+
+  Rule: What the owner takes away is gone at once, also while other services are down
+
+    Background:
+      Given the owner puts the trip on the site
+      And the owner opened the trip
+      And the owner writes "Low tide" under the photo of "10:00"
+      And the site is renewed
+      And the other services are out of reach
+
+    Scenario: A photo
+      When the owner chooses the photos of "10:00" for day 1
+      Then visitors see 1 photo of day 1
+      And visitors can have 2 pictures of the 3 there were
+
+    Scenario: All photos of a day
+      When the owner chooses no photos for day 1
+      Then visitors see no photos of day 1
+      And visitors can have 1 picture of the 3 there were
+
+    Scenario: What stands under a photo
+      Then visitors read "Low tide" under a photo of day 1
+      When the owner writes "" under the photo of "10:00"
+      Then visitors read nothing under the photos of day 1
+
+    Scenario: What the owner wrote
+      When the owner writes "" about the trip
+      And the owner notes "" on day 1
+      Then visitors read no notes
+
+    Scenario: An activity
+      When the owner leaves out "Coast road"
+      Then visitors see the days "1 Dune walk, 2 Way home" and 20 km
+
+    Scenario: A day
+      When the owner lets the trip end on 2026-12-10
+      Then visitors see the days "1 Coast road" and 45 km
+      And visitors can have 2 pictures of the 3 there were
+
+    Scenario: All of it
+      When the owner takes the trip off the site
+      Then visitors find nothing
+      And visitors can have 0 pictures of the 3 there were
+      And the address "silver-coast-2026" leads nowhere
+
+    Scenario: The trip itself
+      When the owner removes the trip
+      Then visitors find nothing
+      And visitors can have 0 pictures of the 3 there were
+
+  Rule: What visitors see follows the trip
+
+    Scenario: What was added, after a while
+      Given the owner puts the trip on the site
+      And the site is renewed
+      Then nothing on the site has to be renewed
+      When the owner notes "The sea was warm." on day 2
+      And "Coast road" is now called "Cliff road"
+      And the site is renewed
+      Then visitors see the days "1 Cliff road, 2 Way home" and 60 km
+      And nothing on the site has to be renewed
+
+    Scenario: What changed elsewhere, after an hour
+      Given the owner puts the trip on the site
+      And the site is renewed
+      And "Coast road" is now called "Cliff road"
+      Then nothing on the site has to be renewed
+      When an hour has passed
+      And the site is renewed
+      Then visitors see the days "1 Cliff road, 2 Way home" and 60 km
+
+    Scenario: The large picture of a photo is there once it is made
+      Given the owner puts the trip on the site
+      And the owner opened the trip
+      Then visitors cannot have the photo of "10:00" large
+      Given the photo of "10:00" has a large picture
+      When the site is renewed
+      Then visitors can have the photo of "10:00" large
+
+  Rule: Pictures have other names each time the trip is put on the site
+
+    Scenario: Taken off and put on again
+      Given the owner puts the trip on the site
+      When the owner takes the trip off the site
+      And the owner puts the trip on the site
+      Then visitors see 2 photos of day 1
+      And visitors can have 0 pictures of the 3 there were
+
+    Scenario: Shown in another way
+      Given the owner puts the trip on the site
+      When the owner puts the trip on the site without notes
+      Then visitors can have 3 pictures of the 3 there were
+
+  Rule: An address is never another's
+
+    Scenario: Another address
+      Given the owner puts the trip on the site
+      When the owner puts the trip on the site as "by-the-sea"
+      Then visitors find "by-the-sea"
+      And the address "silver-coast-2026" leads to "by-the-sea"
+      When the owner puts the trip on the site
+      Then visitors find "by-the-sea"
+
+    Scenario: It keeps its address while it is off the site
+      Given the owner puts the trip on the site as "by-the-sea"
+      When the owner takes the trip off the site
+      Then its address would be "by-the-sea"
+
+    Scenario: Another trip of that name
+      Given the owner puts the trip on the site
+      And the trip "Silver Coast" from 2026-12-10 to 2026-12-10 in "Europe/London"
+      Then its address would be "silver-coast-2026-2"
+      When the owner puts the trip on the site as "silver-coast-2026"
+      Then it is refused: "slug" is SLUG_TAKEN
+      And visitors find "silver-coast-2026"
+      When the owner puts the trip on the site
+      Then visitors find "silver-coast-2026, silver-coast-2026-2"
+
+    Scenario Outline: What is no address
+      When the owner puts the trip on the site as "<slug>"
+      Then it is refused: "slug" is INVALID_SLUG
+      And visitors find nothing
+
+      Examples:
+        | slug          |
+        | Silver-Coast  |
+        | silver coast  |
+        | silver--coast |
+        | -silver       |

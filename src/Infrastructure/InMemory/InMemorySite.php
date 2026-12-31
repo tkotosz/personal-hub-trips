@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\InMemory;
+
+use App\Domain\AdventureId;
+use App\Domain\Photo;
+use App\Domain\PublicCopy;
+use App\Domain\PublicPage;
+use App\Domain\PublicPages;
+use App\Domain\PublicPicture;
+use App\Domain\SitePage;
+use App\Domain\SitePages;
+use App\Domain\SiteSource;
+use App\Domain\Slug;
+use App\Domain\Uuid;
+use App\Infrastructure\RandomKey;
+use DateTimeImmutable;
+
+use function Safe\json_encode;
+
+/** What is on the owner's site in memory, for the owner and for visitors: for the tests. */
+final class InMemorySite implements SitePages, PublicPages
+{
+    /** @var array<string, SitePage> by the id of the trip or the trail, those taken off too */
+    private array $pages = [];
+    /** @var array<string, true> by the same id */
+    private array $on = [];
+    /** @var array<string, ?string> the id each slug leads to; null when that one was removed */
+    private array $slugs = [];
+    /** @var array<string, array{copy: ?PublicCopy, source: SiteSource, state: ?int, at: DateTimeImmutable}> by id */
+    private array $copies = [];
+    /** @var array<string, PublicPicture> by name */
+    private array $pictures = [];
+    /** @var array<string, DateTimeImmutable> when each was given to be made anew, by id */
+    private array $tried = [];
+
+    public function nextKey(): string
+    {
+        return RandomKey::next();
+    }
+
+    public function all(): array
+    {
+        return array_intersect_key($this->pages, $this->on);
+    }
+
+    public function of(AdventureId $adventure): ?SitePage
+    {
+        return $this->all()[$adventure->asString()] ?? null;
+    }
+
+    public function slugOf(AdventureId $adventure): ?Slug
+    {
+        return ($this->pages[$adventure->asString()] ?? null)?->slug;
+    }
+
+    public function isFree(Slug $slug, AdventureId $for): bool
+    {
+        return !array_key_exists($slug->asString(), $this->slugs)
+            || $this->slugs[$slug->asString()] === $for->asString();
+    }
+
+    public function keep(SitePage $page): bool
+    {
+        if (!$this->isFree($page->slug, $page->adventure)) {
+            return false;
+        }
+        $id = $page->adventure->asString();
+        $this->slugs[$page->slug->asString()] = $id;
+        $this->pages[$id] = self::inState($page, ($this->pages[$id]->state ?? 0) + 1);
+        $this->on[$id] = true;
+        unset($this->tried[$id]);
+        if (isset($this->copies[$id])) {
+            $this->copies[$id]['state'] = null;
+        }
+
+        return true;
+    }
+
+    public function takeOff(AdventureId $adventure): void
+    {
+        $id = $adventure->asString();
+        $this->only($id, []);
+        unset($this->on[$id], $this->copies[$id], $this->tried[$id]);
+        $this->changed($adventure->id);
+    }
+
+    public function publish(
+        SitePage $page,
+        ?int $askedIn,
+        SiteSource $source,
+        ?PublicCopy $copy,
+        DateTimeImmutable $now,
+    ): void {
+        $id = $page->adventure->asString();
+        if ($this->of($page->adventure)?->state !== $page->state) {
+            return;
+        }
+        $this->only($id, $copy->pictures ?? []);
+        $photos = [];
+        foreach ($copy->pictures ?? [] as $name => $photo) {
+            $this->pictures[$name] = new PublicPicture($photo->thumbnail ?? '', $photo->largeFile);
+            $photos[$photo->id->asString()] = $photo->placedAt($photo->position);
+        }
+        $this->pages[$id] = self::inState($page, $page->state + 1);
+        $this->copies[$id] = [
+            'copy' => $copy,
+            'source' => $source->with($photos),
+            'state' => $askedIn === $page->state ? $page->state + 1 : null,
+            'at' => $now,
+        ];
+    }
+
+    public function rebuild(AdventureId $adventure, callable $make): void
+    {
+        $id = $adventure->asString();
+        $page = $this->of($adventure);
+        $source = $this->copies[$id]['source'] ?? null;
+        if ($page === null || $source === null) {
+            return;
+        }
+        $copy = $make($page, $source->with(array_filter(
+            $source->photos,
+            fn (Photo $photo): bool => isset($this->pictures[$page->pictureOf($photo->id)]),
+        )));
+        $this->only($id, $copy->pictures ?? []);
+        $this->copies[$id]['copy'] = $copy;
+    }
+
+    public function cards(): array
+    {
+        $copies = [];
+        foreach ($this->all() as $id => $page) {
+            $copy = $this->copies[$id]['copy'] ?? null;
+            if ($copy !== null) {
+                $card = new PublicPage($page->slug, json_encode($copy->card));
+                $copies[] = [$copy->position, $page->publishedAt, $card];
+            }
+        }
+        usort($copies, static fn (array $a, array $b): int => [$b[0], $b[1]] <=> [$a[0], $a[1]]);
+
+        return array_column($copies, 2);
+    }
+
+    public function cardAt(Slug $slug): ?PublicPage
+    {
+        [$page, $copy] = $this->at($slug);
+
+        return $page === null || $copy === null ? null : new PublicPage($page->slug, json_encode($copy->card));
+    }
+
+    public function contentAt(Slug $slug, bool $isTrail): ?PublicPage
+    {
+        [$page, $copy] = $this->at($slug);
+
+        return $page === null || $copy === null || $page->adventure->isTrail !== $isTrail
+            ? null
+            : new PublicPage($page->slug, json_encode($copy->content));
+    }
+
+    public function picture(string $name): ?PublicPicture
+    {
+        return $this->pictures[$name] ?? null;
+    }
+
+    /** What the stores of the trips and the trails do when one is changed. */
+    public function changed(Uuid $adventure): void
+    {
+        $page = $this->pages[$adventure->asString()] ?? null;
+        if ($page !== null) {
+            $this->pages[$adventure->asString()] = self::inState($page, $page->state + 1);
+        }
+    }
+
+    /** What they do when one is removed. */
+    public function removed(Uuid $adventure): void
+    {
+        $id = $adventure->asString();
+        $this->only($id, []);
+        unset($this->pages[$id], $this->on[$id], $this->copies[$id], $this->tried[$id]);
+        $this->slugs = array_map(static fn (?string $to): ?string => $to === $id ? null : $to, $this->slugs);
+    }
+
+    /**
+     * Those to be made anew.
+     *
+     * @return array<string, array{AdventureId, ?DateTimeImmutable, DateTimeImmutable}> by id: which one, when it was
+     *     tried and since when it is on the site
+     */
+    public function waiting(DateTimeImmutable $before): array
+    {
+        $waiting = [];
+        foreach ($this->all() as $id => $page) {
+            $copy = $this->copies[$id] ?? null;
+            if ($copy === null || $copy['state'] !== $page->state || $copy['at'] < $before) {
+                $waiting[$id] = [$page->adventure, $this->tried[$id] ?? null, $page->publishedAt];
+            }
+        }
+
+        return $waiting;
+    }
+
+    public function try(Uuid $adventure, DateTimeImmutable $now): void
+    {
+        $this->tried[$adventure->asString()] = $now;
+    }
+
+    /** @return array{?SitePage, ?PublicCopy} */
+    private function at(Slug $slug): array
+    {
+        $id = $this->slugs[$slug->asString()] ?? '';
+
+        return [$this->all()[$id] ?? null, $this->copies[$id]['copy'] ?? null];
+    }
+
+    /** @param array<string, Photo> $pictures the others of that page are gone */
+    private function only(string $id, array $pictures): void
+    {
+        $had = $this->copies[$id]['copy'] ?? null;
+        $this->pictures = array_diff_key($this->pictures, array_diff_key($had->pictures ?? [], $pictures));
+    }
+
+    private static function inState(SitePage $page, int $state): SitePage
+    {
+        return new SitePage(
+            $page->adventure,
+            $page->slug,
+            $page->withNotes,
+            $page->publishedAt,
+            $page->key,
+            $state,
+        );
+    }
+}

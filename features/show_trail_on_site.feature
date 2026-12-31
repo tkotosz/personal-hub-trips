@@ -1,0 +1,81 @@
+Feature: A trail on the owner's site
+
+  Background:
+    Given it is "2026-12-16T08:00:00Z"
+    And the trail "Silver Way" on foot, with the stages:
+      | number | name             | km |
+      | 1      | North Gate, Mill | 10 |
+      | 2      | Mill, Lake       | 10 |
+      | 3      | Lake, South Gate | 20 |
+    And these activities along the trail:
+      | id    | name        | sport  | started              | from | to |
+      | one   | First walk  | hiking | 2026-12-01T07:00:00Z | 0    | 10 |
+      | two   | Second walk | hiking | 2026-12-14T07:00:00Z | 10   | 15 |
+      | three | Third walk  | hiking | 2026-12-15T07:00:00Z | 15   | 20 |
+      | other | Other walk  | hiking | 2026-12-02T07:00:00Z | 20   | 30 |
+    And 2 photos on "First walk", one every 30 minutes
+    And the owner says "First walk" is part of the trail
+    And the owner says "Second walk" is part of the trail
+    And the owner says "Third walk" is part of the trail
+    And the owner notes "Fog until noon." about "First walk"
+
+  Rule: How far it is, is measured on the outings that may be seen
+
+    Scenario: An outing of yesterday is no part of it yet
+      When the owner puts the trail on the site
+      Then visitors find "silver-way-2026"
+      And visitors see the outings "First walk, Second walk" and 15 km done
+      And for visitors the trail goes on, 1 of its 3 stages is done
+      And visitors read "Fog until noon." about the outing 1
+      And visitors see 2 photos of outing 1
+      Given it is "2026-12-17T00:00:00Z"
+      When the site is renewed
+      Then visitors see the outings "First walk, Second walk, Third walk" and 20 km done
+      And for visitors the trail goes on, 2 of its 3 stages are done
+
+    Scenario: What the owner was asked about is not said
+      When the owner puts the trail on the site
+      Then visitors read nothing of "Other walk"
+
+    Scenario: A trail nothing was done of yet
+      Given the trail "Golden Way" on foot, with the stages:
+        | number | name       | km |
+        | 1      | Lake, Hill | 10 |
+      When the owner puts the trail on the site
+      Then visitors find "golden-way"
+      And for visitors the trail is still ahead
+
+    Scenario: Another line
+      Given the owner puts the trail on the site
+      And the file "shorter.gpx" with a trail of the stages:
+        | number | name             | km |
+        | 1      | North Gate, Mill | 10 |
+        | 2      | Mill, Hill       | 6  |
+      And the other services are out of reach
+      When the owner draws the trail from "shorter.gpx"
+      Then visitors see the outings "First walk, Second walk" and 16 km done
+
+  Rule: What the owner takes away is gone at once, also while other services are down
+
+    Background:
+      Given the owner puts the trail on the site
+      And the other services are out of reach
+
+    Scenario: An outing
+      When the owner says "First walk" is not part of the trail
+      Then visitors see the outings "Second walk" and 5 km done
+      And visitors can have 0 pictures of the 2 there were
+
+    Scenario: A photo
+      When the owner chooses photos 1 and 1 of "First walk"
+      Then visitors see 1 photo of outing 1
+      And visitors can have 1 picture of the 2 there were
+
+    Scenario: A note
+      When the owner notes "" about "First walk"
+      Then visitors read nothing about the outing 1
+
+    Scenario: The trail
+      When the owner removes the trail
+      Then visitors find nothing
+      And visitors can have 0 pictures of the 2 there were

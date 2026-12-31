@@ -139,6 +139,17 @@ final readonly class Trail
         );
     }
 
+    /** The photos its page shows now are the owner's choice from now on. */
+    public function withPhotosSettled(): self
+    {
+        $trail = $this;
+        foreach ($this->outings() as $outing) {
+            $trail = $outing->photos === null ? $trail : $trail->answered($outing->showing($outing->photos->settled()));
+        }
+
+        return $trail;
+    }
+
     public function answered(TrailAnswer $answer): self
     {
         return $this->with(answer: $answer);

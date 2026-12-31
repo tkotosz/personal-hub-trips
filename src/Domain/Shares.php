@@ -29,12 +29,6 @@ interface Shares
      */
     public function publish(Share $share, SharedPage $page, DateTimeImmutable $now): void;
 
-    /**
-     * The one that waits longest of those whose copy is not as the trip is now, or was made before a time. It is
-     * the last one to be given again, so one that can't be renewed holds up no other.
-     */
-    public function nextToRenew(DateTimeImmutable $before, DateTimeImmutable $now): ?Share;
-
     /** @return ?string the copy's content as JSON; null when nothing is shared there */
     public function contentAt(ShareAddress $address): ?string;
 

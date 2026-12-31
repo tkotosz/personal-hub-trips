@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application;
+
+use App\Application\ShowTrail\ReadModel\ShownTrail;
+use App\Application\ShowTrail\ReadModel\TrailPhoto;
+use App\Application\ShowTrip\ReadModel\ShownPhoto;
+use App\Application\ShowTrip\ReadModel\ShownTrip;
+use App\Domain\AdventureId;
+use App\Domain\Photo;
+use App\Domain\PublicCopy;
+use App\Domain\SitePage;
+use App\Domain\SitePages;
+use App\Domain\SiteSource;
+use App\Domain\Trail;
+use App\Domain\Trails;
+use App\Domain\Trip;
+use App\Domain\Trips;
+use Psr\Clock\ClockInterface;
+
+/**
+ * Makes the copies visitors of the owner's site get. Always from the trip or the trail as it is at that moment, so
+ * nothing the owner took away is in one, however old is what the services said.
+ */
+final readonly class SiteCopies
+{
+    public function __construct(
+        private SitePages $pages,
+        private Trips $trips,
+        private Trails $trails,
+        private ClockInterface $clock,
+    ) {
+    }
+
+    /**
+     * With what the services just said.
+     *
+     * @param ?int $askedIn the state its page was in before they were asked (`SitePages::publish()`)
+     */
+    public function publish(ShownTrip|ShownTrail $shown, ?int $askedIn): void
+    {
+        $id = AdventureId::of($shown instanceof ShownTrip ? $shown->trip : $shown->trail);
+        // read first: a change in between then makes the copy too old, never too new
+        $page = $this->pages->of($id);
+        $adventure = $id->isTrail ? $this->trails->of($id->id) : $this->trips->of($id->id);
+        if ($page !== null && $adventure !== null) {
+            $source = self::sourceOf($shown);
+            $this->pages->publish(
+                $page,
+                $askedIn,
+                $source,
+                $this->copy($adventure, $page, $source),
+                $this->clock->now(),
+            );
+        }
+    }
+
+    /** At once with a change of the owner's, without asking any service: what was taken away is gone. */
+    public function follow(Trip|Trail $changed): void
+    {
+        $this->pages->rebuild(
+            AdventureId::of($changed),
+            fn (SitePage $page, SiteSource $source): ?PublicCopy => $this->copy($changed, $page, $source),
+        );
+    }
+
+    private function copy(Trip|Trail $adventure, SitePage $page, SiteSource $source): ?PublicCopy
+    {
+        $now = $this->clock->now();
+        if ($adventure instanceof Trip) {
+            return SiteTripCopy::of($adventure, $page, $source, $now);
+        }
+        $line = $this->trails->line($adventure->id);
+
+        return $line === null ? null : SiteTrailCopy::of($adventure, $line, $page, $source, $now);
+    }
+
+    private static function sourceOf(ShownTrip|ShownTrail $shown): SiteSource
+    {
+        $activities = $heights = $photos = [];
+        if ($shown instanceof ShownTrip) {
+            foreach ($shown->days as $day) {
+                foreach ($day->activities as $activity) {
+                    $activities[] = $activity->activity;
+                    $heights[$activity->activity->id->asString()] = $activity->heights;
+                }
+                $photos = [...$photos, ...$day->photos];
+            }
+        } else {
+            foreach ($shown->outings as $outing) {
+                $activities[] = $outing->activity;
+                $photos = [...$photos, ...$outing->photos];
+            }
+        }
+
+        return new SiteSource($activities, $heights, self::placed($photos));
+    }
+
+    /**
+     * @param list<ShownPhoto|TrailPhoto> $shown
+     * @return array<string, Photo> by id, without those there is no picture of
+     */
+    private static function placed(array $shown): array
+    {
+        $photos = [];
+        foreach ($shown as $photo) {
+            if ($photo->photo->thumbnail !== null) {
+                $photos[$photo->photo->id->asString()] = $photo->photo->placedAt($photo->place);
+            }
+        }
+
+        return $photos;
+    }
+}

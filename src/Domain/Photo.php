@@ -23,6 +23,20 @@ final readonly class Photo
     ) {
     }
 
+    public function placedAt(?Position $place): self
+    {
+        return new self(
+            $this->id,
+            $this->takenAt,
+            $this->isVideo,
+            $place,
+            $this->width,
+            $this->height,
+            $this->largeFile,
+            $this->thumbnail,
+        );
+    }
+
     /**
      * Where it belongs on a map: where it was taken, or, when it does not say, where the activity was then.
      *

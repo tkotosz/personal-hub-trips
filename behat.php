@@ -13,6 +13,7 @@ use App\Tests\Application\ShowAdventuresContext;
 use App\Tests\Application\ShowTrailContext;
 use App\Tests\Application\ShowTripContext;
 use App\Tests\Application\ShowTripsContext;
+use App\Tests\Application\SiteContext;
 use App\Tests\Application\WalksContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
@@ -42,6 +43,7 @@ return new Config()->withProfile(
             ShowTrailContext::class,
             ChangeTrailContext::class,
             ShowAdventuresContext::class,
+            SiteContext::class,
         ),
     ),
 );

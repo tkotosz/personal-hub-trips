@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain;
+
+/** What visitors of the owner's site read: the copies made for them, and nothing they were made of. */
+interface PublicPages
+{
+    /** @return list<PublicPage> the card of each: those under way first, then the latest first */
+    public function cards(): array;
+
+    /** The card of the page a slug leads to, one it had before too. */
+    public function cardAt(Slug $slug): ?PublicPage;
+
+    /** The content of the page of a trip, or of a trail, that a slug leads to. */
+    public function contentAt(Slug $slug, bool $isTrail): ?PublicPage;
+
+    public function picture(string $name): ?PublicPicture;
+}

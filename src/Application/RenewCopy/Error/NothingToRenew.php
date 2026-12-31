@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Application\RenewShare\Error;
+namespace App\Application\RenewCopy\Error;
 
 use Tkotosz\NoThrow\NoThrow;
 use Turnout\Pipeline\DomainError;

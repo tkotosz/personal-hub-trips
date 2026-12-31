@@ -31,6 +31,7 @@ final readonly class GiveItALine
         }
         $this->trails->draw($trail->id, $line);
 
-        return $trail;
+        // unchanged but for its line, which visitors of the owner's site see at once too
+        return $this->find->change($command->trail, static fn (Trail $trail): Trail => $trail);
     }
 }

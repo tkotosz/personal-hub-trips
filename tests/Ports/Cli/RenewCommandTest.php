@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Ports\Cli;
 
-use App\Application\RenewShare\Data\NextShare;
-use App\Application\RenewShare\Error\NothingToRenew;
-use App\Application\RenewShare\RenewShare;
+use App\Application\RenewCopy\Data\NextCopy;
+use App\Application\RenewCopy\Error\NothingToRenew;
+use App\Application\RenewCopy\RenewCopy;
 use App\Domain\NoSuchTrip;
 use App\Tests\TestContainer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,7 +36,7 @@ final class RenewCommandTest extends TestCase
         $renew = StandIn::giving($result);
         $kernel = TestContainer::kernel([
             Pipelines::class => static fn (Container $c): Pipelines => new Pipelines($c)->with([
-                RenewShare::class => $renew,
+                RenewCopy::class => $renew,
             ]),
         ]);
 
@@ -44,6 +44,6 @@ final class RenewCommandTest extends TestCase
             $code,
             CommandLines::run(Console::standalone($kernel, 'trips', 'test'), ['shares:renew', '--once'])->code,
         );
-        self::assertEquals(new NextShare(), $renew->received());
+        self::assertEquals(new NextCopy(), $renew->received());
     }
 }

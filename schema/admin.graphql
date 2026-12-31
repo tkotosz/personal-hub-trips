@@ -29,6 +29,8 @@ type TripSummary {
 }
 
 type TripCover {
+  "The photo's, in the service photos."
+  id: ID!
   "WebP in Base64, its longer side at most 400 pixels."
   thumbnail: String
   "Its longer side at most 1600 pixels. Null until it is made."

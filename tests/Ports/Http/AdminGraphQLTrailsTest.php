@@ -71,7 +71,7 @@ final class AdminGraphQLTrailsTest extends TestCase
 {
     private const string ID = '0198c2a0-0000-4000-8000-000000000001';
     private const string PAGE = '{ trail(id: "x") { id name kind state timeZone text distanceMeters officialMeters'
-        . ' doneMeters cover { thumbnail large { id } }'
+        . ' doneMeters cover { id thumbnail large { id } }'
         . ' stages { number name distanceMeters climbMeters isDone doneParts { from to } route heights }'
         . ' stamps { name latitude longitude stage alongMeters stampedOn }'
         . ' outings { activity { id name startedAt route heights } day note stages onTrailMeters towns { name }'
@@ -111,7 +111,7 @@ final class AdminGraphQLTrailsTest extends TestCase
                 'from' => '2026-05-01',
                 'to' => '2026-05-02',
                 'state' => 'FINISHED',
-                'cover' => ['thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
+                'cover' => ['id' => 'p1', 'thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
                 'isShared' => true,
             ],
             [
@@ -132,7 +132,7 @@ final class AdminGraphQLTrailsTest extends TestCase
             ],
         ]]], self::ask(
             '{ adventures { id name trail { kind distanceMeters doneMeters stageCount doneStageCount } from to state'
-            . ' cover { thumbnail large { id } } isShared } }',
+            . ' cover { id thumbnail large { id } } isShared } }',
             [ShowAdventures::class => StandIn::giving(new ListedAdventures([$trip, $trail]))],
         ));
     }
@@ -154,7 +154,7 @@ final class AdminGraphQLTrailsTest extends TestCase
             'distanceMeters' => 500,
             'officialMeters' => 520,
             'doneMeters' => 300,
-            'cover' => ['thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
+            'cover' => ['id' => 'p1', 'thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
             'stages' => [
                 [
                     'number' => 6,

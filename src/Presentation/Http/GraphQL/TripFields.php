@@ -59,10 +59,11 @@ final readonly class TripFields
         ];
     }
 
-    /** @return array{thumbnail: ?string, large: ?array{id: string}} */
+    /** @return array{id: string, thumbnail: ?string, large: ?array{id: string}} */
     public static function pictures(Photo $photo): array
     {
         return [
+            'id' => $photo->id->asString(),
             'thumbnail' => $photo->thumbnail,
             'large' => $photo->largeFile === null ? null : ['id' => $photo->largeFile],
         ];
@@ -148,7 +149,6 @@ final readonly class TripFields
     public static function photo(ShownPhoto $shown): array
     {
         return [
-            'id' => $shown->photo->id->asString(),
             'takenAt' => self::time($shown->photo->takenAt),
             'isVideo' => $shown->photo->isVideo,
             'caption' => $shown->caption->orNull(),

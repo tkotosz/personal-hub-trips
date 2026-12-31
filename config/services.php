@@ -65,12 +65,20 @@ return [
     Shares::class => PostgresShares::class,
     Recordings::class => PostgresRecordings::class,
 
-    // the activities and the photos: the platform's own services, asked with this service's token
-    Activities::class => static fn (Container $c): Activities => new HubActivities(new Subgraph(
-        HttpClient::create(),
-        $setting($c, 'ACTIVITIES_URL', 'http://activities:8080/graphql/admin'),
-        $required($c, 'SERVICE_TOKEN'),
-    )),
+    // the activities, the towns they reached and the photos: the platform's own services, asked with this
+    // service's token
+    Activities::class => static fn (Container $c): Activities => new HubActivities(
+        new Subgraph(
+            HttpClient::create(),
+            $setting($c, 'ACTIVITIES_URL', 'http://activities:8080/graphql/admin'),
+            $required($c, 'SERVICE_TOKEN'),
+        ),
+        new Subgraph(
+            HttpClient::create(),
+            $setting($c, 'EXPLORE_URL', 'http://explore:8080/graphql/admin'),
+            $required($c, 'SERVICE_TOKEN'),
+        ),
+    ),
     Photos::class => static fn (Container $c): Photos => new HubPhotos(new Subgraph(
         HttpClient::create(),
         $setting($c, 'PHOTOS_URL', 'http://photos:8080/graphql/admin'),

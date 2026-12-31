@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Hub;
 
-use App\Domain\Pictures;
+use App\Domain\FileNotForUs;
+use App\Domain\Files;
 use App\Domain\SourceUnavailable;
 use RuntimeException;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /** The large pictures from the platform's service `files`. */
-final readonly class HubPictures implements Pictures
+final readonly class HubFiles implements Files
 {
     private const int SECONDS = 30;
 
@@ -30,8 +31,11 @@ final readonly class HubPictures implements Pictures
             return match ($response->getStatusCode()) {
                 200 => $response->getContent(),
                 404 => null,
+                403 => throw new FileNotForUs(),
                 default => throw new RuntimeException("It answered HTTP {$response->getStatusCode()}"),
             };
+        } catch (FileNotForUs $exception) {
+            throw $exception;
         } catch (ExceptionInterface | RuntimeException $exception) {
             throw new SourceUnavailable('The service files did not answer as expected.', $exception);
         }

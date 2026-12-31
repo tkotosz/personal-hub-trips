@@ -6,21 +6,18 @@ namespace App\Infrastructure\Postgres;
 
 use App\Domain\Day;
 use App\Domain\HubId;
+use App\Domain\Name;
 use App\Domain\NoSuchTrip;
 use App\Domain\Period;
-use App\Domain\PickedPhotos;
 use App\Domain\TimeZone;
 use App\Domain\Trip;
 use App\Domain\TripDay;
-use App\Domain\TripName;
 use App\Domain\Trips;
 use App\Domain\Uuid;
 use App\Domain\Words;
 use App\Infrastructure\RandomUuid;
 use RuntimeException;
 use Turnout\Pipeline\DomainError;
-
-use function Safe\json_encode;
 
 /** The trips in the tables `trips`, `trip_days` and `trip_captions`. */
 final readonly class PostgresTrips implements Trips
@@ -103,7 +100,7 @@ final readonly class PostgresTrips implements Trips
 
         return array_map(static fn (Row $row): Trip => new Trip(
             Uuid::fromTrusted($row->text('id')),
-            TripName::fromTrusted($row->text('name')),
+            Name::fromTrusted($row->text('name')),
             Period::fromTrusted(Day::fromTrusted($row->text('first_day')), Day::fromTrusted($row->text('last_day'))),
             TimeZone::fromTrusted($row->text('time_zone')),
             Words::fromTrusted($row->text('text')),
@@ -117,20 +114,11 @@ final readonly class PostgresTrips implements Trips
 
     private static function day(Row $row): TripDay
     {
-        $photos = null;
-        if ($row->textOrNull('photos') !== null) {
-            $ids = array_map(HubId::fromTrusted(...), $row->texts('photos'));
-            $from = $row->numberOrNull('suggested_from');
-            $photos = $from === null ? PickedPhotos::chosen($ids) : PickedPhotos::suggested($ids, $from);
-        }
-
         return TripDay::fromStore(
             Day::fromTrusted($row->text('day')),
             Words::fromTrusted($row->text('title')),
             Words::fromTrusted($row->text('note')),
-            $photos === null || $photos instanceof PickedPhotos
-                ? $photos
-                : throw new RuntimeException('The stored photos of a day are too many'),
+            StoredIds::photos($row),
         );
     }
 
@@ -151,7 +139,7 @@ final readonly class PostgresTrips implements Trips
                 'time_zone' => $trip->zone->asString(),
                 'text' => $trip->text->asString(),
                 'cover' => $trip->cover?->asString(),
-                'left_out' => self::ids($trip->leftOut),
+                'left_out' => StoredIds::write($trip->leftOut),
                 'created_at' => Times::write($trip->createdAt),
             ],
         );
@@ -165,7 +153,7 @@ final readonly class PostgresTrips implements Trips
                     'day' => $day->day->asString(),
                     'title' => $day->title->asString(),
                     'note' => $day->note->asString(),
-                    'photos' => $day->photos === null ? null : self::ids($day->photos->photos),
+                    'photos' => $day->photos === null ? null : StoredIds::write($day->photos->photos),
                     'suggested_from' => $day->photos?->suggestedFrom,
                 ],
             );
@@ -177,11 +165,5 @@ final readonly class PostgresTrips implements Trips
                 ['trip' => $id, 'photo' => $photo, 'caption' => $caption->asString()],
             );
         }
-    }
-
-    /** @param list<HubId> $ids */
-    private static function ids(array $ids): string
-    {
-        return json_encode(array_map(static fn (HubId $id): string => $id->asString(), $ids));
     }
 }

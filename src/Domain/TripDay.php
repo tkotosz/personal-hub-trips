@@ -45,10 +45,6 @@ final readonly class TripDay
     /** Whether the hub suggests photos for it: the owner chose none, and there are others than at the last time. */
     public function wantsSuggestion(int $photos): bool
     {
-        return match (true) {
-            $this->photos === null => $photos > 0,
-            $this->photos->isChosen() => false,
-            default => $this->photos->suggestedFrom !== $photos,
-        };
+        return PickedPhotos::areDue($this->photos, $photos);
     }
 }

@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Infrastructure\Gpx;
+
+use App\Domain\HubId;
+use App\Domain\InvalidValue;
+use App\Domain\TrailLine;
+use App\Infrastructure\Gpx\GpxTrailFiles;
+use App\Infrastructure\InMemory\InMemoryFiles;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/** What else GPX files have, and where names stand in them. */
+final class GpxTrailFilesTest extends TestCase
+{
+    public function testEveryTrackIsAStageWithAllOfItsParts(): void
+    {
+        $line = self::read(<<<'GPX'
+            <?xml version="1.0" encoding="UTF-8"?>
+            <g:gpx xmlns:g="http://www.topografix.com/GPX/1/0" version="1.0">
+              <g:metadata><g:name>All of it</g:name></g:metadata>
+              <g:wpt lat="10.01" lon="20"><g:ele>5</g:ele><g:name>Mill &amp; Hut</g:name><g:sym>Flag</g:sym></g:wpt>
+              <g:rte><g:name>A plan</g:name><g:rtept lat="50" lon="50"><g:name>Far</g:name></g:rtept></g:rte>
+              <g:trk>
+                <g:name>Gate, Mill</g:name><g:extensions><g:name>Not this</g:name></g:extensions><g:number>4</g:number>
+                <g:trkseg>
+                  <g:trkpt lat="10" lon="20"><g:ele>1.5</g:ele><g:time>2026-05-01T09:00:00Z</g:time></g:trkpt>
+                  <g:trkpt lat="10.005" lon="20"><g:name>Nor this</g:name><g:ele>2</g:ele></g:trkpt>
+                </g:trkseg>
+                <g:trkseg/>
+                <g:trkseg><g:trkpt lat="10.01" lon="20"><g:ele>-3</g:ele></g:trkpt></g:trkseg>
+              </g:trk>
+              <g:trk><g:number>5</g:number><g:trkseg>
+                <g:trkpt lat="10.01" lon="20"><g:ele>-3</g:ele></g:trkpt>
+                <g:trkpt lat="10.02" lon="20"><g:ele>7</g:ele></g:trkpt>
+              </g:trkseg><g:name>Mill, Lake</g:name></g:trk>
+            </g:gpx>
+            GPX);
+
+        self::assertInstanceOf(TrailLine::class, $line);
+        self::assertSame(
+            [[4, 'Gate, Mill', -3], [5, 'Mill, Lake', 7]],
+            array_map(static fn ($stage): array => [
+                $stage->number,
+                $stage->name->asString(),
+                $stage->points[count($stage->points) - 1][2],
+            ], $line->stages),
+        );
+        self::assertCount(1, $line->stamps);
+        self::assertSame('Mill & Hut', $line->stamps[0]->name->asString());
+        self::assertEqualsWithDelta(1112.0, $line->metersTo($line->stamps[0]->point), 1.0);
+    }
+
+    public function testNothingIsLoadedFromElsewhere(): void
+    {
+        $line = self::read(<<<'GPX'
+            <?xml version="1.0"?>
+            <!DOCTYPE gpx [<!ENTITY secret SYSTEM "file:///etc/hostname">]>
+            <gpx><trk><name>Gate &secret;</name><trkseg>
+              <trkpt lat="10" lon="20"><ele>1</ele></trkpt><trkpt lat="10.01" lon="20"><ele>1</ele></trkpt>
+            </trkseg></trk></gpx>
+            GPX);
+
+        self::assertSame('Gate', $line instanceof TrailLine ? $line->stages[0]->name->asString() : 'Gate');
+    }
+
+    public function testAPlaceThatIsNone(): void
+    {
+        $line = self::read('<gpx><trk><name>Gate</name><trkseg><trkpt lat="north" lon="20"><ele>1</ele></trkpt>'
+            . '<trkpt lat="10" lon="20"><ele>1</ele></trkpt></trkseg></trk></gpx>');
+
+        self::assertInstanceOf(InvalidValue::class, $line);
+        self::assertSame(['fileId', 'NO_LINE'], [$line->field, $line->code]);
+    }
+
+    public function testWhatIsWrittenLoosely(): void
+    {
+        $line = self::read('<gpx><wpt lat="10" lon="20"><ele>3</ele></wpt><wpt lat="10" lon="20"/><trk>'
+            . "<name>Gate</name><number>\n 7 \n</number><trkseg>"
+            . '<trkpt lat="10" lon="20"><ele> 1 </ele></trkpt><trkpt lat="10.01" lon="20"><ele>1</ele></trkpt>'
+            . '</trkseg></trk></gpx>');
+
+        self::assertInstanceOf(TrailLine::class, $line);
+        self::assertSame(7, $line->stages[0]->number);
+        self::assertSame([], $line->stamps, 'a waypoint without a name is no stamping point');
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function whatCantBe(): iterable
+    {
+        yield 'a number out of all bounds' => ['99999999999999999999999', '1', 'NOT_IN_ORDER'];
+        yield 'a height out of this world' => ['1', '1e12', 'NO_HEIGHTS'];
+    }
+
+    #[DataProvider('whatCantBe')]
+    public function testNumbersThatCantBe(string $number, string $height, string $code): void
+    {
+        $line = self::read("<gpx><trk><name>Gate</name><number>$number</number><trkseg>"
+            . "<trkpt lat=\"10\" lon=\"20\"><ele>$height</ele></trkpt>"
+            . '<trkpt lat="10.01" lon="20"><ele>1</ele></trkpt></trkseg></trk></gpx>');
+
+        self::assertInstanceOf(InvalidValue::class, $line);
+        self::assertSame($code, $line->code);
+    }
+
+    public function testAFileOfAnotherService(): void
+    {
+        $files = new InMemoryFiles();
+        $files->notForUs = ['f1'];
+
+        $line = new GpxTrailFiles($files)->line(HubId::fromTrusted('f1'));
+
+        self::assertInstanceOf(InvalidValue::class, $line);
+        self::assertSame(['fileId', 'NOT_READABLE'], [$line->field, $line->code]);
+    }
+
+    private static function read(string $gpx): TrailLine|InvalidValue
+    {
+        $files = new InMemoryFiles();
+        $files->files['f1'] = $gpx;
+
+        return new GpxTrailFiles($files)->line(HubId::fromTrusted('f1'));
+    }
+}

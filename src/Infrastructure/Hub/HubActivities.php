@@ -30,6 +30,8 @@ final readonly class HubActivities implements Activities
         . ' weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight'
         . ' wind { metersPerSecond gustsMetersPerSecond directionDegrees } }'
         . ' } pageInfo { hasNextPage endCursor } } }';
+    private const string ALL = '{ activityOverview {'
+        . ' id sport name startedAt durationSeconds distanceMeters elevationGainMeters route } }';
     private const string PLACES = 'query ($ids: [ID!]!) { placesReached(ids: $ids) { activities {'
         . ' id towns { isFirst town { id name country } }'
         . ' summits { isFirst summit { id name kind elevationMeters latitude longitude } } } } }';
@@ -64,10 +66,37 @@ final readonly class HubActivities implements Activities
                 $found,
             ));
         } catch (RuntimeException $exception) {
-            throw new SourceUnavailable(
-                'The service activities or explore did not answer as expected.',
-                $exception,
-            );
+            throw self::unavailable($exception);
+        }
+    }
+
+    public function all(): array
+    {
+        try {
+            // the service gives the newest first
+            return array_reverse(array_map(
+                static fn (Json $activity): Activity => self::activity($activity, null),
+                $this->activities->ask(self::ALL)->list('activityOverview'),
+            ));
+        } catch (RuntimeException $exception) {
+            throw self::unavailable($exception);
+        }
+    }
+
+    public function withPlaces(array $activities): array
+    {
+        try {
+            $places = $this->places(array_map(
+                static fn (Activity $activity): string => $activity->id->asString(),
+                $activities,
+            ));
+
+            return array_map(static fn (Activity $activity): Activity => $activity->reaching(
+                array_map(self::town(...), ($places[$activity->id->asString()] ?? null)?->list('towns') ?? []),
+                array_map(self::summit(...), ($places[$activity->id->asString()] ?? null)?->list('summits') ?? []),
+            ), $activities);
+        } catch (RuntimeException $exception) {
+            throw self::unavailable($exception);
         }
     }
 
@@ -105,6 +134,11 @@ final readonly class HubActivities implements Activities
         }
 
         return $places;
+    }
+
+    private static function unavailable(RuntimeException $exception): SourceUnavailable
+    {
+        return new SourceUnavailable('The service activities or explore did not answer as expected.', $exception);
     }
 
     private static function recording(Json|RuntimeException $answer): Recording

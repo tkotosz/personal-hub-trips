@@ -25,8 +25,8 @@ use App\Domain\Activity;
 use App\Domain\NoSuchTrip;
 use App\Domain\Photo;
 use App\Infrastructure\InMemory\InMemoryActivities;
+use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Infrastructure\InMemory\InMemoryPhotos;
-use App\Infrastructure\InMemory\InMemoryPictures;
 use App\Infrastructure\Json;
 use App\Tests\Support\TestClock;
 use Behat\Behat\Context\Context;
@@ -54,7 +54,7 @@ final class SharingContext implements Context
     }
 
     #[Given('the photo of :time has a large picture')]
-    public function thePhotoHasALargePicture(string $time, InMemoryPhotos $photos, InMemoryPictures $pictures): void
+    public function thePhotoHasALargePicture(string $time, InMemoryPhotos $photos, InMemoryFiles $pictures): void
     {
         $photo = $this->open->photoOf($time)->photo;
         $photos->photos[$photo->id->asString()] = new Photo(

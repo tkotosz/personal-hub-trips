@@ -7,9 +7,9 @@ namespace App\Application\CreateTrip\Component;
 use App\Application\CheckPeriod;
 use App\Application\CreateTrip\Data\TripToCreate;
 use App\Domain\InvalidValue;
+use App\Domain\Name;
 use App\Domain\TimeZone;
 use App\Domain\Trip;
-use App\Domain\TripName;
 use App\Domain\Trips;
 use App\Domain\Words;
 use Psr\Clock\ClockInterface;
@@ -22,7 +22,7 @@ final readonly class MakeTrip
 
     public function __invoke(TripToCreate $command): Trip|InvalidValue
     {
-        $name = TripName::from($command->name);
+        $name = Name::from($command->name);
         if ($name instanceof InvalidValue) {
             return $name;
         }

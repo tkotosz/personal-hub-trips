@@ -29,6 +29,33 @@ final readonly class Activity
     ) {
     }
 
+    /** From its start to its end. */
+    public function span(): Span
+    {
+        return new Span($this->startedAt, $this->startedAt->modify('+' . ($this->durationSeconds + 1) . ' seconds'));
+    }
+
+    /**
+     * @param list<TownReached> $towns
+     * @param list<SummitReached> $summits
+     */
+    public function reaching(array $towns, array $summits): self
+    {
+        return new self(
+            $this->id,
+            $this->sport,
+            $this->name,
+            $this->startedAt,
+            $this->durationSeconds,
+            $this->distanceMeters,
+            $this->elevationGainMeters,
+            $this->route,
+            $this->weather,
+            $towns,
+            $summits,
+        );
+    }
+
     /** On a trainer, in the world of a game: never part of a trip. */
     public function isVirtual(): bool
     {

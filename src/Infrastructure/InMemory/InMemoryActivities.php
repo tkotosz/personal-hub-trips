@@ -31,6 +31,25 @@ final class InMemoryActivities implements Activities
         return $started;
     }
 
+    public function all(): array
+    {
+        $all = array_map(
+            static fn (Activity $activity): Activity => $activity->reaching([], []),
+            $this->activities,
+        );
+        usort($all, static fn (Activity $a, Activity $b): int => $a->startedAt <=> $b->startedAt);
+
+        return $all;
+    }
+
+    public function withPlaces(array $activities): array
+    {
+        return array_map(fn (Activity $activity): Activity => array_find(
+            $this->activities,
+            static fn (Activity $known): bool => $known->id->equals($activity->id),
+        ) ?? $activity, $activities);
+    }
+
     public function recordings(array $ids): array
     {
         if (!$this->areRecordingsReadable) {

@@ -6,14 +6,14 @@ namespace App\Application\OpenSharedPicture\Component;
 
 use App\Application\OpenSharedPicture\Data\SharedPicture;
 use App\Application\OpenSharedPicture\Data\SharedPictureQuery;
+use App\Domain\Files;
 use App\Domain\NoSuchTrip;
-use App\Domain\Pictures;
 use App\Domain\ShareAddress;
 use App\Domain\Shares;
 
 final readonly class ReadPicture
 {
-    public function __construct(private Shares $shares, private Pictures $pictures)
+    public function __construct(private Shares $shares, private Files $pictures)
     {
     }
 

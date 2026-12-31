@@ -3,18 +3,22 @@
 declare(strict_types=1);
 
 use App\Domain\Activities;
+use App\Domain\Files;
 use App\Domain\Photos;
-use App\Domain\Pictures;
 use App\Domain\Recordings;
 use App\Domain\Shares;
+use App\Domain\TrailFiles;
+use App\Domain\Trails;
 use App\Domain\Trips;
+use App\Infrastructure\Gpx\GpxTrailFiles;
 use App\Infrastructure\Hub\HubActivities;
+use App\Infrastructure\Hub\HubFiles;
 use App\Infrastructure\Hub\HubPhotos;
-use App\Infrastructure\Hub\HubPictures;
 use App\Infrastructure\Hub\Subgraph;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresRecordings;
 use App\Infrastructure\Postgres\PostgresShares;
+use App\Infrastructure\Postgres\PostgresTrails;
 use App\Infrastructure\Postgres\PostgresTrips;
 use App\Infrastructure\SystemClock;
 use App\Presentation\Cli\Cli;
@@ -59,9 +63,10 @@ return [
     Middlewares::class => Middleware::class,
     Commands::class => Cli::class,
 
-    // its database: the trips, what is shared of them, and what was read once from the activities' files
+    // its database: the trips and trails, what is shared of them, and what was read once from the activities' files
     PDO::class => static fn (Container $c): PDO => Connection::fromUrl($required($c, 'DATABASE_URL')),
     Trips::class => PostgresTrips::class,
+    Trails::class => PostgresTrails::class,
     Shares::class => PostgresShares::class,
     Recordings::class => PostgresRecordings::class,
 
@@ -84,8 +89,9 @@ return [
         $setting($c, 'PHOTOS_URL', 'http://photos:8080/graphql/admin'),
         $required($c, 'SERVICE_TOKEN'),
     )),
-    // the large pictures guests see: files of the platform's service files
-    Pictures::class => static fn (Container $c): Pictures => new HubPictures(
+    // the lines of trails and the large pictures guests see: files of the platform's service files
+    TrailFiles::class => GpxTrailFiles::class,
+    Files::class => static fn (Container $c): Files => new HubFiles(
         HttpClient::create(),
         $setting($c, 'FILES_URL', 'http://files:8080'),
         $required($c, 'SERVICE_TOKEN'),

@@ -6,8 +6,8 @@ namespace App\Domain;
 
 use RuntimeException;
 
-/** What a trip is called. */
-final readonly class TripName
+/** What a trip, a trail or a stage of one is called. */
+final readonly class Name
 {
     private const int LONGEST = 120;
 
@@ -29,7 +29,7 @@ final readonly class TripName
     {
         $valid = self::from($name);
 
-        return $valid instanceof self ? $valid : throw new RuntimeException('A stored name of a trip is not one');
+        return $valid instanceof self ? $valid : throw new RuntimeException('A stored name is not one');
     }
 
     public function asString(): string

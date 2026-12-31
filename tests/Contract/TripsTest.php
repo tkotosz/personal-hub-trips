@@ -7,12 +7,12 @@ namespace App\Tests\Contract;
 use App\Domain\Day;
 use App\Domain\HubId;
 use App\Domain\InvalidValue;
+use App\Domain\Name;
 use App\Domain\NoSuchTrip;
 use App\Domain\Period;
 use App\Domain\PickedPhotos;
 use App\Domain\TimeZone;
 use App\Domain\Trip;
-use App\Domain\TripName;
 use App\Domain\Trips;
 use App\Domain\Words;
 use App\Infrastructure\InMemory\InMemoryTrips;
@@ -75,7 +75,7 @@ final class TripsTest extends TestCase
         $trips->add($trip);
 
         $changed = $trips->change($trip->id, static fn (Trip $trip): Trip => $trip
-            ->named(TripName::fromTrusted('Golden Coast'))
+            ->named(Name::fromTrusted('Golden Coast'))
             ->captioned(HubId::fromTrusted('p1'), Words::none())
             ->withAgain(HubId::fromTrusted('a1'))
             ->withDay($trip->day(Day::fromTrusted('2026-05-02'))->noted(Words::fromTrusted('Sun'))));
@@ -176,7 +176,7 @@ final class TripsTest extends TestCase
     {
         return new Trip(
             $trips->nextId(),
-            TripName::fromTrusted('Silver Coast'),
+            Name::fromTrusted('Silver Coast'),
             Period::fromTrusted(Day::fromTrusted($first), Day::fromTrusted($first)->next()->next()),
             TimeZone::fromTrusted('Europe/London'),
             Words::none(),

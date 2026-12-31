@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Tests\Application\ChangeTrailContext;
 use App\Tests\Application\ChangeTripContext;
+use App\Tests\Application\CreateTrailContext;
 use App\Tests\Application\CreateTripContext;
 use App\Tests\Application\HubContext;
 use App\Tests\Application\PhotosContext;
 use App\Tests\Application\SharingContext;
+use App\Tests\Application\ShowAdventuresContext;
+use App\Tests\Application\ShowTrailContext;
 use App\Tests\Application\ShowTripContext;
 use App\Tests\Application\ShowTripsContext;
+use App\Tests\Application\WalksContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
 use Behat\Config\Profile;
@@ -32,6 +37,11 @@ return new Config()->withProfile(
             ChangeTripContext::class,
             PhotosContext::class,
             SharingContext::class,
+            WalksContext::class,
+            CreateTrailContext::class,
+            ShowTrailContext::class,
+            ChangeTrailContext::class,
+            ShowAdventuresContext::class,
         ),
     ),
 );

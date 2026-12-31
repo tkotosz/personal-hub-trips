@@ -112,6 +112,86 @@ final class HubActivitiesTest extends TestCase
         self::assertStringContainsString('Bearer secret', $service->headers(0));
     }
 
+    public function testAllOfThemWithoutTheirPlacesTheFirstOneFirst(): void
+    {
+        $ride = [
+            'sport' => 'cycling',
+            'name' => 'Ride',
+            'startedAt' => '2026-05-02T09:00:00.000Z',
+            'durationSeconds' => 600,
+            'distanceMeters' => 4000,
+            'elevationGainMeters' => 20,
+        ];
+        $service = new FakeService(['activityOverview' => [
+            ['id' => 'a2', ...$ride, 'route' => ['_p~iF~ps|U_ulLnnqC']],
+            ['id' => 'a1', ...$ride, 'route' => null],
+        ]]);
+        $explore = new FakeService();
+
+        $all = new HubActivities($service->subgraph(), $explore->subgraph())->all();
+
+        self::assertCount(2, $all);
+        self::assertSame(['a1', 'a2'], [$all[0]->id->asString(), $all[1]->id->asString()]);
+        self::assertSame([[], ['_p~iF~ps|U_ulLnnqC']], [$all[0]->route, $all[1]->route]);
+        self::assertSame(20.0, $all[1]->elevationGainMeters);
+        self::assertSame(0, $explore->timesAsked());
+    }
+
+    public function testTheirPlaces(): void
+    {
+        $explore = new FakeService(['placesReached' => ['activities' => [
+            ['id' => 'a1', 'towns' => [
+                ['isFirst' => true, 'town' => ['id' => 'relation/1', 'name' => 'Northtown', 'country' => 'XW']],
+            ], 'summits' => [
+                ['isFirst' => false, 'summit' => [
+                    'id' => 'node/1',
+                    'name' => 'Low Gap',
+                    'kind' => 'PASS',
+                    'elevationMeters' => 410,
+                    'latitude' => 10.5,
+                    'longitude' => 20,
+                ]],
+            ]],
+        ]]]);
+        $activities = new HubActivities(new FakeService()->subgraph(), $explore->subgraph());
+        $walk = static fn (string $id): Activity => new Activity(
+            HubId::fromTrusted($id),
+            'hiking',
+            'Walk',
+            new DateTimeImmutable('2026-05-01T09:00:00Z'),
+            600,
+            4000.0,
+            null,
+            [],
+            null,
+            [],
+            [],
+        );
+
+        $found = $activities->withPlaces([$walk('a1'), $walk('a2')]);
+
+        self::assertEquals([
+            $walk('a1')->reaching(
+                [new TownReached('relation/1', 'Northtown', 'XW', true)],
+                [new SummitReached('node/1', 'Low Gap', true, 410, Position::fromTrusted(10.5, 20.0), false)],
+            ),
+            $walk('a2'),
+        ], $found);
+        self::assertSame(['ids' => ['a1', 'a2']], $explore->variables(0));
+        self::assertSame([], $activities->withPlaces([]));
+        self::assertSame(1, $explore->timesAsked());
+    }
+
+    public function testAServiceThatGivesSomethingElse(): void
+    {
+        $this->expectException(SourceUnavailable::class);
+
+        new HubActivities(
+            new FakeService(['activityOverview' => [['id' => 'a1']]])->subgraph(),
+            new FakeService()->subgraph(),
+        )->all();
+    }
+
     public function testRecordings(): void
     {
         $point = static fn (string $time, ?float $latitude, ?float $elevation): array => [

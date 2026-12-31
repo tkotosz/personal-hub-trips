@@ -30,6 +30,7 @@ final class ApplicationTest extends TestCase
 
         self::assertSame(['status' => 'ok', 'checks' => ['database' => 'ok']], Responses::json($health));
         self::assertStringContainsString("trips_trips 0\n", $metrics);
+        self::assertStringContainsString("trips_trails 0\n", $metrics);
         self::assertStringContainsString("trips_recordings 0\n", $metrics);
         self::assertStringContainsString("trips_shared 0\n", $metrics);
         self::assertNotSame('', $health->getHeaderLine('x-correlation-id'), 'the middleware ran');

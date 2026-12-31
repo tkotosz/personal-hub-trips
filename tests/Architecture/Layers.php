@@ -19,6 +19,7 @@ use RuntimeException;
 use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 use Throwable;
 use Turnout\Pipeline\DomainError;
+use XMLReader;
 
 /**
  * The layers keep to themselves, checked by PHPStan (phpat; registered in phpstan.dist.neon).
@@ -82,6 +83,8 @@ final class Layers
                 Selector::classname(PDOException::class),
                 Selector::classname(ClockInterface::class),
                 Selector::inNamespace('Safe'),
+                // the lines of trails are read with it
+                Selector::classname(XMLReader::class),
                 // the platform's services are asked with it
                 Selector::inNamespace('Symfony\Contracts\HttpClient'),
                 Selector::classname(Exception::class),

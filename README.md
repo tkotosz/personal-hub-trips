@@ -1,20 +1,25 @@
 # trips
 
 A [personal-hub](https://github.com/tkotosz/personal-hub) app built with the
-[Turnout](https://turnout.readthedocs.io/) framework: the owner's trips of several days, each on one page with its
-days, activities, places, weather and photos.
+[Turnout](https://turnout.readthedocs.io/) framework: the owner's adventures. **Trips** of several days, each on one page
+with its days, activities, places, weather and photos; and long **trails** done in many outings, each on one page with how
+far it is, what was done and what is ahead.
 
 - **A trip is a name and its days.** The owner may write a text about it, a title and a note for each day, and a
   caption under a photo; choose the photos and the cover; and leave out an activity.
 - **What is kept** is only that. The activities and the photos are asked from the services `activities` and `photos`
   each time a trip is opened, so a new name or a new photo shows at once.
+- **A trail** is a name, a line from a GPX file, and the activities the owner said are part of it. How far it is, is
+  measured. See "How far a trail is".
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `trips`, `trip(id)` (everything its page shows, in
   one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `captionTripPhoto`,
-  `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`.
+  `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`; `trail(id)`, and `createTrail`, `changeTrail`,
+  `drawTrail`, `answerTrailActivity`, `noteTrailOuting`, `chooseTrailPhotos`, `removeTrail`; `adventures`, trips and trails
+  in one list.
 - **For guests of a shared trip**, the only two routes meant to be reached from outside: `GET /trip/<address>/data`
   (JSON) and `GET /trip/<address>/photos/<name>` (WebP). See "Sharing".
 - **No events:** it publishes and consumes none, so there is no outbox and no broker connection.
-- `GET /health`, `GET /metrics` (`trips_trips`, `trips_shared`, `trips_recordings`); JSON logs, traces, migrations in the `-migrate`
+- `GET /health`, `GET /metrics` (`trips_trips`, `trips_trails`, `trips_shared`, `trips_recordings`); JSON logs, traces, migrations in the `-migrate`
   container, as personal-hub's service contract asks. Kept in its own database.
 - **Failed runs** kept to replay, a span for every Turnout run and stage, `runId` in the log line
   of a step that threw: see below.
@@ -41,9 +46,27 @@ days, activities, places, weather and photos.
 
 Changes to a trip wait for each other (a lock on its row), so two at once never undo each other.
 
+## How far a trail is
+
+- **Its line** comes from a GPX file in the hub's files, in this service's own folder (`trips/`). Each track is a stage, with
+  its `<number>` and `<name>`; every point needs a height, and a gap between two parts of a track counts as way. Each waypoint
+  with a name is a stamping point. The line is kept as points about 100 meters apart. `drawTrail` gives a trail another file, for when its way was changed: the outings stay and
+  are measured on the new line.
+- **What counts:** a part of the trail once an outing came within 150 meters of it. A stage is done from 80% on, and then
+  counts in full. A stamp is reached within 150 meters.
+- **Which activities are part of it** only the owner says (`answerTrailActivity`): a round trip can share half of its way
+  with a trail and mean something else. The page asks about every activity of the right kind (on foot, or by bike) that was
+  on a kilometer of the trail or more. It is a likely one when half of its own way was on the trail.
+- **The stages of an outing** are those it was about: half of the stage, or a kilometer that was a fifth or more of what it did
+  of the trail. Starting a little before a stage counts for how far the trail is, but not as an outing of the stage before.
+- **Nothing of this is kept.** Each time a page is opened, all activities are asked for in one question and compared with
+  the line, which takes a tenth of a second for hundreds of them.
+- **Photos** of an outing are suggested and chosen as those of a day of a trip.
+
 ## Sharing
 
-The owner gives a trip an address of 22 random characters: whoever has it sees the trip without a login.
+The owner gives a trip an address of 22 random characters: whoever has it sees the trip without a login. Trails can't be
+shared yet.
 
 - **A guest gets a copy**, never what the services say at that moment. It is made when the trip is shared, by the
   worker within seconds of a change, and once an hour for what changed elsewhere (another name of an activity, a large
@@ -101,7 +124,7 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 | `ACTIVITIES_URL` | The admin subgraph of `activities`; empty: `http://activities:8080/graphql/admin` |
 | `EXPLORE_URL` | The admin subgraph of `explore`, which knows the towns, 0.8.0 or later; empty: `http://explore:8080/graphql/admin` |
 | `PHOTOS_URL` | The admin subgraph of `photos`, 1.2.0 or later; empty: `http://photos:8080/graphql/admin` |
-| `FILES_URL` | The service `files`, which it may read the folder `photos` of; empty: `http://files:8080` |
+| `FILES_URL` | The service `files`: the lines of trails in this service's own folder, and the folder `photos`, which it may read; empty: `http://files:8080` |
 | `SHARE_BASE_URL` | Where guests open a shared trip, without a slash at the end; empty: `https://share.localhost` |
 | `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
 
@@ -116,7 +139,7 @@ It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-
 ## Layout and tests
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/` (`ShowTrip`, `CreateTrip`,
-`ChoosePhotos`, …), `src/Infrastructure/` (PostgreSQL, the platform's services, in memory), and the ways in:
+`ChoosePhotos`, …), `src/Infrastructure/` (PostgreSQL, the platform's services, GPX files, in memory), and the ways in:
 `src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`, `shares:renew`). The five kinds of tests: `features/` (Behat),
-`tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`. Every trip in them is
-invented.
+`tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`. Every trip and trail in
+them is invented.

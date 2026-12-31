@@ -19,6 +19,51 @@ Feature: A trail on the owner's site
     And the owner says "Third walk" is part of the trail
     And the owner notes "Fog until noon." about "First walk"
     And the owner opened the trail
+    And the owner says that "Lantern Club" made the trail, with the website "https://lanterns.example.org/"
+
+  Rule: Who made the trail is always named
+
+    Scenario: The owner says who
+      Then the page of the trail says that nobody made it
+      When the owner puts the trail on the site
+      Then visitors read that "Lantern Club" made the trail, with the website "https://lanterns.example.org/"
+      And the page of the trail says that "Lantern Club" made it
+
+    Scenario: The owner does not say
+      Given the owner does not say who made the trail
+      When the owner puts the trail on the site
+      Then it is refused: "source" is SOURCE_NEEDED
+      And visitors find nothing
+
+    Scenario: It is kept, also while the trail is off the site
+      Given the owner puts the trail on the site
+      And the owner does not say who made the trail
+      When the owner puts the trail on the site without notes
+      Then visitors read that "Lantern Club" made the trail, with the website "https://lanterns.example.org/"
+      When the owner takes the trail off the site
+      Then the page of the trail says that "Lantern Club" made it
+      When the owner puts the trail on the site
+      Then visitors read that "Lantern Club" made the trail, with the website "https://lanterns.example.org/"
+
+    Scenario: Another one, at once
+      Given the owner puts the trail on the site
+      When the owner says that " Friends of the Way " made the trail, with the website "https://friends.example.org"
+      And the owner puts the trail on the site
+      Then visitors read that "Friends of the Way" made the trail, with the website "https://friends.example.org"
+      And visitors read nothing of "Lantern Club"
+
+    Scenario Outline: What names nobody
+      Given the owner puts the trail on the site
+      When the owner says that "<name>" made the trail, with the website "<website>"
+      And the owner puts the trail on the site
+      Then it is refused: "source" is INVALID_SOURCE
+      And visitors read that "Lantern Club" made the trail, with the website "https://lanterns.example.org/"
+
+      Examples:
+        | name    | website                           |
+        |         | https://friends.example.org       |
+        | Friends | http://friends.example.org        |
+        | Friends | https://me:pw@friends.example.org |
 
   Rule: How far it is, is measured on the outings that may be seen
 

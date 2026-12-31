@@ -12,6 +12,7 @@ use App\Domain\SitePage;
 use App\Domain\Trail;
 use App\Domain\TrailLine;
 use App\Domain\TrailProgress;
+use App\Domain\TrailSource;
 
 /** A trail, as its page shows it. */
 final readonly class ShownTrail
@@ -21,6 +22,7 @@ final readonly class ShownTrail
      * @param list<OnTrail> $asked activities that may be part of it: the owner has not said yet
      * @param list<Activity> $declined those the owner said no to
      * @param ?SitePage $site as it was before the trail was read; null when it is not on the owner's site
+     * @param ?TrailSource $siteSource who made it, as last named for the site; null when never named
      */
     public function __construct(
         public Trail $trail,
@@ -31,6 +33,7 @@ final readonly class ShownTrail
         public array $declined,
         public ?Photo $cover,
         public ?SitePage $site = null,
+        public ?TrailSource $siteSource = null,
     ) {
     }
 

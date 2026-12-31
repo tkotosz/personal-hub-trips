@@ -123,7 +123,7 @@ final class PublicGraphQLTest extends TestCase
 
         // the gateway for visitors refuses what costs more than 5000
         self::assertSame(1624, $schema->costOf('PublicTrip'));
-        self::assertSame(3854, $schema->costOf('PublicTrail'));
+        self::assertSame(3855, $schema->costOf('PublicTrail'));
         $cards = $schema->sizeOf('Query', 'publicAdventures') * $schema->costOf('PublicAdventure');
         self::assertSame(1380, $cards);
         // these are numbers and words, which cost nothing

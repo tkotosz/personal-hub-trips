@@ -81,6 +81,7 @@ final readonly class PutTogether
             $counted->measured->declined,
             self::cover($there, $photos),
             $counted->measured->site,
+            $counted->measured->siteSource,
         );
     }
 

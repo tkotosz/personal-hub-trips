@@ -24,12 +24,13 @@ final readonly class FindIt
         // read first: a change of the trail in between then makes a copy for others too old, never too new
         $id = Uuid::from($query->id);
         $page = $id instanceof Uuid ? $this->pages->of(AdventureId::trail($id)) : null;
+        $source = $id instanceof Uuid ? $this->pages->sourceOf(AdventureId::trail($id)) : null;
         $trail = $this->find->by($query->id);
         $line = $trail instanceof NoSuchTrail ? null : $this->trails->line($trail->id);
 
         // it may have been removed in between
         return $trail instanceof NoSuchTrail || $line === null
             ? new NoSuchTrail()
-            : new FoundTrail($trail, $line, $page);
+            : new FoundTrail($trail, $line, $page, $source);
     }
 }

@@ -14,6 +14,7 @@ use App\Domain\SitePage;
 use App\Domain\SitePages;
 use App\Domain\SiteSource;
 use App\Domain\Slug;
+use App\Domain\TrailSource;
 use App\Domain\Uuid;
 use App\Infrastructure\RandomKey;
 use DateTimeImmutable;
@@ -54,6 +55,11 @@ final class InMemorySite implements SitePages, PublicPages
     public function slugOf(AdventureId $adventure): ?Slug
     {
         return ($this->pages[$adventure->asString()] ?? null)?->slug;
+    }
+
+    public function sourceOf(AdventureId $adventure): ?TrailSource
+    {
+        return ($this->pages[$adventure->asString()] ?? null)?->source;
     }
 
     public function isFree(Slug $slug, AdventureId $for): bool
@@ -230,6 +236,7 @@ final class InMemorySite implements SitePages, PublicPages
             $page->withNotes,
             $page->publishedAt,
             $page->key,
+            $page->source,
             $state,
         );
     }

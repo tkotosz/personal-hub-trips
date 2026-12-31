@@ -117,7 +117,10 @@ final class SiteTest extends TestCase
         $this->admin("answerTrailActivity(input: { trailId: \"$id\", activityId: \"secret-activity-0\","
             . ' isPart: true }) { userErrors { code } }');
 
-        $this->admin("showOnSite(input: { id: \"$id\", slug: \"the-way\" }) { userErrors { code } }");
+        $this->admin("showOnSite(input: { id: \"$id\", slug: \"the-way\", source: { name: \"Lantern Club\","
+            . ' url: "https://lanterns.example.org/" } }) { userErrors { code } }');
+        self::assertSame('Lantern Club', $this->visit('publicTrail(slug: "the-way") { source { name url } }')
+            ->in('publicTrail')->in('source')->text('name'));
         self::assertSame(['ONGOING', 2.0], $this->trail());
 
         $this->kernel->container()->get(InMemoryActivities::class)->isReachable = false;

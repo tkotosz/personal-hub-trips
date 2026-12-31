@@ -52,7 +52,7 @@ final class SiteCopiesTest extends TestCase
         'weather.windDirectionDegrees',
     ];
     private const array TRAIL = [
-        'kind', 'state', 'name', 'text', 'distanceMeters', 'officialMeters', 'doneMeters',
+        'kind', 'state', 'name', 'text', 'source.name', 'source.url', 'distanceMeters', 'officialMeters', 'doneMeters',
         'stages.number', 'stages.name', 'stages.distanceMeters', 'stages.climbMeters', 'stages.isDone',
         'stages.doneParts.from', 'stages.doneParts.to', 'stages.route', 'stages.heights',
         'stamps.name', 'stamps.latitude', 'stamps.longitude', 'stamps.stage', 'stamps.alongMeters', 'stamps.passedOn',
@@ -158,6 +158,20 @@ final class SiteCopiesTest extends TestCase
         self::assertStringContainsString('Low tide', json_encode($trip), 'what stands under a photo is of the photo');
     }
 
+    public function testThereIsNoTrailWithoutTheOneWhoMadeIt(): void
+    {
+        $trail = InventedSite::trail();
+        $page = InventedSite::page($trail);
+        $nobody = new SitePage($page->adventure, $page->slug, true, $page->publishedAt, $page->key, null);
+        [$line, $source] = [InventedSite::line(), InventedSite::source()];
+
+        self::assertNull(SiteTrailCopy::of($trail, $line, $nobody, $source, InventedSite::later()));
+        self::assertSame(
+            ['name' => 'Lantern Club', 'url' => 'https://lanterns.example.org/'],
+            self::ofTrail()->content['source'],
+        );
+    }
+
     public function testATripUnderWayHasOnlyTheDaysThatWereOverFor24Hours(): void
     {
         // the first day ends in London at 23:00 of Greenwich
@@ -249,8 +263,10 @@ final class SiteCopiesTest extends TestCase
     {
         $trail = InventedSite::trail();
         $page = InventedSite::page($trail);
+        $copy = SiteTrailCopy::of($trail, InventedSite::line(), $page, InventedSite::source(), self::time($time));
+        self::assertNotNull($copy);
 
-        return SiteTrailCopy::of($trail, InventedSite::line(), $page, InventedSite::source(), self::time($time));
+        return $copy;
     }
 
     private static function time(string $time): DateTimeImmutable

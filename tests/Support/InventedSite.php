@@ -27,6 +27,7 @@ use App\Domain\Trail;
 use App\Domain\TrailAnswer;
 use App\Domain\TrailKind;
 use App\Domain\TrailLine;
+use App\Domain\TrailSource;
 use App\Domain\Trip;
 use App\Domain\TripDay;
 use App\Domain\Uuid;
@@ -58,8 +59,11 @@ final readonly class InventedSite
     public static function page(Trip|Trail $adventure, bool $withNotes = true, string $key = 'secret-key'): SitePage
     {
         $slug = Slug::fromTrusted($adventure instanceof Trail ? 'silver-way' : 'silver-coast');
+        $source = $adventure instanceof Trail
+            ? TrailSource::fromTrusted('Lantern Club', 'https://lanterns.example.org/')
+            : null;
 
-        return new SitePage(AdventureId::of($adventure), $slug, $withNotes, self::later(), $key);
+        return new SitePage(AdventureId::of($adventure), $slug, $withNotes, self::later(), $key, $source);
     }
 
     public static function trip(int $days = 2, int $photos = 2): Trip

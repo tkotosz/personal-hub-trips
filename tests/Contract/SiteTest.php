@@ -32,6 +32,7 @@ use App\Domain\Trail;
 use App\Domain\TrailKind;
 use App\Domain\TrailLine;
 use App\Domain\Trails;
+use App\Domain\TrailSource;
 use App\Domain\Trip;
 use App\Domain\Trips;
 use App\Domain\Weather;
@@ -51,6 +52,7 @@ use App\Infrastructure\Postgres\PostgresTrips;
 use App\Tests\Support\PostgresSchema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Safe\DateTimeImmutable;
 
 /** The same cases for the owner's site, in memory and in PostgreSQL, with the trips and trails that are on it. */
@@ -97,6 +99,7 @@ final class SiteTest extends TestCase
                 false,
                 new DateTimeImmutable(self::NOON),
                 $page->key,
+                null,
                 $page->state,
             ),
             $page,
@@ -111,6 +114,45 @@ final class SiteTest extends TestCase
         self::assertSame('silver-coast', $this->pages->slugOf($trip)?->asString(), 'its address is kept for it');
         $this->pages->takeOff($trip);
         self::assertNull($this->pages->of($trip));
+    }
+
+    #[DataProvider('stores')]
+    public function testWhoMadeATrailIsKeptWithItsPage(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        [$trip, $trail] = [$this->trip(), $this->trail()];
+        self::assertNull($this->pages->sourceOf($trail));
+
+        $this->keep($trip, 'silver-coast');
+        $club = $this->keep($trail, 'silver-way')->source;
+        self::assertEquals(self::club(), $club);
+        self::assertEquals(self::club(), $this->pages->sourceOf($trail));
+        self::assertNull($this->pages->sourceOf($trip));
+
+        $friends = TrailSource::fromTrusted('Friends of the Way', 'https://friends.example.org/út');
+        $this->keep($trail, 'silver-way', source: $friends);
+        $this->publish($this->page($trail), self::copy('Way', '1'));
+        self::assertEquals($friends, $this->page($trail)->source);
+
+        $this->pages->takeOff($trail);
+        self::assertEquals($friends, $this->pages->sourceOf($trail), 'also while it is off the site');
+        $this->trails->remove($trail->id);
+        self::assertNull($this->pages->sourceOf($trail));
+    }
+
+    public function testNoTrailIsOnTheSiteWithoutTheOneWhoMadeIt(): void
+    {
+        $this->open(true);
+        $trail = $this->trail();
+        $page = self::sitePage($trail, 'silver-way', $this->pages->nextKey());
+
+        try {
+            $this->pages->keep(new SitePage($trail, $page->slug, true, $page->publishedAt, $page->key, null));
+            self::fail('It was kept');
+        } catch (RuntimeException $why) {
+            self::assertStringContainsString('violates check constraint', $why->getMessage());
+        }
+        self::assertNull($this->pages->of($trail));
     }
 
     #[DataProvider('stores')]
@@ -411,9 +453,14 @@ final class SiteTest extends TestCase
         $this->trails = new InMemoryTrails($site);
     }
 
-    private function keep(AdventureId $adventure, string $slug, bool $withNotes = true): SitePage
-    {
-        self::assertTrue($this->pages->keep(self::sitePage($adventure, $slug, $this->pages->nextKey(), $withNotes)));
+    private function keep(
+        AdventureId $adventure,
+        string $slug,
+        bool $withNotes = true,
+        ?TrailSource $source = null,
+    ): SitePage {
+        $key = $this->pages->nextKey();
+        self::assertTrue($this->pages->keep(self::sitePage($adventure, $slug, $key, $withNotes, $source)));
 
         return $this->page($adventure);
     }
@@ -521,6 +568,7 @@ final class SiteTest extends TestCase
         string $slug,
         string $key,
         bool $withNotes = true,
+        ?TrailSource $source = null,
     ): SitePage {
         return new SitePage(
             $adventure,
@@ -528,7 +576,13 @@ final class SiteTest extends TestCase
             $withNotes,
             new DateTimeImmutable(self::NOON),
             $key,
+            $adventure->isTrail ? $source ?? self::club() : null,
         );
+    }
+
+    private static function club(): TrailSource
+    {
+        return TrailSource::fromTrusted('Lantern Club', 'https://lanterns.example.org/');
     }
 
     /** @param array<string, Photo> $pictures */

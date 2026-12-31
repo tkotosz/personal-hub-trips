@@ -97,6 +97,9 @@ read it there, so it says less than a shared trip:
 - **Only photos the owner chose.** Those its page showed the last time before it is put on the site are their choice from
   then on, not those that came since. A day that comes later has no photos there until they choose some. One the service
   photos has no small picture of is left out.
+- **A trail is there only with the one who made it named** (`source`: a name and an `https` address): its page sends
+  visitors to them for files and rules. Kept with the page, also while it is off the site, so it is asked for once
+  (`siteSource`); another one is on the page at once. A trip has none.
 - **Visitors get a copy**, named field by field in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`
   (`src/Application/`), and once more in `SiteCopiesTest`. Never in it: ids of the hub, clock times, activities left out,
   asked about or declined, virtual rides, what the temperature felt like, the country of a town. `/graphql/public` and the

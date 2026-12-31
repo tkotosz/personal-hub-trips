@@ -37,6 +37,7 @@ use App\Application\ShareTrip\ShareTrip;
 use App\Application\ShowAdventures\Data\AdventuresQuery;
 use App\Application\ShowAdventures\ShowAdventures;
 use App\Application\ShowOnSite\Data\AdventureToShow;
+use App\Application\ShowOnSite\Data\NamedSource;
 use App\Application\ShowOnSite\ShowOnSite;
 use App\Application\ShowTrail\Data\TrailQuery;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
@@ -61,6 +62,7 @@ use App\Domain\Site;
 use App\Domain\SitePage;
 use App\Domain\Trail;
 use App\Domain\TrailKind;
+use App\Domain\TrailSource;
 use App\Domain\Trip;
 use RuntimeException;
 use Tkotosz\GraphQLFederation\Subgraph;
@@ -322,7 +324,11 @@ final class AdminSubgraph
         return match (true) {
             $shown instanceof BrokenPipe => throw self::failure($shown),
             $shown instanceof NoSuchTrail => null,
-            default => [...TrailFields::trail($shown), ...$this->siteOf($shown)],
+            default => [
+                ...TrailFields::trail($shown),
+                ...$this->siteOf($shown),
+                'siteSource' => self::source($shown->siteSource),
+            ],
         };
     }
 
@@ -444,10 +450,12 @@ final class AdminSubgraph
      */
     private function showOnSite(array $input): array
     {
+        $source = $input['source'] ?? null;
         $page = $this->pipelines->run(ShowOnSite::class, new AdventureToShow(
             self::text($input, 'id'),
             self::textOrNull($input, 'slug'),
             ($input['withNotes'] ?? true) === true,
+            is_array($source) ? new NamedSource(self::text($source, 'name'), self::text($source, 'url')) : null,
         ));
 
         return match (true) {
@@ -501,7 +509,14 @@ final class AdminSubgraph
             'slug' => $page->slug->asString(),
             'withNotes' => $page->withNotes,
             'publishedAt' => TripFields::time($page->publishedAt),
+            'source' => self::source($page->source),
         ];
+    }
+
+    /** @return ?array<string, mixed> */
+    private static function source(?TrailSource $source): ?array
+    {
+        return $source === null ? null : ['name' => $source->name->asString(), 'url' => $source->url()];
     }
 
     /** @return array<string, mixed> */

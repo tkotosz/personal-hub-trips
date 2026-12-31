@@ -32,6 +32,7 @@ final readonly class PutOn
             $command->checked->withNotes,
             $before->publishedAt ?? $this->clock->now(),
             $before->key ?? $this->pages->nextKey(),
+            $command->checked->source,
         );
         if ($this->copies->isEmpty($command->shown, $page)) {
             return self::nothing();

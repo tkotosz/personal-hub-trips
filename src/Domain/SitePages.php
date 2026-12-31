@@ -21,6 +21,9 @@ interface SitePages
     /** The slug it has, or had when it was taken off. */
     public function slugOf(AdventureId $adventure): ?Slug;
 
+    /** Who made the trail, as last named for the site, also when it was taken off. Null when never named. */
+    public function sourceOf(AdventureId $adventure): ?TrailSource;
+
     /** Whether it may have this slug: no other one ever had it. */
     public function isFree(Slug $slug, AdventureId $for): bool;
 

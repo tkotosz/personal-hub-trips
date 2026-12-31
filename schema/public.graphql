@@ -206,6 +206,8 @@ type PublicTrail {
   state: PublicAdventureState!
   name: String!
   text: String
+  "Who made the trail: files and rules are on their website."
+  source: PublicTrailSource!
   distanceMeters: Float!
   officialMeters: Int
   doneMeters: Float!
@@ -214,6 +216,11 @@ type PublicTrail {
   stamps: [PublicStamp!]! @listSize(assumedSize: 250)
   "The first one first."
   outings: [PublicOuting!]! @listSize(assumedSize: 60)
+}
+
+type PublicTrailSource {
+  name: String!
+  url: String!
 }
 
 type PublicTrailStage {

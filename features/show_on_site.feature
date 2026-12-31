@@ -30,6 +30,12 @@ Feature: A trip on the owner's site
       And visitors read "Two days of sun." and "Wind all day."
       And the list of adventures says that it is on the site
 
+    Scenario: Nobody made a trip
+      Given the owner says that "" made the trail, with the website "none"
+      When the owner puts the trip on the site
+      Then visitors find "silver-coast-2026"
+      And visitors read of nobody who made the trip
+
     Scenario: What the hub suggested is the owner's choice from then on
       When the owner puts the trip on the site
       Then visitors see 2 photos of day 1

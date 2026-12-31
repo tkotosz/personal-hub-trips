@@ -17,6 +17,8 @@ final readonly class SitePage
         public DateTimeImmutable $publishedAt,
         /** What the names of its pictures are made with (`SitePages::nextKey()`). */
         public string $key,
+        /** Who made the trail: one is never on the site without. Null for a trip. */
+        public ?TrailSource $source,
         /** Goes up with every change of the trip or the trail, and of what is shown. */
         public int $state = 0,
     ) {

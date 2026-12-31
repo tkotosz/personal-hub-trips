@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Ports\Http;
 
 use App\Application\ShowOnSite\Data\AdventureToShow;
+use App\Application\ShowOnSite\Data\NamedSource;
 use App\Application\ShowOnSite\ShowOnSite;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrail\ShowTrail;
@@ -30,13 +31,15 @@ use Turnout\Testing\StandIn;
 final class AdminGraphQLSiteTest extends TestCase
 {
     private const string PUT = 'mutation ($input: ShowOnSiteInput!) { showOnSite(input: $input)'
-        . ' { site { url slug withNotes publishedAt } userErrors { path code message } } }';
+        . ' { site { url slug withNotes publishedAt source { name url } } userErrors { path code message } } }';
     private const string TAKE = 'mutation { takeOffSite(id: "x") { site { slug } userErrors { path code } } }';
+    private const array CLUB = ['name' => 'Lantern Club', 'url' => 'https://lanterns.example.org/'];
     private const array PAGE = [
         'url' => 'https://example.org/adventures/silver-coast',
         'slug' => 'silver-coast',
         'withNotes' => true,
         'publishedAt' => '2026-12-10T12:00:00.000Z',
+        'source' => null,
     ];
 
     public function testPuttingItOn(): void
@@ -47,10 +50,25 @@ final class AdminGraphQLSiteTest extends TestCase
             ['showOnSite' => ['site' => self::PAGE, 'userErrors' => []]],
             self::ask(self::PUT, [ShowOnSite::class => $put], ['id' => 'x']),
         );
-        self::assertEquals(new AdventureToShow('x', null, true), $put->received());
+        self::assertEquals(new AdventureToShow('x', null, true, null), $put->received());
 
         self::ask(self::PUT, [ShowOnSite::class => $put], ['id' => 'x', 'slug' => 'by-the-sea', 'withNotes' => false]);
-        self::assertEquals(new AdventureToShow('x', 'by-the-sea', false), $put->received());
+        self::assertEquals(new AdventureToShow('x', 'by-the-sea', false, null), $put->received());
+    }
+
+    public function testNamingWhoMadeATrail(): void
+    {
+        $put = StandIn::giving(InventedSite::page(InventedSite::trail()));
+
+        $answer = self::ask(self::PUT, [ShowOnSite::class => $put], ['id' => 'x', 'source' => self::CLUB]);
+
+        self::assertEquals(new AdventureToShow('x', null, true, new NamedSource(...self::CLUB)), $put->received());
+        self::assertSame(['showOnSite' => ['site' => [
+            ...self::PAGE,
+            'url' => 'https://example.org/adventures/silver-way',
+            'slug' => 'silver-way',
+            'source' => self::CLUB,
+        ], 'userErrors' => []]], $answer);
     }
 
     public function testWhatIsWrongWithIt(): void
@@ -97,7 +115,7 @@ final class AdminGraphQLSiteTest extends TestCase
 
     public function testWhereATripIs(): void
     {
-        $query = '{ trip(id: "x") { site { url slug withNotes publishedAt } siteSlug } }';
+        $query = '{ trip(id: "x") { site { url slug withNotes publishedAt source { name url } } siteSlug } }';
         $trip = InventedSite::trip();
 
         self::assertSame(['trip' => ['site' => null, 'siteSlug' => 'silver-coast-2026']], self::ask($query, [
@@ -113,14 +131,24 @@ final class AdminGraphQLSiteTest extends TestCase
         $trail = InventedSite::trail();
         $line = InventedSite::line();
         $progress = TrailProgress::of($line, []);
-        $shown = new ShownTrail($trail, $line, $progress, [], [], [], null, InventedSite::page($trail));
+        $page = InventedSite::page($trail);
+        $query = '{ trail(id: "x") { site { url source { name url } } siteSlug siteSource { name url } } }';
 
         self::assertSame(
             ['trail' => [
-                'site' => ['url' => 'https://example.org/adventures/silver-way'],
+                'site' => ['url' => 'https://example.org/adventures/silver-way', 'source' => self::CLUB],
                 'siteSlug' => 'silver-way',
+                'siteSource' => self::CLUB,
             ]],
-            self::ask('{ trail(id: "x") { site { url } siteSlug } }', [ShowTrail::class => StandIn::giving($shown)]),
+            self::ask($query, [ShowTrail::class => StandIn::giving(
+                new ShownTrail($trail, $line, $progress, [], [], [], null, $page, $page->source),
+            )]),
+        );
+        self::assertSame(
+            ['trail' => ['site' => null, 'siteSlug' => 'silver-way', 'siteSource' => null]],
+            self::ask($query, [ShowTrail::class => StandIn::giving(
+                new ShownTrail($trail, $line, $progress, [], [], [], null),
+            )]),
         );
     }
 

@@ -38,6 +38,14 @@ final readonly class Measure
             => [$b->passage->isMostlyOnIt(), $b->activity->startedAt]
                 <=> [$a->passage->isMostlyOnIt(), $a->activity->startedAt]);
 
-        return new MeasuredTrail($found->trail, $found->line, $outings, $asked, $declined, $found->site);
+        return new MeasuredTrail(
+            $found->trail,
+            $found->line,
+            $outings,
+            $asked,
+            $declined,
+            $found->site,
+            $found->siteSource,
+        );
     }
 }

@@ -11,6 +11,7 @@ use App\Domain\SitePage;
 use App\Domain\SitePages;
 use App\Domain\SiteSource;
 use App\Domain\Slug;
+use App\Domain\TrailSource;
 use App\Domain\Uuid;
 use App\Infrastructure\RandomKey;
 use DateTimeImmutable;
@@ -55,6 +56,11 @@ final readonly class PostgresSitePages implements SitePages
         return $this->read('WHERE adventure = :id', ['id' => $adventure->asString()])[0]->slug ?? null;
     }
 
+    public function sourceOf(AdventureId $adventure): ?TrailSource
+    {
+        return $this->read('WHERE adventure = :id', ['id' => $adventure->asString()])[0]->source ?? null;
+    }
+
     public function isFree(Slug $slug, AdventureId $for): bool
     {
         $row = $this->database->rows(
@@ -79,10 +85,12 @@ final readonly class PostgresSitePages implements SitePages
             }
             $this->database->run(
                 'INSERT INTO site_pages (adventure, trip, trail, is_on, slug, with_notes, published_at, picture_key,'
-                . ' state) VALUES (:id, :trip, :trail, 1, :slug, :with_notes, :published_at, :picture_key, 1)'
+                . ' source_name, source_url, state) VALUES (:id, :trip, :trail, 1, :slug, :with_notes, :published_at,'
+                . ' :picture_key, :source_name, :source_url, 1)'
                 . ' ON CONFLICT (adventure) DO UPDATE SET is_on = 1, slug = EXCLUDED.slug,'
                 . ' with_notes = EXCLUDED.with_notes, published_at = EXCLUDED.published_at,'
-                . ' picture_key = EXCLUDED.picture_key, state = site_pages.state + 1, copied_state = NULL,'
+                . ' picture_key = EXCLUDED.picture_key, source_name = EXCLUDED.source_name,'
+                . ' source_url = EXCLUDED.source_url, state = site_pages.state + 1, copied_state = NULL,'
                 . ' tried_at = NULL',
                 [
                     'id' => $id,
@@ -92,6 +100,8 @@ final readonly class PostgresSitePages implements SitePages
                     'with_notes' => (int) $page->withNotes,
                     'published_at' => Times::write($page->publishedAt),
                     'picture_key' => $page->key,
+                    'source_name' => $page->source?->name->asString(),
+                    'source_url' => $page->source?->url(),
                 ],
             );
 
@@ -222,6 +232,7 @@ final readonly class PostgresSitePages implements SitePages
     {
         return array_map(static function (Row $row): SitePage {
             $id = Uuid::fromTrusted($row->text('adventure'));
+            $source = $row->textOrNull('source_name');
 
             return new SitePage(
                 $row->textOrNull('trail') === null ? AdventureId::trip($id) : AdventureId::trail($id),
@@ -229,11 +240,12 @@ final readonly class PostgresSitePages implements SitePages
                 $row->numberOrNull('with_notes') === 1,
                 Times::read($row->text('published_at')) ?? throw new RuntimeException('A page has no time'),
                 $row->text('picture_key'),
+                $source === null ? null : TrailSource::fromTrusted($source, $row->text('source_url')),
                 $row->numberOrNull('state') ?? throw new RuntimeException('A page has no state'),
             );
         }, $this->database->rows(
-            'SELECT adventure, trail, slug, with_notes, picture_key, state, ' . Times::column('published_at')
-            . " FROM site_pages $which $lock",
+            'SELECT adventure, trail, slug, with_notes, picture_key, source_name, source_url, state, '
+            . Times::column('published_at') . " FROM site_pages $which $lock",
             $values,
         ));
     }

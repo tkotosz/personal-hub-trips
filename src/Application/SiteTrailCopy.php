@@ -39,13 +39,17 @@ final readonly class SiteTrailCopy
     /** For the drawing of its heights on a card. */
     private const int HEIGHTS = 240;
 
+    /** Null when the page does not say who made the trail: visitors never see one without. */
     public static function of(
         Trail $trail,
         TrailLine $line,
         SitePage $page,
         SiteSource $source,
         DateTimeImmutable $now,
-    ): PublicCopy {
+    ): ?PublicCopy {
+        if ($page->source === null) {
+            return null;
+        }
         $outings = self::outings($trail, $line, $source, $now);
         $progress = TrailProgress::of(
             $line,
@@ -90,6 +94,7 @@ final readonly class SiteTrailCopy
             ],
             [
                 ...$common,
+                'source' => ['name' => $page->source->name->asString(), 'url' => $page->source->url()],
                 'officialMeters' => $trail->officialMeters,
                 'cover' => $cover === null ? null : SiteParts::photo($cover, $page),
                 'stages' => array_map(self::stage(...), $progress->stages),

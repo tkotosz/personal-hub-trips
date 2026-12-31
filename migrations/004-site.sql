@@ -15,6 +15,9 @@ CREATE TABLE site_pages (
     published_at timestamptz NOT NULL,
     -- what the names of its pictures are made with: another one each time it is put on
     picture_key text NOT NULL,
+    -- who made the trail, and their website; null for a trip. Kept while it is off the site
+    source_name text,
+    source_url text,
     -- goes up with every change of the trip or the trail, and of what is shown
     state integer NOT NULL,
     -- the copy: null until it is made, while it has nothing to show, and when it is off. What a list of adventures needs,
@@ -28,7 +31,10 @@ CREATE TABLE site_pages (
     copied_at timestamptz,
     -- when it was last tried to make it anew
     tried_at timestamptz,
-    CHECK (adventure = COALESCE(trip, trail) AND (trip IS NULL OR trail IS NULL))
+    CHECK (adventure = COALESCE(trip, trail) AND (trip IS NULL OR trail IS NULL)),
+    -- no trail is on the site without the one who made it named
+    CHECK (is_on = 0 OR trail IS NULL OR source_name IS NOT NULL),
+    CHECK ((source_name IS NULL) = (source_url IS NULL))
 );
 
 -- Every slug there ever was: it leads to its page, also after the page got another one, and is never given to another.

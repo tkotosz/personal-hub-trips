@@ -18,6 +18,7 @@ use App\Application\ShowAdventures\Data\AdventuresQuery;
 use App\Application\ShowAdventures\ReadModel\ListedAdventures;
 use App\Application\ShowAdventures\ShowAdventures;
 use App\Application\ShowOnSite\Data\AdventureToShow;
+use App\Application\ShowOnSite\Data\NamedSource;
 use App\Application\ShowOnSite\ShowOnSite;
 use App\Application\ShowPublicAdventures\Data\PublicAdventuresQuery;
 use App\Application\ShowPublicAdventures\Data\PublicCards;
@@ -54,6 +55,8 @@ final class SiteContext implements Context
 {
     /** @var list<string> what visitors knew the pictures by when it was put on the site first */
     private array $pictures = [];
+    /** Who the owner says made the trail; null: they don't say. */
+    private ?NamedSource $source = null;
 
     public function __construct(
         private readonly Pipelines $pipelines,
@@ -77,12 +80,24 @@ final class SiteContext implements Context
         $photos->isReachable = false;
     }
 
+    #[Given('/^the owner says that "([^"]*)" made the trail, with the website "([^"]*)"$/')]
+    public function theOwnerSaysWhoMadeIt(string $name, string $url): void
+    {
+        $this->source = new NamedSource($name, $url);
+    }
+
+    #[Given('the owner does not say who made the trail')]
+    public function theOwnerDoesNotSay(): void
+    {
+        $this->source = null;
+    }
+
     #[When('/^the owner puts the (trip|trail) on the site( without notes)?(?: as "([^"]+)")?$/')]
     public function theOwnerPutsItOn(string $what, string $without = '', ?string $slug = null): void
     {
         $this->last->value = $this->pipelines->run(
             ShowOnSite::class,
-            new AdventureToShow($this->idOf($what), $slug, $without === ''),
+            new AdventureToShow($this->idOf($what), $slug, $without === '', $this->source),
         );
         if ($this->last->value instanceof SitePage && $this->pictures === []) {
             $this->pictures = $this->picturesOf($this->page());
@@ -326,6 +341,27 @@ final class SiteContext implements Context
     public function visitorsSeePhotosOf(int $count, int $outing): void
     {
         Assert::count($this->page()->list('outings')[$outing - 1]->list('photos'), $count);
+    }
+
+    #[Then('/^visitors read that "([^"]+)" made the trail, with the website "([^"]+)"$/')]
+    public function visitorsReadWhoMadeIt(string $name, string $url): void
+    {
+        $source = $this->page()->in('source');
+        Assert::same([$source->text('name'), $source->text('url')], [$name, $url]);
+    }
+
+    #[Then('visitors read of nobody who made the trip')]
+    public function visitorsReadOfNobody(): void
+    {
+        Assert::false($this->page()->has('source'));
+    }
+
+    #[Then('/^the page of the trail says that (nobody|"[^"]+") made it$/')]
+    public function thePageSaysWhoMadeIt(string $name): void
+    {
+        $this->trail->open();
+        $source = $this->trail->page()->siteSource;
+        Assert::same($source === null ? 'nobody' : "\"{$source->name->asString()}\"", $name);
     }
 
     #[Then('/^visitors read nothing of "([^"]+)"$/')]

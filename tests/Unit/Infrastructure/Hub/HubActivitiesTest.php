@@ -35,7 +35,6 @@ final class HubActivitiesTest extends TestCase
             'elevationGainMeters' => null,
             'route' => null,
             'weather' => null,
-            'towns' => [],
             'summits' => [],
         ];
         $service = new FakeService(
@@ -62,9 +61,6 @@ final class HubActivitiesTest extends TestCase
                         'daylight' => true,
                         'wind' => ['metersPerSecond' => 4, 'gustsMetersPerSecond' => 9.5, 'directionDegrees' => 270],
                     ],
-                    'towns' => [
-                        ['isFirst' => true, 'town' => ['id' => 'relation/1', 'name' => 'Northtown', 'country' => 'XW']],
-                    ],
                     'summits' => [['isFirst' => false, 'summit' => [
                         'id' => 'node/1',
                         'name' => 'Low Gap',
@@ -77,8 +73,14 @@ final class HubActivitiesTest extends TestCase
                 'pageInfo' => ['hasNextPage' => false, 'endCursor' => 'last'],
             ]],
         );
+        $explore = new FakeService(['placesReached' => ['activities' => [
+            ['id' => 'a1', 'towns' => [
+                ['isFirst' => true, 'town' => ['id' => 'relation/1', 'name' => 'Northtown', 'country' => 'XW']],
+            ]],
+            ['id' => 'a3', 'towns' => []],
+        ]]]);
 
-        $activities = new HubActivities($service->subgraph())->in(new Span(
+        $activities = new HubActivities($service->subgraph(), $explore->subgraph())->in(new Span(
             new DateTimeImmutable('2026-05-01T00:00:00+01:00'),
             new DateTimeImmutable('2026-05-02T00:00:00+01:00'),
         ));
@@ -100,6 +102,8 @@ final class HubActivitiesTest extends TestCase
             [new TownReached('relation/1', 'Northtown', 'XW', true)],
             [new SummitReached('node/1', 'Low Gap', true, null, Position::fromTrusted(10.5, 20.0), false)],
         ), $activities[0]);
+        self::assertSame(['ids' => ['a3', 'a2', 'a1']], $explore->variables(0));
+        self::assertSame([], $activities[1]->towns, 'explore has not looked it up yet');
         self::assertNull($activities[1]->weather);
         self::assertSame([], $activities[1]->route);
         self::assertSame(
@@ -128,7 +132,7 @@ final class HubActivitiesTest extends TestCase
         );
         $ids = array_map(HubId::fromTrusted(...), ['a1', 'a2', 'a3']);
 
-        $recordings = new HubActivities($service->subgraph())->recordings($ids);
+        $recordings = new HubActivities($service->subgraph(), new FakeService()->subgraph())->recordings($ids);
 
         self::assertCount(2, $recordings['a1']->places ?? []);
         self::assertSame(200, $recordings['a1']->heights[99] ?? null);
@@ -145,10 +149,11 @@ final class HubActivitiesTest extends TestCase
         );
         $ids = array_map(HubId::fromTrusted(...), ['a1', 'a2']);
 
-        self::assertSame(['a2'], array_keys(new HubActivities($service->subgraph())->recordings($ids)));
+        $activities = new HubActivities($service->subgraph(), new FakeService()->subgraph());
+        self::assertSame(['a2'], array_keys($activities->recordings($ids)));
 
         $down = FakeService::answering(new MockResponse('', ['http_code' => 502]));
-        self::assertSame([], new HubActivities($down)->recordings([$ids[0]]));
+        self::assertSame([], new HubActivities($down, $down)->recordings([$ids[0]]));
     }
 
     /** @return iterable<string, array{MockResponse}> */
@@ -159,12 +164,39 @@ final class HubActivitiesTest extends TestCase
         yield 'something else' => [new MockResponse('{"data": {"activities": {"nodes": [{"id": 1}]}}}')];
     }
 
+    public function testExploreIsNotAskedAboutNoActivities(): void
+    {
+        $service = new FakeService(['activities' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]]]);
+        $explore = new FakeService();
+
+        self::assertSame([], new HubActivities($service->subgraph(), $explore->subgraph())->in(self::day()));
+        self::assertSame(0, $explore->timesAsked());
+    }
+
+    #[DataProvider('failures')]
+    public function testWithoutTheTownsItIsUnavailable(MockResponse $answer): void
+    {
+        $service = new FakeService(['activities' => [
+            'nodes' => [['id' => 'a1']],
+            'pageInfo' => ['hasNextPage' => false],
+        ]]);
+        $activities = new HubActivities($service->subgraph(), FakeService::answering($answer));
+        $this->expectException(SourceUnavailable::class);
+
+        $activities->in(self::day());
+    }
+
     #[DataProvider('failures')]
     public function testAnAnswerThatIsNoneIsUnavailable(MockResponse $answer): void
     {
-        $activities = new HubActivities(FakeService::answering($answer));
+        $activities = new HubActivities(FakeService::answering($answer), new FakeService()->subgraph());
         $this->expectException(SourceUnavailable::class);
 
-        $activities->in(new Span(new DateTimeImmutable('2026-05-01'), new DateTimeImmutable('2026-05-02')));
+        $activities->in(self::day());
+    }
+
+    private static function day(): Span
+    {
+        return new Span(new DateTimeImmutable('2026-05-01'), new DateTimeImmutable('2026-05-02'));
     }
 }

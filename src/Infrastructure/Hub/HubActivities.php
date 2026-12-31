@@ -19,7 +19,7 @@ use App\Domain\Weather;
 use App\Infrastructure\Json;
 use RuntimeException;
 
-/** The activities from the platform's service `activities`, over its admin subgraph. */
+/** The activities from the platform's service `activities`, the towns they reached from `explore`. */
 final readonly class HubActivities implements Activities
 {
     /** For a recording the service reads a whole file, half a second each. */
@@ -29,20 +29,21 @@ final readonly class HubActivities implements Activities
         . ' id sport name startedAt durationSeconds distanceMeters elevationGainMeters route'
         . ' weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight'
         . ' wind { metersPerSecond gustsMetersPerSecond directionDegrees } }'
-        . ' towns { isFirst town { id name country } }'
         . ' summits { isFirst summit { id name kind elevationMeters latitude longitude } }'
         . ' } pageInfo { hasNextPage endCursor } } }';
+    private const string TOWNS = 'query ($ids: [ID!]!) { placesReached(ids: $ids) {'
+        . ' activities { id towns { isFirst town { id name country } } } } }';
     private const string TRACK = 'query ($id: ID!) { activity(id: $id) {'
         . ' track(maxPoints: 1000) { points { time latitude longitude elevationMeters } } } }';
 
-    public function __construct(private Subgraph $activities)
+    public function __construct(private Subgraph $activities, private Subgraph $explore)
     {
     }
 
     public function in(Span $span): array
     {
         try {
-            $activities = [];
+            $found = [];
             $after = null;
             do {
                 $page = $this->activities->ask(self::ACTIVITIES, [
@@ -50,16 +51,23 @@ final readonly class HubActivities implements Activities
                     'to' => WireTime::write($span->to),
                     'after' => $after,
                 ])->in('activities');
-                $activities = [...$activities, ...array_map(self::activity(...), $page->list('nodes'))];
+                $found = [...$found, ...$page->list('nodes')];
                 $more = $page->in('pageInfo');
                 $after = $more->isTrue('hasNextPage') ? $more->text('endCursor') : null;
             } while ($after !== null);
-        } catch (RuntimeException $exception) {
-            throw self::unavailable($exception);
-        }
+            $towns = $this->towns(array_map(static fn (Json $activity): string => $activity->text('id'), $found));
 
-        // the service gives the newest first
-        return array_reverse($activities);
+            // the service gives the newest first
+            return array_reverse(array_map(
+                static fn (Json $activity): Activity => self::activity($activity, $towns[$activity->text('id')] ?? []),
+                $found,
+            ));
+        } catch (RuntimeException $exception) {
+            throw new SourceUnavailable(
+                'The service activities or explore did not answer as expected.',
+                $exception,
+            );
+        }
     }
 
     public function recordings(array $ids): array
@@ -80,6 +88,29 @@ final readonly class HubActivities implements Activities
         return $recordings;
     }
 
+    /**
+     * @param list<string> $ids
+     * @return array<string, list<TownReached>> by activity; one that was not looked up yet is not in it
+     */
+    private function towns(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $towns = [];
+        $answer = $this->explore->ask(self::TOWNS, ['ids' => $ids])->in('placesReached');
+        foreach ($answer->list('activities') as $activity) {
+            $towns[$activity->text('id')] = array_map(static fn (Json $reached): TownReached => new TownReached(
+                $reached->in('town')->text('id'),
+                $reached->in('town')->text('name'),
+                $reached->in('town')->text('country'),
+                $reached->isTrue('isFirst'),
+            ), $activity->list('towns'));
+        }
+
+        return $towns;
+    }
+
     private static function recording(Json|RuntimeException $answer): Recording
     {
         if ($answer instanceof RuntimeException) {
@@ -92,7 +123,8 @@ final readonly class HubActivities implements Activities
             : []);
     }
 
-    private static function activity(Json $activity): Activity
+    /** @param list<TownReached> $towns */
+    private static function activity(Json $activity, array $towns): Activity
     {
         return new Activity(
             HubId::fromTrusted($activity->text('id')),
@@ -105,12 +137,7 @@ final readonly class HubActivities implements Activities
             // no route: its file was not read yet, or it has no positions
             $activity->has('route') ? $activity->texts('route') : [],
             $activity->has('weather') ? self::weather($activity->in('weather')) : null,
-            array_map(static fn (Json $reached): TownReached => new TownReached(
-                $reached->in('town')->text('id'),
-                $reached->in('town')->text('name'),
-                $reached->in('town')->text('country'),
-                $reached->isTrue('isFirst'),
-            ), $activity->list('towns')),
+            $towns,
             array_map(static fn (Json $reached): SummitReached => self::summit(
                 $reached->in('summit'),
                 $reached->isTrue('isFirst'),
@@ -157,10 +184,5 @@ final readonly class HubActivities implements Activities
                 : null,
             $point->has('elevationMeters') ? $point->number('elevationMeters') : null,
         );
-    }
-
-    private static function unavailable(RuntimeException $exception): SourceUnavailable
-    {
-        return new SourceUnavailable('The service activities did not answer as expected.', $exception);
     }
 }

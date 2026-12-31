@@ -26,7 +26,8 @@ days, activities, places, weather and photos.
 - **Its title, sport and weather** are those of its longest activity, the title until the owner writes one. A day
   without an activity has none of them.
 - **Its numbers** add up all its activities. Virtual rides are never part of a trip.
-- **New towns and summits** are those the service activities knows as reached for the first time.
+- **New towns and summits** are those reached for the first time: the towns as the service explore knows them, the
+  summits as the service activities does. The towns of an activity explore has not looked up yet come later.
 - **Photos:** the hub suggests up to six a day, evenly from what was taken at least two minutes apart, without videos.
   It suggests again when a day has other photos than before, until the owner chooses. This happens when the trip is
   opened, as nobody tells this service that new photos came.
@@ -98,6 +99,7 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 | `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database` |
 | `SERVICE_TOKEN` | This service's token for the platform's other services |
 | `ACTIVITIES_URL` | The admin subgraph of `activities`; empty: `http://activities:8080/graphql/admin` |
+| `EXPLORE_URL` | The admin subgraph of `explore`, which knows the towns, 0.8.0 or later; empty: `http://explore:8080/graphql/admin` |
 | `PHOTOS_URL` | The admin subgraph of `photos`, 1.2.0 or later; empty: `http://photos:8080/graphql/admin` |
 | `FILES_URL` | The service `files`, which it may read the folder `photos` of; empty: `http://files:8080` |
 | `SHARE_BASE_URL` | Where guests open a shared trip, without a slash at the end; empty: `https://share.localhost` |

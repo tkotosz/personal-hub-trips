@@ -40,14 +40,16 @@ final readonly class ListThem
     {
         $trips = $this->trips->all();
         $trails = $this->trails->all();
+        $activities = array_any($trails, static fn (Trail $trail): bool => $trail->outings() !== [])
+            ? $this->activities->all()
+            : [];
+        // what was said about activities that are gone is not on their pages
+        $trails = array_map(static fn (Trail $trail): Trail => $trail->onlyWith($activities), $trails);
         $covers = $this->photos->of(array_values(array_filter(array_map(
             static fn (Trip|Trail $adventure) => $adventure->coverPhoto(),
             [...$trips, ...$trails],
         ))));
         $shares = $this->shares->all();
-        $activities = array_any($trails, static fn (Trail $trail): bool => $trail->outings() !== [])
-            ? $this->activities->all()
-            : [];
 
         $listed = array_map(
             fn (Trip $trip): ListedAdventure => new ListedAdventure(

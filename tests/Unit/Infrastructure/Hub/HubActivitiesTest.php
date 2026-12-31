@@ -142,7 +142,16 @@ final class HubActivitiesTest extends TestCase
         $explore = new FakeService(['placesReached' => ['activities' => [
             ['id' => 'a1', 'towns' => [
                 ['isFirst' => true, 'town' => ['id' => 'relation/1', 'name' => 'Northtown', 'country' => 'XW']],
-            ], 'summits' => []],
+            ], 'summits' => [
+                ['isFirst' => false, 'summit' => [
+                    'id' => 'node/1',
+                    'name' => 'Low Gap',
+                    'kind' => 'PASS',
+                    'elevationMeters' => 410,
+                    'latitude' => 10.5,
+                    'longitude' => 20,
+                ]],
+            ]],
         ]]]);
         $activities = new HubActivities(new FakeService()->subgraph(), $explore->subgraph());
         $walk = static fn (string $id): Activity => new Activity(
@@ -162,7 +171,10 @@ final class HubActivitiesTest extends TestCase
         $found = $activities->withPlaces([$walk('a1'), $walk('a2')]);
 
         self::assertEquals([
-            $walk('a1')->reaching([new TownReached('relation/1', 'Northtown', 'XW', true)], []),
+            $walk('a1')->reaching(
+                [new TownReached('relation/1', 'Northtown', 'XW', true)],
+                [new SummitReached('node/1', 'Low Gap', true, 410, Position::fromTrusted(10.5, 20.0), false)],
+            ),
             $walk('a2'),
         ], $found);
         self::assertSame(['ids' => ['a1', 'a2']], $explore->variables(0));

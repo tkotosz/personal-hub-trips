@@ -59,6 +59,13 @@ final class TrailStageTest extends TestCase
         );
     }
 
+    public function testOneAroundTheWorldManyTimesIsRefusedBeforeItIsCut(): void
+    {
+        $line = array_map(static fn (int $i): array => [0.0, $i % 2 === 0 ? 0.0 : 179.0, 1.0], range(0, 200));
+
+        self::assertInstanceOf(InvalidValue::class, TrailStage::along(1, Name::fromTrusted('Gate'), $line));
+    }
+
     /** @param list<array{float, float, float}> $line */
     private static function stage(array $line): TrailStage
     {

@@ -78,6 +78,14 @@ final class ShowTrailContext implements Context
         Assert::same(self::names($asked), "$likely, $others");
     }
 
+    #[Then('the owner is asked about :names, all likely ones')]
+    public function theOwnerIsAskedAboutLikelyOnes(string $names): void
+    {
+        $asked = $this->open->page()->asked;
+        Assert::same(self::names($asked), $names);
+        Assert::allTrue(array_map(self::isLikely(...), $asked));
+    }
+
     #[Then('the owner is asked about nothing')]
     public function theOwnerIsAskedNothing(): void
     {

@@ -83,6 +83,8 @@ final class TrailsTest extends TestCase
         $changed = $trails->change($trail->id, static fn (Trail $trail): Trail => $trail
             ->named(Name::fromTrusted('Golden Way'))
             ->officially(null)
+            ->told(Words::fromTrusted('From lake to gate'))
+            ->coveredBy(HubId::fromTrusted('p1'))
             ->answered(TrailAnswer::of(HubId::fromTrusted('a1'), false))
             ->answered(TrailAnswer::of(HubId::fromTrusted('a0'), true)));
 

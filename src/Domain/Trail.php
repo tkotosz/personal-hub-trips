@@ -45,6 +45,27 @@ final readonly class Trail
         return array_values(array_filter($this->answers, static fn (TrailAnswer $answer): bool => $answer->isPart));
     }
 
+    /** @param list<Activity> $activities without what was said about any other one: those are gone */
+    public function onlyWith(array $activities): self
+    {
+        $there = [];
+        foreach ($activities as $activity) {
+            $there[$activity->id->asString()] = true;
+        }
+
+        return new self(
+            $this->id,
+            $this->name,
+            $this->kind,
+            $this->zone,
+            $this->text,
+            $this->officialMeters,
+            $this->createdAt,
+            $this->cover,
+            array_intersect_key($this->answers, $there),
+        );
+    }
+
     /** @return list<HubId> the photos on its page */
     public function photos(): array
     {

@@ -82,6 +82,20 @@ Feature: Changing a trail
       And the owner opens the trail
       Then the cover of the trail is photo 2
 
+    Scenario: The cover is a photo of an outing
+      Given the owner makes photo 2 the cover of the trail
+      And the owner says "First walk" is not part of the trail
+      When the owner opens the trail
+      Then the trail has no cover
+      When the owner makes photo 3 the cover of the trail
+      Then it is refused: "coverPhotoId" is NOT_SHOWN
+
+    Scenario: The photo of the cover is gone
+      Given the owner makes photo 2 the cover of the trail
+      And photo 2 no longer exists
+      When the owner opens the trail
+      Then the trail has a cover
+
     Scenario: A photo of another time
       Given a photo 10 minutes after "First walk"
       When the owner chooses photos 1 and 5 of "First walk"

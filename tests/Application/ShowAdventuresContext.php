@@ -66,6 +66,18 @@ final class ShowAdventuresContext implements Context
         ], $table->getHash()));
     }
 
+    #[Then('/^"([^"]+)" is (not )?shared and has (a|no) cover$/')]
+    public function itIsShared(string $name, string $not, string $cover): void
+    {
+        $adventure = array_find(
+            $this->listed(),
+            static fn (ListedAdventure $adventure): bool => $adventure->name->asString() === $name,
+        );
+        Assert::notNull($adventure);
+        Assert::same($adventure->isShared, $not === '');
+        Assert::same($adventure->cover !== null, $cover === 'a');
+    }
+
     /** @return list<ListedAdventure> */
     private function listed(): array
     {

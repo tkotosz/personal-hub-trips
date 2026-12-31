@@ -8,6 +8,7 @@ namespace App\Domain;
 final readonly class TrailStage
 {
     private const float METERS_APART = 100.0;
+    private const float LONGEST_METERS = 10_000_000.0;
 
     /**
      * @param int $number as those who made the trail count it
@@ -28,6 +29,9 @@ final readonly class TrailStage
         $meters = $lengths[count($lengths) - 1];
         if ($line === [] || $meters <= 0.0) {
             return new InvalidValue('fileId', 'NO_LINE', "Stage $number has no line.");
+        }
+        if ($meters > self::LONGEST_METERS) {
+            return new InvalidValue('fileId', 'NO_LINE', "Stage $number is longer than any trail.");
         }
 
         $parts = max(1, (int) round($meters / self::METERS_APART));

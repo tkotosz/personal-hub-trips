@@ -41,3 +41,26 @@ Feature: The list of adventures
       | New Way      |            |            | planned  | 0 of 10 km  |
       | Silver Way   | 2026-04-01 | 2026-06-01 | ongoing  | 15 of 20 km |
       | Silver Coast | 2026-05-01 | 2026-05-03 | finished |             |
+
+  Scenario: Their covers, and which are shared
+    Given the trip "Silver Coast" from 2026-05-01 to 2026-05-03 in "Europe/London"
+    And 3 photos on 2026-05-02, one every 5 minutes from 10:00
+    And the owner opens the trip
+    And the owner shares the trip
+    And the trip "Autumn" from 2026-09-01 to 2026-09-03 in "Europe/London"
+    And the trail "Silver Way" on foot, with the stages:
+      | number | name             | km |
+      | 1      | North Gate, Mill | 10 |
+    And these activities along the trail:
+      | id  | name       | sport  | started              | from | to |
+      | one | First walk | hiking | 2026-04-01T07:00:00Z | 0    | 10 |
+    And the owner says "First walk" is part of the trail
+    And 3 photos on "First walk", one every 5 minutes
+    And the owner opened the trail
+    When the owner opens the list of adventures
+    Then "Silver Coast" is shared and has a cover
+    And "Autumn" is not shared and has no cover
+    And "Silver Way" is not shared and has a cover
+    When "First walk" is deleted
+    And the owner opens the list of adventures
+    Then "Silver Way" is not shared and has no cover

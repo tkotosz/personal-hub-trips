@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Infrastructure\Hub;
 
+use App\Domain\FileNotForUs;
 use App\Domain\SourceUnavailable;
 use App\Infrastructure\Hub\HubFiles;
 use PHPUnit\Framework\TestCase;
@@ -32,6 +33,13 @@ final class HubFilesTest extends TestCase
     public function testOneThatIsGone(): void
     {
         self::assertNull(self::answering(404)->read('f1'));
+    }
+
+    public function testOneOfAnotherService(): void
+    {
+        $this->expectException(FileNotForUs::class);
+
+        self::answering(403)->read('f1');
     }
 
     public function testAServiceThatIsDown(): void

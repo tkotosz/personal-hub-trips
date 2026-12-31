@@ -53,6 +53,30 @@ Feature: The page of a trail
       Then there are no outings
       And 0 km of the trail are done
 
+    Scenario: The photos of an activity that is gone are no cover
+      Given these activities along the trail:
+        | id  | name       | sport  | started              | from | to |
+        | one | First walk | hiking | 2026-05-01T07:00:00Z | 0    | 9  |
+      And the owner says "First walk" is part of the trail
+      And 3 photos on "First walk", one every 5 minutes
+      And the owner opened the trail
+      And "First walk" is deleted
+      When the owner opens the trail
+      Then the trail has no cover
+
+    Scenario: A trail by bike asks about rides
+      Given the trail "Copper Way" by bike, with the stages:
+        | number | name             | km |
+        | 1      | North Gate, Mill | 20 |
+      And these activities along the trail:
+        | id   | name | sport        | started              | from | to |
+        | walk | Walk | hiking       | 2026-05-01T07:00:00Z | 0    | 20 |
+        | ride | Ride | cycling      | 2026-05-02T07:00:00Z | 0    | 20 |
+        | tour | Tour | cycling      | 2026-05-03T07:00:00Z | 0    | 20 |
+        | game | Game | virtual_ride | 2026-05-04T07:00:00Z | 0    | 20 |
+      When the owner opens the trail
+      Then the owner is asked about "Tour, Ride", all likely ones
+
   Rule: What an outing came by is done, and a stage is done from 80% on
 
     Scenario: A stage done in two outings
@@ -100,19 +124,22 @@ Feature: The page of a trail
       And 40 km of the trail are done
       And the trail is finished
 
-    Scenario: An outing is on the stages it did a kilometer of
+    Scenario: An outing is on the stages it was about, not on one it only began or ended on
       Given these activities along the trail:
         | id  | name       | sport  | started              | from | to   |
         | one | First walk | hiking | 2026-05-01T07:00:00Z | 0    | 10.4 |
         | two | Next walk  | hiking | 2026-05-02T07:00:00Z | 8    | 22   |
         | few | Few steps  | hiking | 2026-05-03T07:00:00Z | 30   | 30.6 |
+        | far | Both ways  | hiking | 2026-05-04T07:00:00Z | 7    | 14   |
       And the owner says "First walk" is part of the trail
       And the owner says "Next walk" is part of the trail
       And the owner says "Few steps" is part of the trail
+      And the owner says "Both ways" is part of the trail
       When the owner opens the trail
       Then "First walk" was on the stages "1"
-      And "Next walk" was on the stages "1, 2, 3"
+      And "Next walk" was on the stages "2"
       And "Few steps" was on the stages "3"
+      And "Both ways" was on the stages "1, 2"
 
   Rule: A stamp counts once an outing came by, on the first day one did
 
@@ -161,6 +188,13 @@ Feature: The page of a trail
       When the owner opens the trail
       Then "First walk" shows 6 of 20 photos
       And the trail has a cover
+
+    Scenario: More photos came since
+      Given 2 photos on "First walk", one every 5 minutes
+      And the owner opened the trail
+      And 18 photos on "First walk", one every 7 minutes
+      When the owner opens the trail
+      Then "First walk" shows 6 of 20 photos
 
     Scenario: Photos taken before and after are not of the outing
       Given a photo 10 minutes before "First walk"

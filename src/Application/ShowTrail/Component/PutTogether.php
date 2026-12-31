@@ -47,7 +47,9 @@ final readonly class PutTogether
             static fn (OnTrail $outing): Activity => $outing->activity,
             $outings,
         ));
-        $photos = $this->photos->of($trail->photos());
+        // what was said about activities that are gone is not on the page
+        $there = $trail->onlyWith($activities);
+        $photos = $this->photos->of($there->photos());
         $shown = [];
         foreach ($outings as $number => $outing) {
             $answer = $trail->answer($outing->activity->id) ?? TrailAnswer::of($outing->activity->id, true);
@@ -70,7 +72,7 @@ final readonly class PutTogether
             $shown,
             $counted->measured->asked,
             $counted->measured->declined,
-            self::cover($trail, $photos),
+            self::cover($there, $photos),
         );
     }
 
@@ -89,14 +91,15 @@ final readonly class PutTogether
             ? $this->recordings->of([$outing->activity])
             : [];
 
-        return array_map(static function (Photo $photo) use ($recordings, $outing, $line): TrailPhoto {
+        // where the trail comes by a place twice, it was taken on the part that was walked then
+        $walked = $mine === [] ? [] : $outing->passage->pointsAbout($line);
+
+        return array_map(static function (Photo $photo) use ($recordings, $outing, $walked, $line): TrailPhoto {
             $place = $photo->place($recordings);
 
-            return new TrailPhoto($photo, $place, $place === null ? null : $line->nearest(
-                $place,
-                // where the trail comes by a place twice, it was taken on the part that was walked then
-                $outing->passage->points,
-                self::AT_THE_TRAIL_METERS,
+            return new TrailPhoto($photo, $place, $place === null ? null : (
+                $line->nearest($place, $walked, self::AT_THE_TRAIL_METERS)
+                    ?? $line->nearest($place, $outing->passage->points, self::AT_THE_TRAIL_METERS)
             ));
         }, $mine);
     }

@@ -129,6 +129,12 @@ final class WalksContext implements Context
         $this->take($name, $minutes, null);
     }
 
+    #[Given('/^photo (\d+) no longer exists$/')]
+    public function thePhotoIsGone(int $number): void
+    {
+        unset($this->photos->photos["photo-$number"]);
+    }
+
     private function activity(string $name): Activity
     {
         return array_find(

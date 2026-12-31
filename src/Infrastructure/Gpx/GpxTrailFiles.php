@@ -6,6 +6,7 @@ namespace App\Infrastructure\Gpx;
 
 use App\Domain\DrawnStage;
 use App\Domain\DrawnStamp;
+use App\Domain\FileNotForUs;
 use App\Domain\Files;
 use App\Domain\HubId;
 use App\Domain\InvalidValue;
@@ -14,8 +15,8 @@ use App\Domain\TrailLine;
 use XMLReader;
 
 /**
- * Trails from GPX files of the hub: each track with its name and number a stage, each waypoint a stamping point. Read
- * as a stream, as a long trail has tens of thousands of points.
+ * Trails from GPX files of the hub: each track with its name and number a stage, each waypoint with a name a stamping
+ * point. Read as a stream, as a long trail has tens of thousands of points.
  */
 final readonly class GpxTrailFiles implements TrailFiles
 {
@@ -25,7 +26,11 @@ final readonly class GpxTrailFiles implements TrailFiles
 
     public function line(HubId $file): TrailLine|InvalidValue
     {
-        $gpx = $this->files->read($file->asString());
+        try {
+            $gpx = $this->files->read($file->asString());
+        } catch (FileNotForUs) {
+            return new InvalidValue('fileId', 'NOT_READABLE', 'The file is not in the folder trips/.');
+        }
         if ($gpx === null) {
             return new InvalidValue('fileId', 'NOT_FOUND', 'There is no such file.');
         }
@@ -63,7 +68,10 @@ final readonly class GpxTrailFiles implements TrailFiles
                 $stages[] = self::stage($reader);
             } elseif ($reader->localName === 'wpt') {
                 [$latitude, $longitude] = self::place($reader);
-                $stamps[] = new DrawnStamp(self::below($reader)['name'] ?? '', $latitude, $longitude);
+                $name = trim(self::below($reader)['name'] ?? '');
+                if ($name !== '') {
+                    $stamps[] = new DrawnStamp($name, $latitude, $longitude);
+                }
             }
         }
 
@@ -88,7 +96,7 @@ final readonly class GpxTrailFiles implements TrailFiles
             } elseif ($reader->depth === $depth + 1 && $reader->localName === 'name') {
                 $name = $reader->readString();
             } elseif ($reader->depth === $depth + 1 && $reader->localName === 'number') {
-                $text = $reader->readString();
+                $text = trim($reader->readString());
                 $number = ctype_digit($text) ? (int) $text : null;
             }
         }

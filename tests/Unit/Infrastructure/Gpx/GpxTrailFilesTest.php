@@ -9,6 +9,7 @@ use App\Domain\InvalidValue;
 use App\Domain\TrailLine;
 use App\Infrastructure\Gpx\GpxTrailFiles;
 use App\Infrastructure\InMemory\InMemoryFiles;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /** What else GPX files have, and where names stand in them. */
@@ -72,6 +73,47 @@ final class GpxTrailFilesTest extends TestCase
 
         self::assertInstanceOf(InvalidValue::class, $line);
         self::assertSame(['fileId', 'NO_LINE'], [$line->field, $line->code]);
+    }
+
+    public function testWhatIsWrittenLoosely(): void
+    {
+        $line = self::read('<gpx><wpt lat="10" lon="20"><ele>3</ele></wpt><wpt lat="10" lon="20"/><trk>'
+            . "<name>Gate</name><number>\n 7 \n</number><trkseg>"
+            . '<trkpt lat="10" lon="20"><ele> 1 </ele></trkpt><trkpt lat="10.01" lon="20"><ele>1</ele></trkpt>'
+            . '</trkseg></trk></gpx>');
+
+        self::assertInstanceOf(TrailLine::class, $line);
+        self::assertSame(7, $line->stages[0]->number);
+        self::assertSame([], $line->stamps, 'a waypoint without a name is no stamping point');
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function whatCantBe(): iterable
+    {
+        yield 'a number out of all bounds' => ['99999999999999999999999', '1', 'NOT_IN_ORDER'];
+        yield 'a height out of this world' => ['1', '1e12', 'NO_HEIGHTS'];
+    }
+
+    #[DataProvider('whatCantBe')]
+    public function testNumbersThatCantBe(string $number, string $height, string $code): void
+    {
+        $line = self::read("<gpx><trk><name>Gate</name><number>$number</number><trkseg>"
+            . "<trkpt lat=\"10\" lon=\"20\"><ele>$height</ele></trkpt>"
+            . '<trkpt lat="10.01" lon="20"><ele>1</ele></trkpt></trkseg></trk></gpx>');
+
+        self::assertInstanceOf(InvalidValue::class, $line);
+        self::assertSame($code, $line->code);
+    }
+
+    public function testAFileOfAnotherService(): void
+    {
+        $files = new InMemoryFiles();
+        $files->notForUs = ['f1'];
+
+        $line = new GpxTrailFiles($files)->line(HubId::fromTrusted('f1'));
+
+        self::assertInstanceOf(InvalidValue::class, $line);
+        self::assertSame(['fileId', 'NOT_READABLE'], [$line->field, $line->code]);
     }
 
     private static function read(string $gpx): TrailLine|InvalidValue

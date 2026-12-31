@@ -352,7 +352,7 @@ type TrailOuting {
   day: String!
   "What the owner wrote about it."
   note: String
-  "The numbers of the stages it was on, a kilometer or more of each."
+  "The numbers of the stages it was about: it did half of the stage or more, or a kilometer that was a fifth or more of what it did of the trail; else the one it did most of."
   stages: [Int!]!
   "Of the trail."
   onTrailMeters: Float!

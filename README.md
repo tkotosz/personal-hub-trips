@@ -49,14 +49,16 @@ Changes to a trip wait for each other (a lock on its row), so two at once never 
 ## How far a trail is
 
 - **Its line** comes from a GPX file in the hub's files, in this service's own folder (`trips/`). Each track is a stage, with
-  its `<number>` and `<name>`; every point needs a height. Each waypoint with a name is a stamping point. The line is kept as
-  points about 100 meters apart. `drawTrail` gives a trail another file, for when its way was changed: the outings stay and
+  its `<number>` and `<name>`; every point needs a height, and a gap between two parts of a track counts as way. Each waypoint
+  with a name is a stamping point. The line is kept as points about 100 meters apart. `drawTrail` gives a trail another file, for when its way was changed: the outings stay and
   are measured on the new line.
 - **What counts:** a part of the trail once an outing came within 150 meters of it. A stage is done from 80% on, and then
   counts in full. A stamp is reached within 150 meters.
 - **Which activities are part of it** only the owner says (`answerTrailActivity`): a round trip can share half of its way
   with a trail and mean something else. The page asks about every activity of the right kind (on foot, or by bike) that was
   on a kilometer of the trail or more. It is a likely one when half of its own way was on the trail.
+- **The stages of an outing** are those it was about: half of the stage, or a kilometer that was a fifth or more of what it did
+  of the trail. Starting a little before a stage counts for how far the trail is, but not as an outing of the stage before.
 - **Nothing of this is kept.** Each time a page is opened, all activities are asked for in one question and compared with
   the line, which takes a tenth of a second for hundreds of them.
 - **Photos** of an outing are suggested and chosen as those of a day of a trip.

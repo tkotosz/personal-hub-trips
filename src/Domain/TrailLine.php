@@ -9,6 +9,9 @@ final readonly class TrailLine
 {
     private const int MOST_STAGES = 200;
     private const int MOST_METERS = 10_000_000;
+    private const int HIGHEST_NUMBER = 9999;
+    /** Farther up or down than any place on earth. */
+    private const float HIGHEST_METERS = 12_000.0;
 
     /**
      * @param non-empty-list<TrailStage> $stages
@@ -25,6 +28,7 @@ final readonly class TrailLine
     public static function drawn(array $stages, array $stamps): self|InvalidValue
     {
         $made = [];
+        $meters = 0.0;
         foreach (array_slice($stages, 0, self::MOST_STAGES + 1) as $i => $stage) {
             $before = $made[$i - 1] ?? null;
             $next = self::stage($stage, $stage->number ?? ($before === null ? 1 : $before->number + 1));
@@ -35,8 +39,11 @@ final readonly class TrailLine
                 return self::invalid('NOT_IN_ORDER', 'The stages are not in the order of their numbers.');
             }
             $made[] = $next;
+            $meters += $next->meters;
+            if ($meters > self::MOST_METERS) {
+                break;
+            }
         }
-        $meters = array_sum(array_map(static fn (TrailStage $stage): float => $stage->meters, $made));
         if ($made === [] || count($made) > self::MOST_STAGES || $meters > self::MOST_METERS) {
             return self::invalid('NO_LINE', sprintf(
                 'A trail has 1 to %d stages (tracks of the file), and at most %d km.',
@@ -110,14 +117,17 @@ final readonly class TrailLine
 
     private static function stage(DrawnStage $drawn, int $number): TrailStage|InvalidValue
     {
+        if ($number > self::HIGHEST_NUMBER) {
+            return self::invalid('NOT_IN_ORDER', sprintf('A stage has a number up to %d.', self::HIGHEST_NUMBER));
+        }
         $name = Name::from($drawn->name);
         if ($name instanceof InvalidValue) {
             return self::invalid('NO_NAME', "Stage $number has no name of 1 to 120 characters.");
         }
         $line = [];
         foreach ($drawn->points as [$latitude, $longitude, $height]) {
-            if ($height === null) {
-                return self::invalid('NO_HEIGHTS', "Stage $number has points without a height.");
+            if ($height === null || abs($height) > self::HIGHEST_METERS) {
+                return self::invalid('NO_HEIGHTS', "Stage $number has points without a height that can be.");
             }
             if (Position::from($latitude, $longitude) instanceof InvalidValue) {
                 return self::invalid('NO_LINE', "Stage $number has a point that is not on earth.");

@@ -26,8 +26,8 @@ days, activities, places, weather and photos.
 - **Its title, sport and weather** are those of its longest activity, the title until the owner writes one. A day
   without an activity has none of them.
 - **Its numbers** add up all its activities. Virtual rides are never part of a trip.
-- **New towns and summits** are those reached for the first time: the towns as the service explore knows them, the
-  summits as the service activities does. The towns of an activity explore has not looked up yet come later.
+- **New towns and summits** are those reached for the first time, as the service explore knows them. Those of an
+  activity it has not looked up yet come later.
 - **Photos:** the hub suggests up to six a day, evenly from what was taken at least two minutes apart, without videos.
   It suggests again when a day has other photos than before, until the owner chooses. This happens when the trip is
   opened, as nobody tells this service that new photos came.

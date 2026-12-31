@@ -35,7 +35,6 @@ final class HubActivitiesTest extends TestCase
             'elevationGainMeters' => null,
             'route' => null,
             'weather' => null,
-            'summits' => [],
         ];
         $service = new FakeService(
             ['activities' => [
@@ -61,14 +60,6 @@ final class HubActivitiesTest extends TestCase
                         'daylight' => true,
                         'wind' => ['metersPerSecond' => 4, 'gustsMetersPerSecond' => 9.5, 'directionDegrees' => 270],
                     ],
-                    'summits' => [['isFirst' => false, 'summit' => [
-                        'id' => 'node/1',
-                        'name' => 'Low Gap',
-                        'kind' => 'PASS',
-                        'elevationMeters' => null,
-                        'latitude' => 10.5,
-                        'longitude' => 20,
-                    ]]],
                 ]],
                 'pageInfo' => ['hasNextPage' => false, 'endCursor' => 'last'],
             ]],
@@ -76,8 +67,15 @@ final class HubActivitiesTest extends TestCase
         $explore = new FakeService(['placesReached' => ['activities' => [
             ['id' => 'a1', 'towns' => [
                 ['isFirst' => true, 'town' => ['id' => 'relation/1', 'name' => 'Northtown', 'country' => 'XW']],
-            ]],
-            ['id' => 'a3', 'towns' => []],
+            ], 'summits' => [['isFirst' => false, 'summit' => [
+                'id' => 'node/1',
+                'name' => 'Low Gap',
+                'kind' => 'PASS',
+                'elevationMeters' => null,
+                'latitude' => 10.5,
+                'longitude' => 20,
+            ]]]],
+            ['id' => 'a3', 'towns' => [], 'summits' => []],
         ]]]);
 
         $activities = new HubActivities($service->subgraph(), $explore->subgraph())->in(new Span(
@@ -104,6 +102,7 @@ final class HubActivitiesTest extends TestCase
         ), $activities[0]);
         self::assertSame(['ids' => ['a3', 'a2', 'a1']], $explore->variables(0));
         self::assertSame([], $activities[1]->towns, 'explore has not looked it up yet');
+        self::assertSame([], $activities[1]->summits);
         self::assertNull($activities[1]->weather);
         self::assertSame([], $activities[1]->route);
         self::assertSame(
@@ -174,7 +173,7 @@ final class HubActivitiesTest extends TestCase
     }
 
     #[DataProvider('failures')]
-    public function testWithoutTheTownsItIsUnavailable(MockResponse $answer): void
+    public function testWithoutThePlacesItIsUnavailable(MockResponse $answer): void
     {
         $service = new FakeService(['activities' => [
             'nodes' => [['id' => 'a1']],

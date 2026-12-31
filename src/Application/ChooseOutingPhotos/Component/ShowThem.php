@@ -21,7 +21,7 @@ final readonly class ShowThem
 
     public function __invoke(CheckedPhotos $checked): Trail|InvalidValue|NoSuchTrail
     {
-        if ($checked->photos->photos !== []) {
+        if ($checked->areNew && $checked->photos->photos !== []) {
             $this->photos->wantLarge($checked->photos->photos);
         }
 

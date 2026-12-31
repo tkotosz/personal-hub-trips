@@ -13,7 +13,7 @@ use App\Application\FindTrail;
 use App\Domain\InvalidValue;
 use App\Domain\NoSuchTrail;
 
-/** Each was taken on that outing. */
+/** Each was taken on that outing. Some can be taken away without asking any service, also while one is down. */
 final readonly class CheckPhotos
 {
     public function __construct(
@@ -32,6 +32,10 @@ final readonly class CheckPhotos
         $outing = FindOuting::of($trail, $command->activityId);
         if ($outing instanceof InvalidValue) {
             return $outing;
+        }
+        $fewer = $outing->photos?->fewer($command->photoIds);
+        if ($fewer !== null) {
+            return new CheckedPhotos($command->trail, $command->activityId, $fewer, areNew: false);
         }
         $activity = $this->activity->by($command->activityId);
         if ($activity instanceof InvalidValue) {

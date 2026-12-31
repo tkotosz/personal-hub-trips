@@ -12,7 +12,7 @@ use App\Application\FindTrip;
 use App\Domain\InvalidValue;
 use App\Domain\NoSuchTrip;
 
-/** Each is a photo of that day. */
+/** Each is a photo of that day. Some can be taken away without asking the service photos, also while it is down. */
 final readonly class CheckPhotos
 {
     public function __construct(private FindTrip $find, private CheckChoice $check)
@@ -28,6 +28,10 @@ final readonly class CheckPhotos
         $day = FindDay::of($trip, $command->day);
         if ($day instanceof InvalidValue) {
             return $day;
+        }
+        $fewer = $trip->day($day)->photos?->fewer($command->photoIds);
+        if ($fewer !== null) {
+            return new CheckedPhotos($trip, $day, $fewer, areNew: false);
         }
         $picked = $this->check->of(
             $command->photoIds,

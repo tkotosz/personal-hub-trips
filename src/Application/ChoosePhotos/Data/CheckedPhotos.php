@@ -10,7 +10,12 @@ use App\Domain\Trip;
 
 final readonly class CheckedPhotos
 {
-    public function __construct(public Trip $trip, public Day $day, public PickedPhotos $photos)
-    {
+    /** @param bool $areNew false when some were only taken away */
+    public function __construct(
+        public Trip $trip,
+        public Day $day,
+        public PickedPhotos $photos,
+        public bool $areNew = true,
+    ) {
     }
 }

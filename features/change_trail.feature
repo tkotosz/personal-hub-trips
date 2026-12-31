@@ -102,9 +102,16 @@ Feature: Changing a trail
       Then it is refused: "photoIds" is NOT_OF_OUTING
 
     Scenario: While no pictures can be made nothing is chosen
+      Given a photo on "First walk" after 100 minutes, at km 5
+      And no pictures can be made
+      When the owner chooses photos 5 and 1 of "First walk"
+      Then it did not work
+
+    Scenario: Photos are taken away also while no pictures can be made
       Given no pictures can be made
       When the owner chooses photos 3 and 1 of "First walk"
-      Then it did not work
+      And the owner opens the trail
+      Then "First walk" shows 2 of 4 photos
 
   Rule: A trail whose way was changed is measured anew
 

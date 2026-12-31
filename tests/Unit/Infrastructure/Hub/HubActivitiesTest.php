@@ -73,7 +73,7 @@ final class HubActivitiesTest extends TestCase
                 'pageInfo' => ['hasNextPage' => false, 'endCursor' => 'last'],
             ]],
         );
-        $explore = new FakeService(['townsReached' => ['activities' => [
+        $explore = new FakeService(['placesReached' => ['activities' => [
             ['id' => 'a1', 'towns' => [
                 ['isFirst' => true, 'town' => ['id' => 'relation/1', 'name' => 'Northtown', 'country' => 'XW']],
             ]],

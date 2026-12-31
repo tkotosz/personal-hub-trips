@@ -31,7 +31,7 @@ final readonly class HubActivities implements Activities
         . ' wind { metersPerSecond gustsMetersPerSecond directionDegrees } }'
         . ' summits { isFirst summit { id name kind elevationMeters latitude longitude } }'
         . ' } pageInfo { hasNextPage endCursor } } }';
-    private const string TOWNS = 'query ($ids: [ID!]!) { townsReached(ids: $ids) {'
+    private const string TOWNS = 'query ($ids: [ID!]!) { placesReached(ids: $ids) {'
         . ' activities { id towns { isFirst town { id name country } } } } }';
     private const string TRACK = 'query ($id: ID!) { activity(id: $id) {'
         . ' track(maxPoints: 1000) { points { time latitude longitude elevationMeters } } } }';
@@ -98,7 +98,7 @@ final readonly class HubActivities implements Activities
             return [];
         }
         $towns = [];
-        $answer = $this->explore->ask(self::TOWNS, ['ids' => $ids])->in('townsReached');
+        $answer = $this->explore->ask(self::TOWNS, ['ids' => $ids])->in('placesReached');
         foreach ($answer->list('activities') as $activity) {
             $towns[$activity->text('id')] = array_map(static fn (Json $reached): TownReached => new TownReached(
                 $reached->in('town')->text('id'),

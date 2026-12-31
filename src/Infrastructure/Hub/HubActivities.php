@@ -19,7 +19,7 @@ use App\Domain\Weather;
 use App\Infrastructure\Json;
 use RuntimeException;
 
-/** The activities from the platform's service `activities`, the towns they reached from `explore`. */
+/** The activities from the platform's service `activities`, the towns and summits they reached from `explore`. */
 final readonly class HubActivities implements Activities
 {
     /** For a recording the service reads a whole file, half a second each. */
@@ -29,10 +29,10 @@ final readonly class HubActivities implements Activities
         . ' id sport name startedAt durationSeconds distanceMeters elevationGainMeters route'
         . ' weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight'
         . ' wind { metersPerSecond gustsMetersPerSecond directionDegrees } }'
-        . ' summits { isFirst summit { id name kind elevationMeters latitude longitude } }'
         . ' } pageInfo { hasNextPage endCursor } } }';
-    private const string TOWNS = 'query ($ids: [ID!]!) { placesReached(ids: $ids) {'
-        . ' activities { id towns { isFirst town { id name country } } } } }';
+    private const string PLACES = 'query ($ids: [ID!]!) { placesReached(ids: $ids) { activities {'
+        . ' id towns { isFirst town { id name country } }'
+        . ' summits { isFirst summit { id name kind elevationMeters latitude longitude } } } } }';
     private const string TRACK = 'query ($id: ID!) { activity(id: $id) {'
         . ' track(maxPoints: 1000) { points { time latitude longitude elevationMeters } } } }';
 
@@ -55,11 +55,12 @@ final readonly class HubActivities implements Activities
                 $more = $page->in('pageInfo');
                 $after = $more->isTrue('hasNextPage') ? $more->text('endCursor') : null;
             } while ($after !== null);
-            $towns = $this->towns(array_map(static fn (Json $activity): string => $activity->text('id'), $found));
+            $places = $this->places(array_map(static fn (Json $activity): string => $activity->text('id'), $found));
 
             // the service gives the newest first
             return array_reverse(array_map(
-                static fn (Json $activity): Activity => self::activity($activity, $towns[$activity->text('id')] ?? []),
+                static fn (Json $activity): Activity
+                    => self::activity($activity, $places[$activity->text('id')] ?? null),
                 $found,
             ));
         } catch (RuntimeException $exception) {
@@ -90,25 +91,20 @@ final readonly class HubActivities implements Activities
 
     /**
      * @param list<string> $ids
-     * @return array<string, list<TownReached>> by activity; one that was not looked up yet is not in it
+     * @return array<string, Json> their `towns` and `summits` by activity; one that was not looked up yet is not in it
      */
-    private function towns(array $ids): array
+    private function places(array $ids): array
     {
         if ($ids === []) {
             return [];
         }
-        $towns = [];
-        $answer = $this->explore->ask(self::TOWNS, ['ids' => $ids])->in('placesReached');
+        $places = [];
+        $answer = $this->explore->ask(self::PLACES, ['ids' => $ids])->in('placesReached');
         foreach ($answer->list('activities') as $activity) {
-            $towns[$activity->text('id')] = array_map(static fn (Json $reached): TownReached => new TownReached(
-                $reached->in('town')->text('id'),
-                $reached->in('town')->text('name'),
-                $reached->in('town')->text('country'),
-                $reached->isTrue('isFirst'),
-            ), $activity->list('towns'));
+            $places[$activity->text('id')] = $activity;
         }
 
-        return $towns;
+        return $places;
     }
 
     private static function recording(Json|RuntimeException $answer): Recording
@@ -123,8 +119,8 @@ final readonly class HubActivities implements Activities
             : []);
     }
 
-    /** @param list<TownReached> $towns */
-    private static function activity(Json $activity, array $towns): Activity
+    /** @param ?Json $places null: not looked up yet */
+    private static function activity(Json $activity, ?Json $places): Activity
     {
         return new Activity(
             HubId::fromTrusted($activity->text('id')),
@@ -137,11 +133,20 @@ final readonly class HubActivities implements Activities
             // no route: its file was not read yet, or it has no positions
             $activity->has('route') ? $activity->texts('route') : [],
             $activity->has('weather') ? self::weather($activity->in('weather')) : null,
-            $towns,
-            array_map(static fn (Json $reached): SummitReached => self::summit(
-                $reached->in('summit'),
-                $reached->isTrue('isFirst'),
-            ), $activity->list('summits')),
+            array_map(self::town(...), $places?->list('towns') ?? []),
+            array_map(self::summit(...), $places?->list('summits') ?? []),
+        );
+    }
+
+    private static function town(Json $reached): TownReached
+    {
+        $town = $reached->in('town');
+
+        return new TownReached(
+            $town->text('id'),
+            $town->text('name'),
+            $town->text('country'),
+            $reached->isTrue('isFirst'),
         );
     }
 
@@ -163,15 +168,17 @@ final readonly class HubActivities implements Activities
         );
     }
 
-    private static function summit(Json $summit, bool $isFirst): SummitReached
+    private static function summit(Json $reached): SummitReached
     {
+        $summit = $reached->in('summit');
+
         return new SummitReached(
             $summit->text('id'),
             $summit->text('name'),
             $summit->text('kind') === 'PASS',
             $summit->has('elevationMeters') ? (int) $summit->number('elevationMeters') : null,
             Position::fromTrusted($summit->number('latitude'), $summit->number('longitude')),
-            $isFirst,
+            $reached->isTrue('isFirst'),
         );
     }
 

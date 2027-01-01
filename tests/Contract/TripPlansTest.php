@@ -251,6 +251,25 @@ final class TripPlansTest extends TestCase
         self::assertSame('Golden Coast', $this->public->plans($now)[0]->name);
     }
 
+    /** An older release knows nothing of the plans on the site: it must not leave there when the owner is away. */
+    public function testAnOlderReleaseMovesATrip(): void
+    {
+        $this->open(true);
+        $trip = $this->trip('2026-08-10');
+        $this->trips->add($trip, InventedPlan::plan());
+        self::assertNotNull(self::$schema);
+        $now = new DateTimeImmutable('2026-01-01T00:00:00Z');
+
+        self::$schema->pdo->exec("UPDATE trips SET text = 'Along the coast', first_day = first_day");
+        $said = [count($this->public->plans($now))];
+        self::$schema->pdo->exec("UPDATE trips SET first_day = '2026-08-09'");
+        $said[] = count($this->public->plans($now));
+        $this->trips->change($trip->id, static fn (Trip $trip): Trip => $trip);
+        $said[] = count($this->public->plans($now));
+
+        self::assertSame([1, 0, 1], $said, 'gone when it moved, and there again with the next change');
+    }
+
     /** The plan is changed under the lock of its trip: one change waits for the other, whichever it is of. */
     public function testAChangeOfThePlanWaitsForOneOfTheTrip(): void
     {

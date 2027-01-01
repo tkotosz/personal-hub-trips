@@ -42,6 +42,7 @@ final readonly class TripFields
             'distanceMeters' => $shown->distanceMeters(),
             'durationSeconds' => $shown->durationSeconds(),
             'elevationGainMeters' => $shown->elevationGainMeters(),
+            'elevationLossMeters' => $shown->elevationLossMeters(),
             'newTownCount' => $shown->newTowns(),
             'newSummitCount' => $shown->newSummits(),
             'share' => $shown->share === null ? null : $this->share($shown->share),
@@ -88,6 +89,7 @@ final readonly class TripFields
             'distanceMeters' => $day->distanceMeters(),
             'durationSeconds' => $day->durationSeconds(),
             'elevationGainMeters' => $day->elevationGainMeters(),
+            'elevationLossMeters' => $day->elevationLossMeters(),
             'weather' => $longest?->weather === null ? null : self::weather($longest->weather),
             'towns' => array_map(self::town(...), $day->towns()),
             'summits' => array_map(self::summit(...), $day->summits()),
@@ -142,6 +144,7 @@ final readonly class TripFields
             'durationSeconds' => $activity->durationSeconds,
             'distanceMeters' => $activity->distanceMeters,
             'elevationGainMeters' => $activity->elevationGainMeters,
+            'elevationLossMeters' => $shown->elevationLossMeters(),
             'route' => $activity->route,
             'heights' => $shown->heights,
         ];

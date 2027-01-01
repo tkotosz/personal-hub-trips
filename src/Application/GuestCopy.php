@@ -45,6 +45,7 @@ final readonly class GuestCopy
             'cover' => $share->withPhotos && $shown->cover !== null ? self::photo($shown->cover, $share) : null,
             'distanceMeters' => $shown->distanceMeters(),
             'elevationGainMeters' => $shown->elevationGainMeters(),
+            'elevationLossMeters' => $shown->elevationLossMeters(),
             'newTownCount' => $shown->newTowns(),
             'newSummitCount' => $shown->newSummits(),
             'days' => array_map(
@@ -70,6 +71,7 @@ final readonly class GuestCopy
             'distanceMeters' => $day->distanceMeters(),
             'durationSeconds' => $day->durationSeconds(),
             'elevationGainMeters' => $day->elevationGainMeters(),
+            'elevationLossMeters' => $day->elevationLossMeters(),
             'activities' => array_map(static fn (ShownActivity $shown): array => [
                 'sport' => $shown->activity->sport,
                 'name' => $shown->activity->name,

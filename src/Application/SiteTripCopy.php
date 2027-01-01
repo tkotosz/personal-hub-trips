@@ -64,6 +64,7 @@ final readonly class SiteTripCopy
                 ...$common,
                 'cover' => $cover === null ? null : SiteParts::photo($cover, $page),
                 'durationSeconds' => $shown->durationSeconds(),
+                'elevationLossMeters' => $shown->elevationLossMeters(),
                 'newTownCount' => $shown->newTowns(),
                 'newSummitCount' => $shown->newSummits(),
                 'days' => array_map(
@@ -149,6 +150,7 @@ final readonly class SiteTripCopy
             'distanceMeters' => $day->distanceMeters(),
             'durationSeconds' => $day->durationSeconds(),
             'elevationGainMeters' => $day->elevationGainMeters(),
+            'elevationLossMeters' => $day->elevationLossMeters(),
             'activities' => array_map(static fn (ShownActivity $shown): array => [
                 'sport' => $shown->activity->sport,
                 'name' => $shown->activity->name,

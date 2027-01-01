@@ -112,6 +112,8 @@ type PublicTrip {
   "Elapsed time of its activities."
   durationSeconds: Int!
   elevationGainMeters: Float!
+  "How far down it went. Null where it is not known."
+  elevationLossMeters: Float
   newTownCount: Int!
   newSummitCount: Int!
   days: [PublicTripDay!]! @listSize(assumedSize: 20)
@@ -128,6 +130,8 @@ type PublicTripDay {
   distanceMeters: Float!
   durationSeconds: Int!
   elevationGainMeters: Float!
+  "How far down it went. Null where it is not known."
+  elevationLossMeters: Float
   activities: [PublicActivity!]! @listSize(assumedSize: 4)
   weather: PublicWeather
   towns: [PublicTown!]! @listSize(assumedSize: 10)

@@ -77,10 +77,11 @@ final class AdminGraphQLEndpointTest extends TestCase
     private const string PHOTO = '{ id takenAt isVideo caption position { latitude longitude } width height thumbnail'
         . ' large { id } clip { id } }';
     private const string PAGE = '{ trip(id: "x") { id name from to timeZone text cover { id } distanceMeters'
-        . ' durationSeconds elevationGainMeters newTownCount newSummitCount days { number day startsAt endsAt title'
-        . ' ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount arePhotosChosen'
-        . ' mainPhotoId'
-        . ' activities { id sport name startedAt durationSeconds distanceMeters elevationGainMeters route heights }'
+        . ' durationSeconds elevationGainMeters elevationLossMeters newTownCount newSummitCount'
+        . ' days { number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds'
+        . ' elevationGainMeters elevationLossMeters photoCount arePhotosChosen mainPhotoId'
+        . ' activities { id sport name startedAt durationSeconds distanceMeters elevationGainMeters'
+        . ' elevationLossMeters route heights }'
         . ' leftOut { id sport name distanceMeters }'
         . ' weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight'
         . ' wind { metersPerSecond gustsMetersPerSecond directionDegrees } }'
@@ -135,6 +136,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             'distanceMeters' => 60500.5,
             'durationSeconds' => 7200,
             'elevationGainMeters' => 400,
+            'elevationLossMeters' => 300,
             'newTownCount' => 1,
             'newSummitCount' => 0,
             'days' => [[
@@ -149,6 +151,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'distanceMeters' => 60500.5,
                 'durationSeconds' => 7200,
                 'elevationGainMeters' => 400,
+                'elevationLossMeters' => 300,
                 'photoCount' => 250,
                 'arePhotosChosen' => true,
                 'mainPhotoId' => 'p1',
@@ -160,6 +163,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                     'durationSeconds' => 7200,
                     'distanceMeters' => 60500.5,
                     'elevationGainMeters' => 400,
+                    'elevationLossMeters' => 300,
                     'route' => ['_p~iF~ps|U_ulLnnqC'],
                     'heights' => [100, 200],
                 ]],
@@ -208,6 +212,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'distanceMeters' => 0,
                 'durationSeconds' => 0,
                 'elevationGainMeters' => 0,
+                'elevationLossMeters' => null,
                 'photoCount' => 0,
                 'arePhotosChosen' => false,
                 'mainPhotoId' => null,

@@ -45,12 +45,12 @@ final class SiteCopiesTest extends TestCase
     ];
     private const array TRIP = [
         'state', 'name', 'text', 'from', 'to', 'distanceMeters', 'durationSeconds', 'elevationGainMeters',
-        'newTownCount', 'newSummitCount',
+        'elevationLossMeters', 'newTownCount', 'newSummitCount',
     ];
     private const array DAY = [
         'number', 'day', 'title', 'note', 'sport', 'distanceMeters', 'durationSeconds', 'elevationGainMeters',
-        'activities.sport', 'activities.name', 'activities.distanceMeters', 'activities.durationSeconds',
-        'activities.route', 'activities.heights',
+        'elevationLossMeters', 'activities.sport', 'activities.name', 'activities.distanceMeters',
+        'activities.durationSeconds', 'activities.route', 'activities.heights',
         'weather.temperatureCelsius', 'weather.lowestCelsius', 'weather.highestCelsius', 'weather.sky',
         'weather.daylight', 'weather.windMetersPerSecond', 'weather.gustsMetersPerSecond',
         'weather.windDirectionDegrees', 'mainPhotoId',

@@ -80,15 +80,22 @@ final class HubContext implements Context
         float $toLatitude,
         float $toLongitude,
     ): void {
-        $activity = $this->activity($name);
-        $this->activities->recordings[$activity->id->asString()] = Recording::of([
-            new TrackPoint($activity->startedAt, Position::fromTrusted($latitude, $longitude), 100.0),
-            new TrackPoint(
-                $activity->startedAt->modify("+$activity->durationSeconds seconds"),
-                Position::fromTrusted($toLatitude, $toLongitude),
-                300.0,
-            ),
-        ]);
+        $start = Position::fromTrusted($latitude, $longitude);
+        $this->record($name, $start, 100.0, Position::fromTrusted($toLatitude, $toLongitude), 300.0);
+    }
+
+    #[Given('these start and end at, in meters:')]
+    public function theyStartAndEndAt(TableNode $table): void
+    {
+        foreach ($table->getHash() as $row) {
+            $this->record(
+                self::column($row, 'name'),
+                Position::fromTrusted(10.0, 20.0),
+                (float) self::column($row, 'start'),
+                Position::fromTrusted(12.0, 24.0),
+                (float) self::column($row, 'end'),
+            );
+        }
     }
 
     #[Given('/^"([^"]+)" was recorded until "([^"]+)"$/')]
@@ -182,6 +189,15 @@ final class HubContext implements Context
             300,
             thumbnail: base64_encode("small $id"),
         );
+    }
+
+    private function record(string $name, Position $start, float $from, Position $end, float $to): void
+    {
+        $activity = $this->activity($name);
+        $this->activities->recordings[$activity->id->asString()] = Recording::of([
+            new TrackPoint($activity->startedAt, $start, $from),
+            new TrackPoint($activity->startedAt->modify("+$activity->durationSeconds seconds"), $end, $to),
+        ]);
     }
 
     private function activity(string $name): Activity

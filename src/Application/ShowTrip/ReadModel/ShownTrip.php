@@ -42,6 +42,13 @@ final readonly class ShownTrip
         return array_sum(array_map(static fn (ShownDay $day): float => $day->elevationGainMeters(), $this->days));
     }
 
+    public function elevationLossMeters(): ?float
+    {
+        return ShownActivity::lossOf(
+            array_merge(...array_map(static fn (ShownDay $day): array => $day->activities, $this->days)),
+        );
+    }
+
     /** Those the owner was never in before the trip. */
     public function newTowns(): int
     {

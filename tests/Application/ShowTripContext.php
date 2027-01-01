@@ -117,6 +117,30 @@ final class ShowTripContext implements Context
         );
     }
 
+    #[Then('/^day (\d+) went (\d+) m down$/')]
+    public function theDayWentDown(int $day, int $meters): void
+    {
+        Assert::same($this->open->shownDay($day)->elevationLossMeters(), (float) $meters);
+    }
+
+    #[Then('/^nobody knows how far down day (\d+) went$/')]
+    public function theDayDoesNotSay(int $day): void
+    {
+        Assert::null($this->open->shownDay($day)->elevationLossMeters());
+    }
+
+    #[Then('/^the trip went (\d+) m down$/')]
+    public function theTripWentDown(int $meters): void
+    {
+        Assert::same($this->open->page()->elevationLossMeters(), (float) $meters);
+    }
+
+    #[Then('nobody knows how far down the trip went')]
+    public function theTripDoesNotSay(): void
+    {
+        Assert::null($this->open->page()->elevationLossMeters());
+    }
+
     #[Then('/^day (\d+) went through "([^"]+)"$/')]
     public function theDayWentThrough(int $day, string $names): void
     {

@@ -107,6 +107,20 @@ final class PublicGraphQLTest extends TestCase
         }
     }
 
+    public function testHowFarDownATripWent(): void
+    {
+        $kernel = self::site(InventedSite::trip());
+        $query = '{ publicTrip(slug: "silver-coast") { elevationLossMeters days { elevationLossMeters } } }';
+        $loss = static fn (?float $meters): array => ['elevationLossMeters' => $meters];
+        self::assertEquals(
+            ['publicTrip' => [...$loss(620.0), 'days' => [$loss(310.0), $loss(310.0)]]],
+            self::ask($kernel, $query),
+        );
+
+        self::publishOlder($kernel, ['days' => [[]]]);
+        self::assertSame(['publicTrip' => [...$loss(null), 'days' => [$loss(null)]]], self::ask($kernel, $query));
+    }
+
     public function testWhichVideosCanBePlayed(): void
     {
         $kernel = self::site(InventedSite::trip());
@@ -117,13 +131,7 @@ final class PublicGraphQLTest extends TestCase
         ]];
         self::assertSame(['publicTrip' => ['days' => [$day(true), $day(true)]]], self::ask($kernel, $query));
 
-        // a copy of an older release
-        $pages = $kernel->container()->get(SitePages::class);
-        $page = array_last($pages->all());
-        self::assertNotNull($page);
-        $pages->publish($page, null, InventedSite::source(), new PublicCopy([], [
-            'days' => [['photos' => [['isVideo' => true]]]],
-        ], '1', [], null), InventedSite::later());
+        self::publishOlder($kernel, ['days' => [['photos' => [['isVideo' => true]]]]]);
         self::assertSame(
             ['publicTrip' => ['days' => [['photos' => [['isVideo' => true, 'hasClip' => false]]]]]],
             self::ask($kernel, $query),
@@ -272,6 +280,16 @@ final class PublicGraphQLTest extends TestCase
         }
 
         return $kernel;
+    }
+
+    /** @param array<string, mixed> $content of a copy an older release made */
+    private static function publishOlder(Kernel $kernel, array $content): void
+    {
+        $pages = $kernel->container()->get(SitePages::class);
+        $page = array_last($pages->all());
+        self::assertNotNull($page);
+        $copy = new PublicCopy([], $content, '1', [], null);
+        $pages->publish($page, null, InventedSite::source(), $copy, InventedSite::later());
     }
 
     /**

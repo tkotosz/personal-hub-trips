@@ -38,6 +38,10 @@ far it is, what was done and what is ahead.
 - **Its title, sport and weather** are those of its longest activity, the one that went the farthest; the title until
   the owner writes one. A day without an activity has none of them.
 - **Its numbers** add up all its activities. Virtual rides are never part of a trip.
+- **How far down it went** (`elevationLossMeters`) is what was climbed, less what the end is higher than the start by the kept
+  heights, never below 0. While the heights of an activity with a climb are not known, its day and the trip don't say it: a part of
+  it would be a wrong number. Copies made by a release from before have no such field: they say nothing of it until the worker
+  makes them again, within an hour.
 - **New towns and summits** are those reached for the first time, as the service explore knows them. Those of an
   activity it has not looked up yet come later.
 - **Photos:** the hub suggests up to six a day, evenly from what was taken at least two minutes apart, without videos.

@@ -92,6 +92,58 @@ Feature: The page of a trip
       Then day 1 has the activities "To the beach, Coast road, To dinner"
       And day 1 left out nothing
 
+  Rule: How far down it went is what was climbed, and how much lower than the start the end was
+
+    Background:
+      Given these activities:
+        | id    | name            | sport   | started              | minutes | km | climb |
+        | ride  | Over the pass   | cycling | 2026-05-01T09:00:00Z | 240     | 60 | 700   |
+        | walk  | To dinner       | walking | 2026-05-01T18:00:00Z | 15      | 2  | 20    |
+        | roll  | Down the valley | cycling | 2026-05-02T09:00:00Z | 60      | 30 | 0     |
+      And these start and end at, in meters:
+        | name            | start | end |
+        | Over the pass   | 400   | 120 |
+        | To dinner       | 120   | 130 |
+        | Down the valley | 900   | 200 |
+
+    Scenario: The days and the trip add it up
+      When the owner opens the trip
+      Then day 1 went 990 m down
+      And day 2 went 700 m down
+      And nobody knows how far down day 3 went
+      And the trip went 1690 m down
+
+    Scenario: The end is higher than the climb says
+      Given these activities:
+        | id   | name    | sport   | started              | minutes | km | climb |
+        | lift | By lift | cycling | 2026-05-03T09:00:00Z | 60      | 5  | 50    |
+      And these start and end at, in meters:
+        | name    | start | end |
+        | By lift | 100   | 600 |
+      When the owner opens the trip
+      Then day 3 went 0 m down
+
+    Scenario: A part of it would be a wrong number
+      Given these activities:
+        | id   | name      | sport   | started              | minutes | km | climb |
+        | last | Last hill | cycling | 2026-05-01T20:00:00Z | 30      | 8  | 90    |
+      When the owner opens the trip
+      Then nobody knows how far down day 1 went
+      And day 2 went 700 m down
+      And nobody knows how far down the trip went
+
+    Scenario: What has no climb takes nothing away
+      Given these activities:
+        | id    | name      | sport    | started              | minutes | km | climb |
+        | swim  | A swim    | swimming | 2026-05-02T17:00:00Z | 30      | 1  | 0     |
+        | beach | The beach | walking  | 2026-05-02T18:00:00Z | 30      | 1  |       |
+      And these start and end at, in meters:
+        | name      | start | end |
+        | The beach | 20    | 0   |
+      When the owner opens the trip
+      Then day 2 went 700 m down
+      And the trip went 1690 m down
+
   Rule: Towns and summits are shown once a day, and those that were new are counted
 
     Scenario: New places

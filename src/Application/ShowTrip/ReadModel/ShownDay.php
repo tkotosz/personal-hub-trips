@@ -92,6 +92,11 @@ final readonly class ShownDay
         ));
     }
 
+    public function elevationLossMeters(): ?float
+    {
+        return ShownActivity::lossOf($this->activities);
+    }
+
     /** @return list<TownReached> each once, in the order they were reached first */
     public function towns(): array
     {

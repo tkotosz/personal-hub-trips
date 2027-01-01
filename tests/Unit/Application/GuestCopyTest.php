@@ -40,8 +40,8 @@ final class GuestCopyTest extends TestCase
     ];
     private const array DAY = [
         'number', 'day', 'title', 'note', 'sport', 'distanceMeters', 'durationSeconds', 'elevationGainMeters',
-        'activities.sport', 'activities.name', 'activities.startedAt', 'activities.durationSeconds',
-        'activities.distanceMeters', 'activities.route', 'activities.heights',
+        'elevationLossMeters', 'activities.sport', 'activities.name', 'activities.startedAt',
+        'activities.durationSeconds', 'activities.distanceMeters', 'activities.route', 'activities.heights',
         'weather.temperatureCelsius', 'weather.lowestCelsius', 'weather.highestCelsius', 'weather.sky',
         'weather.daylight', 'weather.wind.metersPerSecond', 'weather.wind.gustsMetersPerSecond',
         'weather.wind.directionDegrees',
@@ -53,8 +53,8 @@ final class GuestCopyTest extends TestCase
     public function testTheFieldsGuestsGetAndNoOther(): void
     {
         $expected = [
-            'name', 'from', 'to', 'timeZone', 'text', 'distanceMeters', 'elevationGainMeters', 'newTownCount',
-            'newSummitCount',
+            'name', 'from', 'to', 'timeZone', 'text', 'distanceMeters', 'elevationGainMeters',
+            'elevationLossMeters', 'newTownCount', 'newSummitCount',
             ...array_map(static fn (string $field): string => "cover.$field", self::PHOTO),
             ...array_map(static fn (string $field): string => "days.$field", self::DAY),
             ...array_map(static fn (string $field): string => "days.photos.$field", self::PHOTO),

@@ -140,14 +140,19 @@ files.
   (`TripPhoto.clip`); guests and visitors are told only that there is one (`hasClip`), and play it at the address of its
   picture with `/clip`. Until it is made they see the still picture. The copies learn of it as of a large picture: within an
   hour.
+- **A video chosen before there were clips** has nobody who asked for its clip. The worker asks when it makes a copy the video
+  is in: after the release for every shared trip and every page of the site, as all copies are made anew then, and later within an
+  hour of sharing it. It asks once: the service photos keeps what was asked for, also when no clip could be made.
 - **What counts for a picture counts for its clip:** only those in the copy can be had, it is gone with its photo, and
   everything else gets the same 404. Browsers keep it as long as its picture.
 - **Players ask for it in parts** (`Range`), and get at most 512 KB at once, whatever they ask for; they go on by themselves.
   An answer keeps one of the server's threads until it is sent, and a player that was paused takes nothing: that much is
   sent all the same, as it fits into the buffers of the connection. Without `Range`, or with `bytes=-<number>`, an answer has
   all that was asked for. For those the server starts more threads when it needs them (`max_threads` in the
-  `Caddyfile`). `HEAD` says how large the clip is.
-- **A clip is never in memory as a whole:** it is read from the service files 512 KB at a time.
+  `Caddyfile`). PHP's time limit does not count for a clip, as a download may be slow; the server ends every answer after an
+  hour (`timeouts`, there too), also one that nobody takes any more. `HEAD` says how large the clip is.
+- **A clip is never in memory as a whole:** it is read from the service files 512 KB at a time. The first of them can take long: a
+  clip that files has no copy of at hand comes from Google Drive as a whole first. It is waited for 2 minutes.
 
 ## Failed runs
 

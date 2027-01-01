@@ -35,4 +35,12 @@ interface Photos
      * @throws SourceUnavailable
      */
     public function wantLarge(array $ids): void;
+
+    /**
+     * Has the clips of some videos made.
+     *
+     * @param list<HubId> $ids all of videos that exist
+     * @throws SourceUnavailable
+     */
+    public function wantClips(array $ids): void;
 }

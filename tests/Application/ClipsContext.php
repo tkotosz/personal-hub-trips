@@ -65,10 +65,22 @@ final class ClipsContext implements Context
         $this->clips->clips = ['clip-1' => 'moving', 'clip-2' => 'not of this trip'];
     }
 
+    #[Given('its video was chosen before there were clips')]
+    public function itWasChosenBefore(): void
+    {
+        $this->photos->wantedClips = [];
+    }
+
     #[Then('a clip is asked for of the video of :time')]
     public function aClipIsAskedFor(string $time): void
     {
         Assert::same($this->photos->wantedClips, [$this->videoOf($time)->id->asString()]);
+    }
+
+    #[Then('/^a clip is asked for of the video (\d+)$/')]
+    public function aClipIsAskedForOfNumber(int $number): void
+    {
+        Assert::same($this->photos->wantedClips, ["photo-$number"]);
     }
 
     #[Then('no clip is asked for')]

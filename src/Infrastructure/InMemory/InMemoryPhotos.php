@@ -46,7 +46,7 @@ final class InMemoryPhotos implements Photos
         foreach ($ids as $id) {
             $photo = $this->photos[$id->asString()] ?? null;
             if ($photo !== null) {
-                $photos[$id->asString()] = $photo;
+                $photos[$id->asString()] = $this->askedFor($photo);
             }
         }
 
@@ -62,9 +62,34 @@ final class InMemoryPhotos implements Photos
         foreach ($ids as $id) {
             $this->wanted[] = $id->asString();
             if (($this->photos[$id->asString()] ?? null)?->isVideo === true) {
-                $this->wantedClips[] = $id->asString();
+                $this->wantClips([$id]);
             }
         }
+    }
+
+    public function wantClips(array $ids): void
+    {
+        $this->reach();
+        foreach ($ids as $id) {
+            $this->wantedClips[] = $id->asString();
+        }
+    }
+
+    private function askedFor(Photo $photo): Photo
+    {
+        return new Photo(
+            $photo->id,
+            $photo->takenAt,
+            $photo->isVideo,
+            $photo->position,
+            $photo->width,
+            $photo->height,
+            $photo->largeFile,
+            $photo->thumbnail,
+            $photo->clipFile,
+            $photo->isVideo && $photo->clipFile === null
+                && !in_array($photo->id->asString(), $this->wantedClips, true),
+        );
     }
 
     private function reach(): void

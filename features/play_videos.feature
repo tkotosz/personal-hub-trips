@@ -23,6 +23,27 @@ Feature: Playing videos
       When the owner chooses the photos of "12:00" for day 1
       Then it did not work
 
+  Rule: A clip nobody asked for is asked for when the page is renewed for others, once
+
+    Background:
+      Given the owner chooses the photos of "10:00, 12:00" for day 1
+      And its video was chosen before there were clips
+
+    Scenario: A trip that is shared
+      Given the owner shares the trip
+      And an hour has passed
+      When the shared trips are renewed
+      Then a clip is asked for of the video of "12:00"
+      Given an hour has passed
+      When the shared trips are renewed
+      Then a clip is asked for of the video of "12:00"
+
+    Scenario: A trip on the site
+      Given the owner opened the trip
+      And the owner puts the trip on the site
+      When the site is renewed
+      Then a clip is asked for of the video of "12:00"
+
   Rule: Guests play the videos of the page, as long as they are on it
 
     Background:

@@ -16,11 +16,11 @@ far it is, what was done and what is ahead.
   `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`; `trail(id)`, and `createTrail`, `changeTrail`,
   `drawTrail`, `answerTrailActivity`, `noteTrailOuting`, `chooseTrailPhotos`, `removeTrail`; `adventures`, trips and trails
   in one list; `showOnSite`, `takeOffSite` for both.
-- **For guests of a shared trip**, reached from outside: `GET /trip/<address>/data` (JSON) and
-  `GET /trip/<address>/photos/<name>` (WebP). See "Sharing".
+- **For guests of a shared trip**, reached from outside: `GET /trip/<address>/data` (JSON),
+  `GET /trip/<address>/photos/<name>` (WebP) and `GET /trip/<address>/photos/<name>/clip` (MP4). See "Sharing".
 - **For visitors of the owner's site**: public GraphQL at `/graphql/public` (`schema/public.graphql`), asked by the
   platform's gateway for visitors: `publicAdventures`, `publicAddress`, `publicTrip`, `publicTrail`. And, reached from
-  outside, `GET /pictures/<name>/small` and `/large` (WebP), and `/preview` (JPEG). See "On the owner's site".
+  outside, `GET /pictures/<name>/small` and `/large` (WebP), `/preview` (JPEG) and `/clip` (MP4). See "On the owner's site".
 - **No events:** it publishes and consumes none, so there is no outbox and no broker connection.
 - `GET /health`, `GET /metrics` (`trips_trips`, `trips_trails`, `trips_shared`, `trips_on_site`, `trips_recordings`); JSON logs,
   traces, migrations in the `-migrate` container, as personal-hub's service contract asks. Kept in its own database.
@@ -41,6 +41,7 @@ far it is, what was done and what is ahead.
   opened, as nobody tells this service that new photos came.
 - **Large pictures** are asked for when photos are suggested or chosen. The service photos makes them in the
   background.
+- **Clips** of the videos among them are asked for in the same step. See "Videos".
 - **A photo without a position** is put where the activity was at that time. Outside an activity it is in the day, but
   not on the map. One that no longer exists is left out.
 - **The heights** of an activity (100 places, the same distance apart), its places by time and when it ended are read from
@@ -130,6 +131,24 @@ read it there, so it says less than a shared trip:
 - **The lines of a card** are simplified: nowhere farther than 60 meters from the real ones. A stage that is done is drawn
   as done from end to end, as it counts.
 
+## Videos
+
+A clip is a copy of a video that every browser plays (MP4), made by the service photos in the background and kept in the hub's
+files.
+
+- **Asked for** with the large pictures, when a video is chosen for a day or an outing. The owner's page has its file
+  (`TripPhoto.clip`); guests and visitors are told only that there is one (`hasClip`), and play it at the address of its
+  picture with `/clip`. Until it is made they see the still picture. The copies learn of it as of a large picture: within an
+  hour.
+- **What counts for a picture counts for its clip:** only those in the copy can be had, it is gone with its photo, and
+  everything else gets the same 404. Browsers keep it as long as its picture.
+- **Players ask for it in parts** (`Range`), and get at most 512 KB at once, whatever they ask for; they go on by themselves.
+  An answer keeps one of the server's threads until it is sent, and a player that was paused takes nothing: that much is
+  sent all the same, as it fits into the buffers of the connection. Without `Range`, or with `bytes=-<number>`, an answer has
+  all that was asked for. For those the server starts more threads when it needs them (`max_threads` in the
+  `Caddyfile`). `HEAD` says how large the clip is.
+- **A clip is never in memory as a whole:** it is read from the service files 512 KB at a time.
+
 ## Failed runs
 
 A run where a step threw (a request, a command, a use case run from a resolver) is kept as a file
@@ -165,9 +184,9 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 ## The image
 
 `tkotosz/personal-hub-trips:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`,
-`/graphql/public`, `/health`, `/metrics`, and to be routed from outside: `/trip/<address>/data` and
-`/trip/<address>/photos/<name>` for guests, `/pictures/<name>/<small, large or preview>` on the address of the owner's
-site. It has vips, for the previews.
+`/graphql/public`, `/health`, `/metrics`, and to be routed from outside: `/trip/<address>/data`,
+`/trip/<address>/photos/<name>` and `/trip/<address>/photos/<name>/clip` for guests, `/pictures/<name>/<small, large,
+preview or clip>` on the address of the owner's site. It has vips, for the previews.
 
 | Setting | What it is |
 |---|---|
@@ -175,8 +194,8 @@ site. It has vips, for the previews.
 | `SERVICE_TOKEN` | This service's token for the platform's other services |
 | `ACTIVITIES_URL` | The admin subgraph of `activities`; empty: `http://activities:8080/graphql/admin` |
 | `EXPLORE_URL` | The admin subgraph of `explore`, which knows the towns, 0.8.0 or later; empty: `http://explore:8080/graphql/admin` |
-| `PHOTOS_URL` | The admin subgraph of `photos`, 1.2.0 or later; empty: `http://photos:8080/graphql/admin` |
-| `FILES_URL` | The service `files`: the lines of trails in this service's own folder, and the folder `photos`, which it may read; empty: `http://files:8080` |
+| `PHOTOS_URL` | The admin subgraph of `photos`, 1.5.0 or later, which makes the clips; empty: `http://photos:8080/graphql/admin` |
+| `FILES_URL` | The service `files`: the lines of trails in this service's own folder, and the folder `photos` (the large pictures and the clips), which it may read; empty: `http://files:8080` |
 | `SHARE_BASE_URL` | Where guests open a shared trip, without a slash at the end; empty: `https://share.localhost` |
 | `SITE_BASE_URL` | The owner's public site, such as `https://example.org`; the server and `shares:renew` get the same. Empty: the hub has none, and `showOnSite` answers `NO_SITE` |
 | `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |

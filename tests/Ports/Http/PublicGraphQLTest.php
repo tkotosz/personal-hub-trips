@@ -76,6 +76,29 @@ final class PublicGraphQLTest extends TestCase
         );
     }
 
+    public function testWhichVideosCanBePlayed(): void
+    {
+        $kernel = self::site(InventedSite::trip());
+        $query = '{ publicTrip(slug: "silver-coast") { days { photos { isVideo hasClip } } } }';
+        $day = static fn (bool $hasClip): array => ['photos' => [
+            ['isVideo' => false, 'hasClip' => false],
+            ['isVideo' => true, 'hasClip' => $hasClip],
+        ]];
+        self::assertSame(['publicTrip' => ['days' => [$day(true), $day(true)]]], self::ask($kernel, $query));
+
+        // a copy of an older release
+        $pages = $kernel->container()->get(SitePages::class);
+        $page = array_last($pages->all());
+        self::assertNotNull($page);
+        $pages->publish($page, null, InventedSite::source(), new PublicCopy([], [
+            'days' => [['photos' => [['isVideo' => true]]]],
+        ], '1', [], null), InventedSite::later());
+        self::assertSame(
+            ['publicTrip' => ['days' => [['photos' => [['isVideo' => true, 'hasClip' => false]]]]]],
+            self::ask($kernel, $query),
+        );
+    }
+
     public function testThePreviewOfEach(): void
     {
         $kernel = self::site(InventedSite::trip(), InventedSite::trail());

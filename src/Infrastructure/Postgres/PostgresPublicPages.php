@@ -47,11 +47,13 @@ final readonly class PostgresPublicPages implements PublicPages
     public function picture(string $name): ?PublicPicture
     {
         $row = $this->database->rows(
-            'SELECT thumbnail, file FROM site_pictures WHERE name = :name',
+            'SELECT thumbnail, file, clip FROM site_pictures WHERE name = :name',
             ['name' => $name],
         )[0] ?? null;
 
-        return $row === null ? null : new PublicPicture($row->text('thumbnail'), $row->textOrNull('file'));
+        return $row === null
+            ? null
+            : new PublicPicture($row->text('thumbnail'), $row->textOrNull('file'), $row->textOrNull('clip'));
     }
 
     public function preview(string $name): ?string

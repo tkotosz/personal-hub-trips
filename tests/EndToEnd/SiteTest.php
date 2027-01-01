@@ -13,6 +13,7 @@ use App\Domain\SitePages;
 use App\Domain\Trails;
 use App\Domain\Trips;
 use App\Infrastructure\InMemory\InMemoryActivities;
+use App\Infrastructure\InMemory\InMemoryClips;
 use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Infrastructure\Json;
@@ -69,7 +70,9 @@ final class SiteTest extends TestCase
             $photo->height,
             $photo->largeFile,
             $photo->thumbnail,
+            $photo->clipFile,
         ), $source->photos);
+        $container->get(InMemoryClips::class)->clips = ['secret-clip-0-1' => 'moving'];
         $container->get(InMemoryFiles::class)->files = [
             'secret-file-0-0' => 'large',
             'trail.gpx' => InventedTrail::gpx([['1', 'Gate, Mill', 10.0], ['2', 'Mill, Lake', 10.0]]),
@@ -102,6 +105,10 @@ final class SiteTest extends TestCase
         self::assertSame('large', (string) $this->get("/pictures/$one/large")->getBody());
         self::assertSame(404, $this->get("/pictures/$other/large")->getStatusCode(), 'its file is gone');
         self::assertSame(200, $this->get("/pictures/$other/small")->getStatusCode());
+        self::assertSame('moving', (string) $this->get("/pictures/$other/clip")->getBody());
+        $part = $this->kernel->handle(Requests::get("/pictures/$other/clip")->withHeader('range', 'bytes=2-'));
+        self::assertSame([206, 'ving'], [$part->getStatusCode(), (string) $part->getBody()]);
+        self::assertSame(404, $this->get("/pictures/$one/clip")->getStatusCode(), 'it is no video');
         self::assertStringContainsString("trips_on_site 1\n", (string) $this->get('/metrics')->getBody());
 
         $this->admin("changeTrip(input: { id: \"$id\", coverPhotoId: \"secret-photo-0-0\" }) { userErrors { code } }");
@@ -127,6 +134,7 @@ final class SiteTest extends TestCase
         self::assertSame(404, $this->get("/pictures/$one/preview")->getStatusCode());
         self::assertFalse($this->hasPreview());
         $this->admin("changeTrip(input: { id: \"$id\", text: \"Sun and wind\" }) { userErrors { code } }");
+        self::assertSame(200, $this->get("/pictures/$other/clip")->getStatusCode(), 'it is still on the page');
         $text = 'publicTrip(slug: "silver-coast-2026") { text }';
         self::assertTrue($this->visit($text)->in('publicTrip')->has('text'));
         self::assertTrue($this->admin("showOnSite(input: { id: \"$id\", withNotes: false })"
@@ -137,6 +145,7 @@ final class SiteTest extends TestCase
         $this->admin("takeOffSite(id: \"$id\") { userErrors { code } }");
         self::assertFalse($this->visit('publicTrip(slug: "silver-coast-2026") { name }')->has('publicTrip'));
         self::assertSame(404, $this->get("/pictures/$other/small")->getStatusCode());
+        self::assertSame(404, $this->get("/pictures/$other/clip")->getStatusCode());
         self::assertStringContainsString("trips_on_site 0\n", (string) $this->get('/metrics')->getBody());
     }
 

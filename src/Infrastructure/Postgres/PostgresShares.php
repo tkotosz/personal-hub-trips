@@ -49,7 +49,7 @@ final readonly class PostgresShares implements Shares
             . ' VALUES (:trip, :address, :with_photos, :with_notes, :shared_at, 1)'
             . ' ON CONFLICT (trip) DO UPDATE SET address = EXCLUDED.address, with_photos = EXCLUDED.with_photos,'
             . ' with_notes = EXCLUDED.with_notes, shared_at = EXCLUDED.shared_at, state = trip_shares.state + 1,'
-            . ' content = NULL, pictures = NULL, copied_state = NULL, copied_at = NULL, tried_at = NULL',
+            . ' content = NULL, pictures = NULL, clips = NULL, copied_state = NULL, copied_at = NULL, tried_at = NULL',
             [
                 'trip' => $share->trip->asString(),
                 'address' => $share->address->asString(),
@@ -68,11 +68,13 @@ final readonly class PostgresShares implements Shares
     public function publish(Share $share, SharedPage $page, DateTimeImmutable $now): void
     {
         $this->database->run(
-            'UPDATE trip_shares SET content = :content, pictures = :pictures, copied_state = state, copied_at = :now'
+            'UPDATE trip_shares SET content = :content, pictures = :pictures, clips = :clips, copied_state = state,'
+            . ' copied_at = :now'
             . ' WHERE trip = :trip AND address = :address AND state = :state',
             [
                 'content' => json_encode($page->content),
                 'pictures' => json_encode((object) $page->pictures),
+                'clips' => json_encode((object) $page->clips),
                 'now' => Times::write($now),
                 'trip' => $share->trip->asString(),
                 'address' => $share->address->asString(),
@@ -88,8 +90,18 @@ final readonly class PostgresShares implements Shares
 
     public function pictureAt(ShareAddress $address, string $name): ?string
     {
-        $row = $this->rowAt('pictures', $address);
-        $file = $row?->textOrNull('pictures') === null ? null : $row->byName('pictures')[$name] ?? null;
+        return $this->fileAt('pictures', $address, $name);
+    }
+
+    public function clipAt(ShareAddress $address, string $name): ?string
+    {
+        return $this->fileAt('clips', $address, $name);
+    }
+
+    private function fileAt(string $column, ShareAddress $address, string $name): ?string
+    {
+        $row = $this->rowAt($column, $address);
+        $file = $row?->textOrNull($column) === null ? null : $row->byName($column)[$name] ?? null;
 
         return is_string($file) ? $file : null;
     }

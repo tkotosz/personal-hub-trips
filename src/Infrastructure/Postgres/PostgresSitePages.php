@@ -154,16 +154,17 @@ final readonly class PostgresSitePages implements SitePages
             $this->onlyPictures($page, $pictures);
             foreach ($pictures as $name => $photo) {
                 $this->database->run(
-                    'INSERT INTO site_pictures (name, adventure, thumbnail, file)'
-                    . ' VALUES (:name, :id, :thumbnail, :file) ON CONFLICT (name) DO UPDATE'
-                    . ' SET thumbnail = EXCLUDED.thumbnail, file = EXCLUDED.file'
-                    . ' WHERE (site_pictures.thumbnail, site_pictures.file)'
-                    . ' IS DISTINCT FROM (EXCLUDED.thumbnail, EXCLUDED.file)',
+                    'INSERT INTO site_pictures (name, adventure, thumbnail, file, clip)'
+                    . ' VALUES (:name, :id, :thumbnail, :file, :clip) ON CONFLICT (name) DO UPDATE'
+                    . ' SET thumbnail = EXCLUDED.thumbnail, file = EXCLUDED.file, clip = EXCLUDED.clip'
+                    . ' WHERE (site_pictures.thumbnail, site_pictures.file, site_pictures.clip)'
+                    . ' IS DISTINCT FROM (EXCLUDED.thumbnail, EXCLUDED.file, EXCLUDED.clip)',
                     [
                         'name' => $name,
                         'id' => $page->adventure->asString(),
                         'thumbnail' => $photo->thumbnail ?? '',
                         'file' => $photo->largeFile,
+                        'clip' => $photo->clipFile,
                     ],
                 );
             }

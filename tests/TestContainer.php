@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use App\Domain\Activities;
+use App\Domain\Clips;
 use App\Domain\Files;
 use App\Domain\Photos;
 use App\Domain\PreviewMaker;
@@ -18,6 +19,7 @@ use App\Domain\SitePages;
 use App\Domain\Trails;
 use App\Domain\Trips;
 use App\Infrastructure\InMemory\InMemoryActivities;
+use App\Infrastructure\InMemory\InMemoryClips;
 use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Infrastructure\InMemory\InMemoryPreviewMaker;
@@ -63,6 +65,7 @@ final class TestContainer
         $shares = new InMemoryShares();
         $site = new InMemorySite();
         $files = new InMemoryFiles();
+        $clips = new InMemoryClips();
         $clock = new TestClock();
 
         return Kernel::boot(dirname(__DIR__), [
@@ -77,6 +80,8 @@ final class TestContainer
             Site::class => new Site('https://example.org'),
             InMemoryFiles::class => $files,
             Files::class => $files,
+            InMemoryClips::class => $clips,
+            Clips::class => $clips,
             Recordings::class => new InMemoryRecordings(),
             InMemoryActivities::class => $activities,
             Activities::class => $activities,

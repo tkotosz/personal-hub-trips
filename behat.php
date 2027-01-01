@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Tests\Application\ChangeTrailContext;
 use App\Tests\Application\ChangeTripContext;
+use App\Tests\Application\ClipsContext;
 use App\Tests\Application\CreateTrailContext;
 use App\Tests\Application\CreateTripContext;
 use App\Tests\Application\HubContext;
@@ -39,6 +40,7 @@ return new Config()->withProfile(
             ChangeTripContext::class,
             PhotosContext::class,
             SharingContext::class,
+            ClipsContext::class,
             WalksContext::class,
             CreateTrailContext::class,
             ShowTrailContext::class,

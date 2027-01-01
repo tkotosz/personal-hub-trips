@@ -161,6 +161,7 @@ final readonly class InventedSite
                     300,
                     "secret-file-$number-$i",
                     base64_encode("small $number $i"),
+                    $i === 1 ? "secret-clip-$number-$i" : null,
                 );
             }
         }

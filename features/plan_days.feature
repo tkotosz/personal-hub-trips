@@ -264,6 +264,63 @@ Feature: The days of a plan
         | day.versions.0.times.1.leaveFrom | INVALID |
         | day.chosen                       | INVALID |
 
+  Rule: A day says what to look out for, how one drives there, and where more is written about it
+
+    Scenario: Said, and left out again
+      When the owner saves day 1:
+        | kind     | "HIKE"                                                                                                                                                                                                                                                                                                                                                                              |
+        | warnings | [{"what": "No water on the way", "note": "Fill up **at the gate**"}, {"what": "The shop closes at noon"}]                                                                                                                                                                                                                                                                           |
+        | drives   | [{"name": "To the start", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"name": "Mill yard", "latitude": 10.5, "longitude": 20.5}], "minutes": 50, "distanceMeters": 42000.5, "line": "_p~iF~ps\|U_ulLnnqC"}, {"name": "Home", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"name": "Mill yard", "latitude": 10.5, "longitude": 20.5}]}] |
+        | links    | [{"name": "The stage", "url": "https://stage.example/1"}]                                                                                                                                                                                                                                                                                                                           |
+      Then day 1 says:
+        | warnings | [{"what": "No water on the way", "note": "Fill up **at the gate**"}, {"what": "The shop closes at noon", "note": null}]                                                                                                                                                                                                                                                                                                                                                                                  |
+        | drives   | [{"name": "To the start", "stops": [{"name": "Silverton", "what": null, "latitude": 10.0, "longitude": 20.0}, {"name": "Mill yard", "what": null, "latitude": 10.5, "longitude": 20.5}], "minutes": 50, "distanceMeters": 42000.5, "line": "_p~iF~ps\|U_ulLnnqC"}, {"name": "Home", "stops": [{"name": "Silverton", "what": null, "latitude": 10.0, "longitude": 20.0}, {"name": "Mill yard", "what": null, "latitude": 10.5, "longitude": 20.5}], "minutes": null, "distanceMeters": null, "line": ""}] |
+        | links    | [{"name": "The stage", "url": "https://stage.example/1", "note": null}]                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+      When the owner saves day 1:
+        | kind | "HIKE" |
+      Then day 1 says:
+        | warnings | [] |
+        | drives   | [] |
+        | links    | [] |
+
+    Scenario: A sight on the way, and one for after the hike
+      When the owner saves day 1:
+        | kind   | "HIKE"                                                                                |
+        | sights | [{"name": "The mill", "alongMeters": 4200, "offMeters": 150}, {"name": "The baths"}] |
+      Then day 1 has the sights:
+        | name      | along | off |
+        | The mill  | 4200  | 150 |
+        | The baths |       |     |
+
+    Scenario Outline: What can't be
+      When the owner saves day 1:
+        | kind    | "HIKE"  |
+        | <field> | <value> |
+      Then it is refused at:
+        | where       | code   |
+        | day.<where> | <code> |
+
+      Examples:
+        | field    | value                                                                                                                                                                     | where                      | code    |
+        | warnings | [{"note": "At the gate"}]                                                                                                                                                 | warnings.0.what            | MISSING |
+        | warnings | [{"what": " "}]                                                                                                                                                           | warnings.0.what            | MISSING |
+        | warnings | [{"what": "Hunters", "note": "<b>All day</b>"}]                                                                                                                           | warnings.0.note            | NO_HTML |
+        | drives   | [{"name": "", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"name": "Mill yard", "latitude": 10.5, "longitude": 20.5}]}]                             | drives.0.name              | MISSING |
+        | drives   | [{"name": "Home"}]                                                                                                                                                        | drives.0.stops             | TOO_FEW |
+        | drives   | [{"name": "Home", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}]}]                                                                                     | drives.0.stops             | TOO_FEW |
+        | drives   | [{"name": "Home", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"latitude": 10, "longitude": 20}]}]                                                  | drives.0.stops.1.name      | MISSING |
+        | drives   | [{"name": "Home", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"name": "Mill yard", "longitude": 20}]}]                                             | drives.0.stops.1.latitude  | MISSING |
+        | drives   | [{"name": "Home", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"name": "Mill yard", "latitude": 91, "longitude": 20}]}]                             | drives.0.stops.1.latitude  | INVALID |
+        | drives   | [{"name": "Home", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"name": "Mill yard", "latitude": 10, "longitude": -181}]}]                           | drives.0.stops.1.longitude | INVALID |
+        | drives   | [{"name": "Home", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"name": "Mill yard", "latitude": 10.5, "longitude": 20.5}], "minutes": -1}]          | drives.0.minutes           | INVALID |
+        | drives   | [{"name": "Home", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"name": "Mill yard", "latitude": 10.5, "longitude": 20.5}], "distanceMeters": -0.5}] | drives.0.distanceMeters    | INVALID |
+        | drives   | [{"name": "Home", "stops": [{"name": "Silverton", "latitude": 10, "longitude": 20}, {"name": "Mill yard", "latitude": 10.5, "longitude": 20.5}], "line": "no line"}]      | drives.0.line              | INVALID |
+        | links    | [{"url": "https://stage.example/1"}]                                                                                                                                      | links.0.name               | MISSING |
+        | links    | [{"name": "The stage"}]                                                                                                                                                   | links.0.url                | MISSING |
+        | links    | [{"name": "The stage", "url": "ftp://stage.example/1"}]                                                                                                                   | links.0.url                | INVALID |
+        | sights   | [{"name": "The mill", "alongMeters": -1}]                                                                                                                                 | sights.0.alongMeters       | INVALID |
+        | sights   | [{"name": "The mill", "alongMeters": 10, "offMeters": -1}]                                                                                                                | sights.0.offMeters         | INVALID |
+
   Rule: A sight keeps its picture until it is given another
 
     Scenario: Kept, changed and taken away

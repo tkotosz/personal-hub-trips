@@ -89,6 +89,15 @@ final class PlanDaysContext implements Context
         Assert::same([$day->version, $day->fields['title'] ?? ''], [$version, $title]);
     }
 
+    #[Then('day :number says:')]
+    public function theDaySays(int $number, TableNode $expected): void
+    {
+        $fields = $this->plan->day($number)->fields;
+        foreach (OpenPlan::fields($expected) as $name => $value) {
+            Assert::same($fields[$name] ?? null, $value, "$name is %s, not %s");
+        }
+    }
+
     #[Then('on day :number version :version is chosen')]
     public function theVersionIsChosen(int $number, int $version): void
     {
@@ -153,6 +162,16 @@ final class PlanDaysContext implements Context
     {
         $legs = $this->plan->day($number)->fields['backup']['legs'] ?? [];
         Assert::same(array_map(static fn (array $leg): string => implode(', ', $leg['departures']), $legs), [$minutes]);
+    }
+
+    #[Then('day :number has the sights:')]
+    public function theDayHasTheSights(int $number, TableNode $expected): void
+    {
+        Assert::same(array_map(static fn (array $sight): array => [
+            'name' => $sight['name'],
+            'along' => (string) $sight['alongMeters'],
+            'off' => (string) $sight['offMeters'],
+        ], $this->plan->day($number)->fields['sights']), $expected->getHash());
     }
 
     #[Then('the sights of day :number are:')]

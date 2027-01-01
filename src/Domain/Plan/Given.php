@@ -291,10 +291,10 @@ final class Given
      * @param callable(self): T $read
      * @return list<T>
      */
-    public function each(string $name, callable $read, int $atMost = self::MOST): array
+    public function each(string $name, callable $read, int $atMost = self::MOST, int $atLeast = 0): array
     {
         $all = [];
-        foreach ($this->items($name, $atMost) as $i => $item) {
+        foreach ($this->items($name, $atMost, $atLeast) as $i => $item) {
             $one = $this->inside($item, [$name, (string) $i], $read);
             if ($one !== null) {
                 $all[] = $one;
@@ -404,7 +404,7 @@ final class Given
     }
 
     /** @return list<mixed> */
-    private function items(string $name, int $atMost): array
+    private function items(string $name, int $atMost, int $atLeast = 0): array
     {
         $value = $this->value($name) ?? [];
         if (!is_array($value) || !array_is_list($value)) {
@@ -416,6 +416,9 @@ final class Given
             $this->wrong($name, 'TOO_MANY', "There are at most $atMost.");
 
             return [];
+        }
+        if (count($value) < $atLeast && !$this->isStored) {
+            $this->wrong($name, 'TOO_FEW', "There are at least $atLeast.");
         }
 
         return $value;

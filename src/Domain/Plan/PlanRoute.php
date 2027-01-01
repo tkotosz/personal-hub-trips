@@ -21,6 +21,7 @@ use App\Domain\Position;
 final class PlanRoute
 {
     public const int LONGEST_METERS = 1_000_000;
+    public const int FARTHEST_OFF_METERS = 100_000;
 
     private const int MOST_POINTS_OF_INTEREST = 400;
     private const int HIGHEST_METERS = 12_000;
@@ -122,6 +123,23 @@ final class PlanRoute
         return $given->numberOf($name, 0, self::LONGEST_METERS);
     }
 
+    /** @return ?int how many points the given `line` has; null when it is wrong, which is noted */
+    public static function pointsOf(Given $given, string $line): ?int
+    {
+        $points = EncodedLine::read($line);
+        $areOnEarth = array_all($points, static fn (array $point): bool
+            => !Position::from($point[0], $point[1]) instanceof InvalidValue);
+        if ($areOnEarth && count($points) <= DrawnWay::MOST_POINTS && EncodedLine::of($points) === $line) {
+            return count($points);
+        }
+        $given->wrong('line', 'INVALID', sprintf(
+            'A line is an encoded polyline (5 decimals, latitude first) of at most %d points, or empty.',
+            DrawnWay::MOST_POINTS,
+        ));
+
+        return null;
+    }
+
     /**
      * @param Route $stays when none is given
      * @return array{line: string, alongMeters: list<int>, heights: list<int>}
@@ -143,13 +161,8 @@ final class PlanRoute
             ];
         }
 
-        $points = self::points($line);
-        if ($points === null) {
-            $given->wrong('line', 'INVALID', sprintf(
-                'A line is an encoded polyline (5 decimals, latitude first) of at most %d points, or empty.',
-                DrawnWay::MOST_POINTS,
-            ));
-        } elseif (count($alongMeters) !== $points || count($heights) !== $points) {
+        $points = self::pointsOf($given, $line);
+        if ($points !== null && (count($alongMeters) !== $points || count($heights) !== $points)) {
             $given->wrong('line', 'NOT_AS_MANY', sprintf(
                 'The line has %d points, alongMeters %d and heights %d: each has as many.',
                 $points,
@@ -159,18 +172,6 @@ final class PlanRoute
         }
 
         return ['line' => $line, 'alongMeters' => $alongMeters, 'heights' => $heights];
-    }
-
-    /** @return ?int how many it has; null when it is no line */
-    private static function points(string $line): ?int
-    {
-        $points = EncodedLine::read($line);
-        $areOnEarth = array_all($points, static fn (array $point): bool
-            => !Position::from($point[0], $point[1]) instanceof InvalidValue);
-
-        return $areOnEarth && count($points) <= DrawnWay::MOST_POINTS && EncodedLine::of($points) === $line
-            ? count($points)
-            : null;
     }
 
     /** @return array{fromMeters: int, toMeters: int} */
@@ -199,7 +200,7 @@ final class PlanRoute
             'name' => $given->lineOf('name'),
             'latitude' => $given->amountOf('latitude', -90, 90),
             'longitude' => $given->amountOf('longitude', -180, 180),
-            'offMeters' => $given->number('offMeters', 0, 100_000),
+            'offMeters' => $given->number('offMeters', 0, self::FARTHEST_OFF_METERS),
             'opening' => $given->text('opening'),
             'note' => $given->text('note'),
             'url' => $given->url('url'),

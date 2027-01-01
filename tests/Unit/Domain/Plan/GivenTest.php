@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Domain\Plan;
 
+use App\Domain\EncodedLine;
 use App\Domain\Plan\Given;
+use App\Domain\Plan\GivenFiles;
 use App\Domain\Plan\PlanDay;
 use App\Domain\Plan\PlanHead;
 use App\Domain\Plan\PlanMistake;
 use App\Domain\Plan\PlanMistakes;
+use App\Infrastructure\Gpx\GpxTrailFiles;
+use App\Infrastructure\InMemory\InMemoryFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -58,6 +62,52 @@ final class GivenTest extends TestCase
         self::assertSame(['Mill', 'Mill'], $names);
     }
 
+    public function testADayThatWasKeptBeforeItHadWarningsDrivesAndLinks(): void
+    {
+        $day = PlanDay::fromStore(1, 2, [
+            'kind' => 'HIKE',
+            'notes' => [['what' => 'Water', 'note' => null]],
+            'open' => ['Which bridge'],
+            'sights' => [['name' => 'The mill', 'latitude' => 10.5, 'longitude' => 20.5, 'picture' => 'a-mill']],
+        ])->fields;
+
+        self::assertSame([[], [], []], [$day['warnings'], $day['drives'], $day['links']]);
+        self::assertSame(['Which bridge'], $day['open']);
+        self::assertSame([null], array_column($day['sights'], 'alongMeters'));
+        self::assertSame([null], array_column($day['sights'], 'offMeters'));
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, list<string>}> a drive, and where it is too much */
+    public static function longDrives(): iterable
+    {
+        $points = static fn (int $count): string => EncodedLine::of(array_fill(0, $count, [10.0, 20.0]));
+
+        yield 'as much as it may be' => [
+            self::drive(20, ['minutes' => 4320, 'distanceMeters' => 5_000_000, 'line' => $points(600)]),
+            [],
+        ];
+        yield 'more than that' => [
+            self::drive(21, ['minutes' => 4321, 'distanceMeters' => 5_000_001, 'line' => $points(601)]),
+            ['drives.0.line', 'drives.0.stops', 'drives.0.minutes', 'drives.0.distanceMeters'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $drive
+     * @param list<string> $wrong
+     */
+    #[DataProvider('longDrives')]
+    public function testHowMuchADriveMayBe(array $drive, array $wrong): void
+    {
+        self::assertSame($wrong, self::mistakesOfDrives([$drive]));
+    }
+
+    public function testADayHasAtMostTenDrives(): void
+    {
+        self::assertSame([], self::mistakesOfDrives(array_fill(0, 10, self::drive(2))));
+        self::assertSame(['drives'], self::mistakesOfDrives(array_fill(0, 11, self::drive(2))));
+    }
+
     public function testWhatALaterReleaseKeptIsStillReadAfterGoingBack(): void
     {
         $long = str_repeat('By the lake ', 30) . 'x';
@@ -73,5 +123,33 @@ final class GivenTest extends TestCase
         self::assertNotNull($day->fields['route']);
         self::assertSame(2_000_000.0, $day->fields['route']['distanceMeters']);
         self::assertSame(200_000, $day->fields['route']['climbMeters']);
+    }
+
+    /**
+     * @param array<string, mixed> $more
+     * @return array<string, mixed>
+     */
+    private static function drive(int $stops, array $more = []): array
+    {
+        return [
+            'name' => 'Home',
+            'stops' => array_fill(0, $stops, ['name' => 'Silverton', 'latitude' => 10, 'longitude' => 20]),
+            ...$more,
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $drives
+     * @return list<string> where they are
+     */
+    private static function mistakesOfDrives(array $drives): array
+    {
+        $files = new InMemoryFiles();
+        $read = Given::from(['kind' => 'HIKE', 'drives' => $drives], static fn (Given $given): PlanDay
+            => PlanDay::read($given, PlanDay::none(1), new GivenFiles(new GpxTrailFiles($files), $files)));
+
+        return $read instanceof PlanMistakes
+            ? array_map(static fn (PlanMistake $mistake): string => implode('.', $mistake->path), $read->all)
+            : [];
     }
 }

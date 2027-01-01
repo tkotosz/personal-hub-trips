@@ -136,6 +136,18 @@ final readonly class InventedPlan
                 'isBooked' => true,
             ],
             'notes' => [['what' => 'Water', 'note' => 'At the gate']],
+            'warnings' => [['what' => 'No water on the way', 'note' => 'Fill up **at the gate**']],
+            'drives' => [[
+                'name' => 'To the start',
+                'stops' => [
+                    ['name' => 'Silverton', 'what' => null, 'latitude' => 10.0, 'longitude' => 20.0],
+                    ['name' => 'Mill yard', 'what' => 'Leave car A', 'latitude' => 10.5, 'longitude' => 20.5],
+                ],
+                'minutes' => 50,
+                'distanceMeters' => 42_000.5,
+                'line' => EncodedLine::of([[10.0, 20.0], [10.2, 20.4], [10.5, 20.5]]),
+            ]],
+            'links' => [['name' => 'The stage', 'url' => 'https://stage.example/1', 'note' => 'With a **map**']],
             'open' => ['Which bridge'],
             'otherWays' => [[
                 'name' => 'Over the hill',
@@ -176,6 +188,8 @@ final readonly class InventedPlan
                 'url' => 'https://mill.example/',
                 'latitude' => 10.25,
                 'longitude' => 20.25,
+                'alongMeters' => 900,
+                'offMeters' => 120,
                 'credit' => '[Ada](https://ada.example/)',
                 'picture' => InventedRide::picture('a mill'),
             ]],

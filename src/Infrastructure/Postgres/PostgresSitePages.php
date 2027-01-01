@@ -22,9 +22,9 @@ use RuntimeException;
 use function Safe\json_encode;
 
 /**
- * The owner's side of the tables `site_pages`, `site_slugs`, `site_pictures` and `site_sources`. `PostgresTrips` and
- * `PostgresTrails` move the state on with every change. Each copy also says which preview there has to be
- * (`site_previews`): `PostgresPreviews` has them made.
+ * The owner's side of the tables `site_pages`, `site_slugs`, `site_pictures` and `site_sources`. `PostgresTrips`,
+ * `PostgresTrails` and `PostgresLakes` move the state on with every change. Each copy also says which preview there has
+ * to be (`site_previews`): `PostgresPreviews` has them made.
  */
 final readonly class PostgresSitePages implements SitePages
 {

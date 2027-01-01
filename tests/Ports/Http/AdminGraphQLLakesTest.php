@@ -15,12 +15,16 @@ use App\Application\RemoveLake\Data\RemovedLake;
 use App\Application\RemoveLake\RemoveLake;
 use App\Application\SaveLake\Data\LakeToSave;
 use App\Application\SaveLake\SaveLake;
+use App\Application\SaveLakeList\Data\LakeListToSave;
+use App\Application\SaveLakeList\SaveLakeList;
 use App\Application\ShowLakes\Data\LakesQuery;
 use App\Application\ShowLakes\ReadModel\ShownLake;
 use App\Application\ShowLakes\ReadModel\ShownLakes;
 use App\Application\ShowLakes\ReadModel\ShownLap;
 use App\Application\ShowLakes\ShowLakes;
 use App\Application\ShowTrip\ReadModel\ShownPhoto;
+use App\Application\SuggestSlug\Data\SlugQuery;
+use App\Application\SuggestSlug\SuggestSlug;
 use App\Domain\Activities;
 use App\Domain\AdventureId;
 use App\Domain\DrawnLake;
@@ -359,6 +363,56 @@ final class AdminGraphQLLakesTest extends TestCase
                 ['path' => ['id'], 'code' => 'NOT_FOUND'],
             ]]]],
             self::ask($query, [RemoveLake::class => StandIn::giving(new NoSuchLake())]),
+        );
+    }
+
+    public function testWhatItsAddressWouldBe(): void
+    {
+        $shown = self::shown(InventedLake::with());
+        $suggest = StandIn::giving(Slug::fromTrusted('around-mirror-lake'));
+
+        self::assertSame(
+            ['data' => ['lake' => ['siteSlug' => 'around-mirror-lake']]],
+            self::ask('{ lake(id: "x") { siteSlug } }', [
+                ShowLakes::class => StandIn::giving(new ShownLakes(
+                    new SiteLakeList(Name::fromTrusted('Lakes'), Words::none(), false),
+                    [$shown],
+                )),
+                SuggestSlug::class => $suggest,
+            ]),
+        );
+        self::assertEquals(new SlugQuery($shown), $suggest->received());
+    }
+
+    public function testSavingTheList(): void
+    {
+        $list = new SiteLakeList(Name::fromTrusted('Lakes around Northtown'), Words::none(), true);
+        $save = StandIn::giving($list);
+        $show = StandIn::giving(new ShownLakes($list, [self::shown(InventedLake::with())]));
+        $query = 'mutation ($input: SaveLakeListInput!) { saveLakeList(input: $input)'
+            . ' { lakes { title isOnSite lakes { laps { photoCount } } } userErrors { path code message } } }';
+        $input = ['title' => 'Lakes around Northtown', 'text' => 'Two so far', 'isOnSite' => true];
+
+        self::assertSame(
+            ['data' => ['saveLakeList' => [
+                'lakes' => [
+                    'title' => 'Lakes around Northtown',
+                    'isOnSite' => true,
+                    'lakes' => [['laps' => []]],
+                ],
+                'userErrors' => [],
+            ]]],
+            self::ask($query, [SaveLakeList::class => $save, ShowLakes::class => $show], $input),
+        );
+        self::assertEquals(new LakeListToSave('Lakes around Northtown', 'Two so far', true), $save->received());
+        self::assertEquals(new LakesQuery(null, false, true), $show->received());
+        self::assertSame(
+            ['data' => ['saveLakeList' => ['lakes' => null, 'userErrors' => [
+                ['path' => ['input', 'isOnSite'], 'code' => 'NO_SITE', 'message' => 'No.'],
+            ]]]],
+            self::ask($query, [
+                SaveLakeList::class => StandIn::giving(new InvalidValue('isOnSite', 'NO_SITE', 'No.')),
+            ], $input),
         );
     }
 

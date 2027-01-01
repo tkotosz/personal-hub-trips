@@ -33,18 +33,17 @@ when a release needs a new setting, container or event label, which then changes
 - **What visitors of the owner's site get** is named the same way in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`,
   for lakes in `SiteLakeCopy`, `SiteLakesCopy` and `SiteLakeParts`, and again in `SiteCopiesTest`. `PostgresPublicPages`
   reads only `site_pages`, `site_slugs`, `site_pictures`, `site_previews`, `site_plans` and `site_lakes` (a test drops the
-  other tables). Whatever a copy says comes from the days and activities that are
-  `isLongOver()`: a number taken from anything else tells where the owner is now. An end that is not known (`Activity::$endedAt`
-  is null) is never taken for an early one. Clock times, and how far along the way a photo was taken, are only in the copy
-  of a trip of one day (`Trip::isOneDay()`, never "one day in the copy": a longer trip under way has one too); that of a
-  longer one has no such key. A photo's place comes from
-  `SiteSource::placeOf()`: it may be a point on the way of an activity that was taken away.
+  other tables). Whatever a copy says comes from the days and activities that are `isLongOver()`: a number taken from
+  anything else tells where the owner is now. An end that is not known (`Activity::$endedAt` is null) is never taken for an
+  early one. Clock times, and how far along the way a photo was taken, are only in the copy of a trip of one day
+  (`Trip::isOneDay()`, never "one day in the copy": a longer trip under way has one too); that of a longer one has no such
+  key. A photo's place comes from `SiteSource::placeOf()`: it may be a point on the way of an activity that was taken away.
 - **No trail is on the site without the one who made it named** (`TrailSource`): `showOnSite` refuses it, the table too, and
   `SiteTrailCopy` makes no copy of one. It is kept with the page, also while that is off the site.
 - **What the owner takes away is gone from the site within that change**, without asking a service: `FindTrip::change()`,
   `FindTrail::change()` and `FindLake::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip, a trail or a
-  lake through these, and
-  let a use case that takes something away ask no other service first (`ShowOnSite`: `KeepSettings`, and only then the services).
+  lake through these, and let a use case that takes something away ask no other service first (`ShowOnSite`:
+  `KeepSettings`, and only then the services).
 - **Visitors see a lap only when each of its rides `isLongOver()` and none `isOffSite`** (`SiteLakeParts::seen()`), and every
   number of a lake is made of those laps. A change of a lake or its laps calls `SiteCopies::follow()` within it, a new lake too,
   and a removal `SiteCopies::followRemoval()`: the page and the list are both made anew.

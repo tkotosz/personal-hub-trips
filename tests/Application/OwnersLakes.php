@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Application;
 
-use App\Application\SiteCopies;
+use App\Application\FindLake;
 use App\Domain\Activity;
 use App\Domain\HubId;
 use App\Domain\Lake;
@@ -12,13 +12,14 @@ use App\Domain\Lakes;
 use App\Domain\Lap;
 use App\Infrastructure\InMemory\InMemoryActivities;
 use LogicException;
+use Webmozart\Assert\Assert;
 
 /** The lakes of an invented owner, by their names. A change reaches the site as every change of theirs does. */
 final readonly class OwnersLakes
 {
     public function __construct(
         private Lakes $lakes,
-        private SiteCopies $site,
+        private FindLake $find,
         private InMemoryActivities $activities,
     ) {
     }
@@ -31,19 +32,13 @@ final readonly class OwnersLakes
 
     public function add(Lake $lake): void
     {
-        $this->lakes->add($lake);
-        $this->site->follow($lake);
+        $this->find->add($lake);
     }
 
     /** @param callable(Lake): Lake $change */
     public function change(Lake $lake, callable $change): void
     {
-        $this->lakes->change($lake->id, function (Lake $lake) use ($change): Lake {
-            $changed = $change($lake);
-            $this->site->follow($changed);
-
-            return $changed;
-        });
+        Assert::isInstanceOf($this->find->change($lake->id->asString(), $change), Lake::class);
     }
 
     /**
@@ -65,8 +60,7 @@ final readonly class OwnersLakes
 
     public function remove(string $name): void
     {
-        $this->lakes->remove($this->named($name)->id);
-        $this->site->followRemoval();
+        $this->find->remove($this->named($name));
     }
 
     public function ride(string $name): Activity

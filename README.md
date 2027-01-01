@@ -31,8 +31,8 @@ far it is, what was done and what is ahead; and the **lakes** worth riding aroun
   `GET /trip/<address>/photos/<name>` (WebP) and `GET /trip/<address>/photos/<name>/clip` (MP4). See "Sharing".
 - **For visitors of the owner's site**: public GraphQL at `/graphql/public` (`schema/public.graphql`), asked by the
   platform's gateway for visitors: `publicAdventures`, `publicAddress`, `publicTrip`, `publicTrail`, `publicPlans`, and
-  `publicLakes`, `publicLakePages`, `publicLakePage` for the lakes. And, reached from outside, `GET /pictures/<name>/small` and `/large` (WebP), `/preview` (JPEG) and `/clip` (MP4).
-  See "On the owner's site".
+  `publicLakes`, `publicLakePages`, `publicLakePage` for the lakes. And, reached from outside,
+  `GET /pictures/<name>/small` and `/large` (WebP), `/preview` (JPEG) and `/clip` (MP4). See "On the owner's site".
 - **No events:** it publishes and consumes none, so there is no outbox and no broker connection.
 - `GET /health`, `GET /metrics` (`trips_trips`, `trips_trails`, `trips_shared`, `trips_on_site`, `trips_recordings`); JSON logs,
   traces, migrations in the `-migrate` container, as personal-hub's service contract asks. Kept in its own database.
@@ -117,7 +117,8 @@ part of the water, and tracks named `way`, if there are any, are the way to sugg
 without asking any service.
 
 **What is kept of a lap** is which rides it is made of, and what the owner said. New ones are kept when the lakes are opened,
-or when a lake is saved. A ride is in one lap of a lake at most, those that were none aside.
+when a lake is saved, and by the worker while the lakes or a page of one are on the site. A ride is in one lap of a lake at
+most, those that were none aside.
 
 - `addLap`: a lap the hub did not find, from rides in any order; they are put in the order they were ridden.
 - `changeLap`: it was no lap, and is not found again; or it was one after all. Its title; and why it can't be the fastest.
@@ -244,10 +245,11 @@ read it there, so it says less than a shared trip:
   that the rest follows (`isPending`).
 - **Pictures** are named by a random key of the page. Taken off the site and put on again, they all have other names.
   Browsers and the proxy may keep one for five minutes.
-- **A picture for links to the page** (`preview` of `publicTrip`, `publicTrail` and `publicLakePage`): a JPEG of 1200 × 630, below 300 KB,
-  cut out of the middle of the cover's large picture. The worker makes it when no copy has to be made, so the copies never
-  wait for it, and again when the cover changes. Null until then, and while there is no large picture; one that can't be
-  made is tried again after ten minutes. It goes with the cover, at once. Other sites may show it, unlike the other pictures.
+- **A picture for links to the page** (`preview` of `publicTrip`, `publicTrail` and `publicLakePage`): a JPEG of
+  1200 × 630, below 300 KB, cut out of the middle of the cover's large picture. The worker makes it when no copy has to be
+  made, so the copies never wait for it, and again when the cover changes. Null until then, and while there is no large
+  picture; one that can't be made is tried again after ten minutes. It goes with the cover, at once. Other sites may show
+  it, unlike the other pictures.
 - **Its address** (`/adventures/<slug>`) is made from its name and the year it began, or given by the owner. One it had
   before leads to it, also in `publicTrip` and `publicTrail`. An address is never given to another, not even when what
   it led to was removed.

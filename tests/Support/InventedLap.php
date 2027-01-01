@@ -33,12 +33,15 @@ final readonly class InventedLap
         float $km,
         string $way,
         string $sport = 'cycling',
+        bool $isOffSite = false,
     ): Activity {
+        $start = new DateTimeImmutable($startedAt);
+
         return new Activity(
             HubId::fromTrusted($id),
             $sport,
             $name,
-            new DateTimeImmutable($startedAt),
+            $start,
             60 * $minutes,
             1000.0 * $km,
             50.0,
@@ -46,6 +49,8 @@ final readonly class InventedLap
             null,
             [],
             [],
+            $start->modify("+$minutes minutes"),
+            $isOffSite,
         );
     }
 

@@ -14,9 +14,13 @@ use App\Application\RemoveLake\Data\LakeToRemove;
 use App\Application\RemoveLake\RemoveLake;
 use App\Application\SaveLake\Data\LakeToSave;
 use App\Application\SaveLake\SaveLake;
+use App\Application\SaveLakeList\Data\LakeListToSave;
+use App\Application\SaveLakeList\SaveLakeList;
 use App\Application\ShowLakes\Data\LakesQuery;
 use App\Application\ShowLakes\ReadModel\ShownLake;
 use App\Application\ShowLakes\ShowLakes;
+use App\Application\SuggestSlug\Data\SlugQuery;
+use App\Application\SuggestSlug\SuggestSlug;
 use App\Domain\InvalidValue;
 use App\Domain\Lake;
 use App\Domain\NoSuchLake;
@@ -46,6 +50,7 @@ final readonly class LakeResolvers
             'Mutation.changeLap' => fn (mixed $root, array $args): array => $this->changeLap(self::input($args)),
             'Mutation.chooseLapPhotos' => fn (mixed $root, array $args): array
                 => $this->choosePhotos(self::input($args)),
+            'Mutation.saveLakeList' => fn (mixed $root, array $args): array => $this->saveList(self::input($args)),
         ];
     }
 
@@ -101,6 +106,12 @@ final readonly class LakeResolvers
         return [
             ...LakeFields::lake($shown),
             'site' => $shown->site === null ? null : $this->site->page($shown->site),
+            // called by GraphQL only when it is asked for
+            'siteSlug' => function () use ($shown): string {
+                $slug = $this->pipelines->run(SuggestSlug::class, new SlugQuery($shown));
+
+                return $slug instanceof BrokenPipe ? throw self::failure($slug) : $slug->asString();
+            },
         ];
     }
 
@@ -177,6 +188,30 @@ final readonly class LakeResolvers
     }
 
     /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function saveList(array $input): array
+    {
+        $saved = $this->pipelines->run(SaveLakeList::class, new LakeListToSave(
+            self::text($input, 'title'),
+            self::textOrNull($input, 'text'),
+            self::yesOrNo($input, 'isOnSite') === true,
+        ));
+
+        return match (true) {
+            $saved instanceof BrokenPipe => throw self::failure($saved),
+            $saved instanceof InvalidValue => ['lakes' => null, 'userErrors' => [self::invalid($saved)]],
+            // called by GraphQL only when it is asked for
+            default => [
+                'lakes' => fn (mixed $root, array $args, mixed $context, ResolveInfo $asked): array
+                    => $this->lakes($asked),
+                'userErrors' => [],
+            ],
+        };
+    }
+
+    /**
      * The lake after a change, or why there was none.
      *
      * @param string $id where the lake's id stands in the input
@@ -187,9 +222,7 @@ final readonly class LakeResolvers
         return match (true) {
             $result instanceof BrokenPipe => throw self::failure($result),
             $result instanceof NoSuchLake => ['lake' => null, 'userErrors' => [self::noSuchLake(['input', $id])]],
-            $result instanceof InvalidValue => ['lake' => null, 'userErrors' => [
-                ['path' => ['input', $result->field], 'code' => $result->code, 'message' => $result->message],
-            ]],
+            $result instanceof InvalidValue => ['lake' => null, 'userErrors' => [self::invalid($result)]],
             // called by GraphQL only when it is asked for
             default => [
                 'lake' => fn (mixed $root, array $args, mixed $context, ResolveInfo $asked): ?array
@@ -197,6 +230,12 @@ final readonly class LakeResolvers
                 'userErrors' => [],
             ],
         };
+    }
+
+    /** @return array<string, mixed> */
+    private static function invalid(InvalidValue $why): array
+    {
+        return ['path' => ['input', $why->field], 'code' => $why->code, 'message' => $why->message];
     }
 
     /**

@@ -1013,7 +1013,7 @@ input ChangeTripPlanInput {
   ideaIds: [ID!]
   "Another one takes the stages away, unless they are given too. Null: it is on none."
   trailId: ID
-  "Numbers of stages of the trail."
+  "Numbers of stages of the trail, also of those its line does not have yet."
   stages: [Int!]
   "At most 20."
   otherDates: [PlanPeriodInput!]

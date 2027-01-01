@@ -67,14 +67,15 @@ Feature: What is planned for a trip as a whole
         | trailId | null |
         | stages  | []   |
 
-    Scenario: Stages the trail does not have
+    Scenario: Stages the line of the trail does not have yet
       Given the trail "Silver Way" on foot, with the stages:
         | number | name             | km |
         | 1      | North Gate, Mill | 10 |
-      When the owner plans the trip on the stages "1, 2" of the trail
-      Then it is refused at:
-        | where  | code      |
-        | stages | NOT_FOUND |
+      When the trip is planned on the stages "1, 2" of the trail
+      Then the plan says:
+        | stages | [1, 2] |
+
+    Scenario: Stages without a trail
       When the owner changes the plan:
         | stages | [1] |
       Then it is refused at:

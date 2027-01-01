@@ -18,6 +18,8 @@ use Webmozart\Assert\Assert;
 final class OpenTrip
 {
     public ?Trip $trip = null;
+    /** @var list<string> the ids of the photos on its page when the owner looked at it the last time */
+    public array $seen = [];
 
     public function __construct(private readonly Pipelines $pipelines, private readonly LastResult $last)
     {
@@ -43,6 +45,19 @@ final class OpenTrip
     public function open(): void
     {
         $this->last->value = $this->pipelines->run(ShowTrip::class, new TripQuery($this->id()));
+    }
+
+    /** The owner looks at it, not only a test. */
+    public function look(): void
+    {
+        $this->open();
+        $this->seen = !$this->last->value instanceof ShownTrip ? [] : array_merge(...array_map(
+            static fn (ShownDay $day): array => array_map(
+                static fn (ShownPhoto $photo): string => $photo->photo->id->asString(),
+                $day->photos,
+            ),
+            $this->last->value->days,
+        ));
     }
 
     public function page(): ShownTrip

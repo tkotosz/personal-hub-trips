@@ -42,9 +42,13 @@ final readonly class TripDay
         return new self($this->day, $this->title, $this->note, $photos);
     }
 
-    /** Whether the hub suggests photos for it: the owner chose none, and there are others than at the last time. */
-    public function wantsSuggestion(int $photos): bool
+    /**
+     * Whether the hub suggests photos for it: the owner chose none, and there are others than at the last time.
+     *
+     * @param list<string> $seen those the owner is about to choose: a suggestion with one of them stays
+     */
+    public function wantsSuggestion(int $photos, array $seen = []): bool
     {
-        return PickedPhotos::areDue($this->photos, $photos);
+        return PickedPhotos::areDue($this->photos, $photos, $seen);
     }
 }

@@ -13,8 +13,9 @@ use App\Domain\Trail;
 use App\Domain\Trip;
 
 /**
- * The photos the page showed the last time are the owner's choice from now on. Before the page is made anew: that
- * suggests others when more photos came since, and the owner has not seen those.
+ * The suggested photos the owner saw are their choice from now on. Only the app knows what they saw: a suggestion can
+ * change without them looking. Only of what is on the site: putting one there for the first time can still be refused
+ * or fail, and then nothing has changed (`PutOn` has this done after it).
  */
 final readonly class SettlePhotos
 {
@@ -24,10 +25,13 @@ final readonly class SettlePhotos
 
     public function __invoke(Checked $checked): Checked|NoSuchTrip|NoSuchTrail
     {
+        if ($checked->page === null || $checked->photos === []) {
+            return $checked;
+        }
         $id = $checked->adventure->asString();
         $settled = $checked->adventure->isTrail
-            ? $this->trails->change($id, static fn (Trail $trail): Trail => $trail->withPhotosSettled())
-            : $this->trips->change($id, static fn (Trip $trip): Trip => $trip->withPhotosSettled());
+            ? $this->trails->change($id, static fn (Trail $trail): Trail => $trail->withPhotosSeen($checked->photos))
+            : $this->trips->change($id, static fn (Trip $trip): Trip => $trip->withPhotosSeen($checked->photos));
 
         return $settled instanceof NoSuchTrip || $settled instanceof NoSuchTrail ? $settled : $checked;
     }

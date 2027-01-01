@@ -14,6 +14,13 @@ use function Safe\json_encode;
 /** The recordings in the table `recordings`. */
 final readonly class PostgresRecordings implements Recordings
 {
+    /**
+     * Part of each version kept. Another when what is kept of a recording changes: those of before are then read again,
+     * also what an older release of this service kept while the new one was starting. 2: with when it ended, and never
+     * of a file that could not be read.
+     */
+    private const string FORMAT = '2';
+
     public function __construct(private Database $database)
     {
     }
@@ -23,8 +30,9 @@ final readonly class PostgresRecordings implements Recordings
         $kept = [];
         foreach ($activities as $activity) {
             $row = $this->database->rows(
-                'SELECT heights, places FROM recordings WHERE activity = :activity AND version = :version',
-                ['activity' => $activity->id->asString(), 'version' => $activity->version()],
+                'SELECT heights, places, ' . Times::column('ended_at')
+                . ' FROM recordings WHERE activity = :activity AND version = :version',
+                ['activity' => $activity->id->asString(), 'version' => self::version($activity)],
             )[0] ?? null;
             if ($row !== null) {
                 $kept[$activity->id->asString()] = self::recording($row);
@@ -37,16 +45,23 @@ final readonly class PostgresRecordings implements Recordings
     public function keep(Activity $activity, Recording $recording): void
     {
         $this->database->run(
-            'INSERT INTO recordings (activity, version, heights, places)'
-            . ' VALUES (:activity, :version, :heights, :places) ON CONFLICT (activity) DO UPDATE SET'
-            . ' version = EXCLUDED.version, heights = EXCLUDED.heights, places = EXCLUDED.places',
+            'INSERT INTO recordings (activity, version, heights, places, ended_at)'
+            . ' VALUES (:activity, :version, :heights, :places, :ended_at) ON CONFLICT (activity) DO UPDATE SET'
+            . ' version = EXCLUDED.version, heights = EXCLUDED.heights, places = EXCLUDED.places,'
+            . ' ended_at = EXCLUDED.ended_at',
             [
                 'activity' => $activity->id->asString(),
-                'version' => $activity->version(),
+                'version' => self::version($activity),
                 'heights' => json_encode($recording->heights),
                 'places' => json_encode($recording->places),
+                'ended_at' => Times::write($recording->end),
             ],
         );
+    }
+
+    private static function version(Activity $activity): string
+    {
+        return self::FORMAT . ': ' . $activity->version();
     }
 
     private static function recording(Row $row): Recording
@@ -61,6 +76,10 @@ final readonly class PostgresRecordings implements Recordings
             $places[] = [$second, (float) $latitude, (float) $longitude];
         }
 
-        return Recording::fromStore(array_values(array_filter($row->list('heights'), is_int(...))), $places);
+        return Recording::fromStore(
+            array_values(array_filter($row->list('heights'), is_int(...))),
+            $places,
+            Times::read($row->textOrNull('ended_at')),
+        );
     }
 }

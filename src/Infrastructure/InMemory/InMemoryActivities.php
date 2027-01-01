@@ -15,7 +15,7 @@ final class InMemoryActivities implements Activities
 {
     /** @var list<Activity> */
     public array $activities = [];
-    /** @var array<string, Recording> by the activity's id */
+    /** @var array<string, Recording> by the activity's id; one that is not here was written in by hand */
     public array $recordings = [];
     public bool $isReachable = true;
     public bool $areRecordingsReadable = true;
@@ -56,13 +56,13 @@ final class InMemoryActivities implements Activities
 
     public function recordings(array $ids): array
     {
-        if (!$this->areRecordingsReadable) {
-            return [];
-        }
         $recordings = [];
         foreach ($ids as $id) {
-            $this->read[] = $id->asString();
-            $recordings[$id->asString()] = $this->recordings[$id->asString()] ?? Recording::of([]);
+            $recording = $this->recordings[$id->asString()] ?? null;
+            if ($recording === null || $this->areRecordingsReadable) {
+                $this->read[] = $id->asString();
+                $recordings[$id->asString()] = $recording ?? Recording::of([]);
+            }
         }
 
         return $recordings;

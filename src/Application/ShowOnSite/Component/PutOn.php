@@ -5,12 +5,20 @@ declare(strict_types=1);
 namespace App\Application\ShowOnSite\Component;
 
 use App\Application\ShowOnSite\Data\AdventureToPutOn;
+use App\Application\ShowOnSite\Data\Checked;
+use App\Application\ShowOnSite\Data\NoAnswer;
+use App\Application\ShowOnSite\Data\OnSite;
+use App\Application\ShowTrail\ReadModel\ShownTrail;
+use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Application\SiteCopies;
 use App\Application\SlugFor;
 use App\Domain\InvalidValue;
+use App\Domain\NoSuchTrail;
+use App\Domain\NoSuchTrip;
 use App\Domain\SitePage;
 use App\Domain\SitePages;
 use Psr\Clock\ClockInterface;
+use Turnout\Pipeline\BrokenPipe;
 
 final readonly class PutOn
 {
@@ -18,32 +26,53 @@ final readonly class PutOn
         private SitePages $pages,
         private SlugFor $slug,
         private SiteCopies $copies,
+        private SettlePhotos $settle,
         private ClockInterface $clock,
     ) {
     }
 
-    public function __invoke(AdventureToPutOn $command): SitePage|InvalidValue
+    public function __invoke(AdventureToPutOn $command): OnSite|InvalidValue|NoSuchTrip|NoSuchTrail|BrokenPipe
     {
-        $id = $command->checked->adventure;
-        $before = $this->pages->of($id);
+        $shown = $command->shown;
+        $page = $command->checked->page;
+        if ($shown instanceof NoAnswer) {
+            // one that was on the site is changed already (`KeepSettings`): that must not look like a failure
+            return $page === null ? $shown->why : new OnSite($page, isPending: true);
+        }
+        if ($page === null) {
+            $page = $this->putOn($command->checked, $shown);
+            if ($page instanceof InvalidValue) {
+                return $page;
+            }
+            // only now: until here it could be refused
+            $settled = ($this->settle)($command->checked->keptAs($page));
+            if (!$settled instanceof Checked) {
+                return $settled;
+            }
+        }
+        $this->copies->publish($shown, null);
+
+        return new OnSite($page, isPending: false);
+    }
+
+    private function putOn(Checked $checked, ShownTrip|ShownTrail $shown): SitePage|InvalidValue
+    {
+        // it may have been put on in the meantime
+        $before = $this->pages->of($checked->adventure);
         $page = new SitePage(
-            $id,
-            $command->checked->slug ?? $this->slug->of($command->shown),
-            $command->checked->withNotes,
+            $checked->adventure,
+            $checked->slug ?? $this->slug->of($shown),
+            $checked->withNotes,
             $before->publishedAt ?? $this->clock->now(),
             $before->key ?? $this->pages->nextKey(),
-            $command->checked->source,
+            $checked->source,
         );
-        if ($this->copies->isEmpty($command->shown, $page)) {
+        if ($this->copies->isEmpty($shown, $page)) {
             return self::nothing();
         }
-        // the address may have been given to another in the meantime
-        if (!$this->pages->keep($page)) {
-            return self::taken();
-        }
-        $this->copies->publish($command->shown, null);
 
-        return $page;
+        // the address may have been given to another in the meantime
+        return $this->copies->keep($page) ? $page : self::taken();
     }
 
     public static function nothing(): InvalidValue
@@ -51,7 +80,8 @@ final readonly class PutOn
         return new InvalidValue(
             'id',
             'NOTHING_TO_SHOW',
-            'A day is on the site once it and its activities have been over for 24 hours: this trip has none yet.',
+            'A day is on the site once it and its activities have been over for 24 hours, and their recordings could be'
+                . ' read: this trip has none yet.',
         );
     }
 

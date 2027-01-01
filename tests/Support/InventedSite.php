@@ -206,9 +206,10 @@ final readonly class InventedSite
             10_000.0,
             310.0,
             [EncodedLine::of($way)],
-            new Weather(18.0, 12.5, 21.0, -77.0, Sky::Clear, true, 3.0, 5.0, 270),
+            new Weather(18.3, -0.4, 21.5, -77.0, Sky::Clear, true, 3.4, 9.6, 247),
             [new TownReached('secret-town', 'Mill', 'secret-country', true)],
             [new SummitReached('secret-summit', 'Owl Rock', false, 400, Position::fromTrusted(10.0, 20.0), true)],
+            self::morning($number)->modify('+2 hours'),
         );
     }
 }

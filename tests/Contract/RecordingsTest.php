@@ -44,8 +44,12 @@ final class RecordingsTest extends TestCase
     public function testRecordingsAreKeptUntilTheActivityHasAnother(Closure $store): void
     {
         $recordings = $store();
-        $recording = Recording::fromStore([100, -3, 250], [[1777626000, 10.5, 20.0], [1777626060, 11.0, -20.12345]]);
-        $empty = Recording::fromStore([], []);
+        $recording = Recording::fromStore(
+            [100, -3, 250],
+            [[1777626000, 10.5, 20.0], [1777626060, 11.0, -20.12345]],
+            new DateTimeImmutable('2026-05-01T12:30:00Z'),
+        );
+        $empty = Recording::fromStore([], [], null);
         self::assertSame([], $recordings->of([self::activity('a1', 600)]));
 
         $recordings->keep(self::activity('a1', 600), $recording);
@@ -61,6 +65,25 @@ final class RecordingsTest extends TestCase
         $recordings->keep(self::activity('a1', 700), $empty);
 
         self::assertEquals(['a1' => $empty], $recordings->of([self::activity('a1', 700)]));
+    }
+
+    public function testWhatAnOlderReleaseKeptIsReadAgain(): void
+    {
+        self::$schema = PostgresSchema::create();
+        $pdo = self::$schema->pdo;
+        // after the migration: the older release may still run. Its empty one may be a file it could not read
+        $insert = $pdo->prepare('INSERT INTO recordings (activity, version, heights, places) VALUES (?, ?, ?, ?)');
+        $insert->execute(['a1', self::activity('a1', 600)->version(), '[]', '[]']);
+        $insert->execute(['a2', self::activity('a2', 600)->version(), '[5]', '[[1777626000, 10.5, 20]]']);
+        $recordings = new PostgresRecordings(new Database($pdo));
+        $activities = [self::activity('a1', 600), self::activity('a2', 600)];
+
+        self::assertSame([], $recordings->of($activities));
+
+        $read = Recording::fromStore([], [], new DateTimeImmutable('2026-05-01T12:30:00Z'));
+        $recordings->keep($activities[0], $read);
+
+        self::assertEquals(['a1' => $read], $recordings->of($activities));
     }
 
     private static function activity(string $id, int $seconds): Activity

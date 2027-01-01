@@ -43,9 +43,10 @@ far it is, what was done and what is ahead.
   background.
 - **A photo without a position** is put where the activity was at that time. Outside an activity it is in the day, but
   not on the map. One that no longer exists is left out.
-- **The heights** of an activity (100 places, the same distance apart) and its places by time are read from its
-  recording once and kept, until the activity has another recording. While a recording cannot be read, the trip is
-  shown without its heights.
+- **The heights** of an activity (100 places, the same distance apart), its places by time and when it ended are read from
+  its recording once and kept, until the activity has another recording, or a release keeps something else of
+  it (`PostgresRecordings::FORMAT`). While a recording cannot be read, nothing is kept, and the trip is shown without its
+  heights.
 
 Changes to a trip wait for each other (a lock on its row), so two at once never undo each other.
 
@@ -92,22 +93,31 @@ read it there, so it says less than a shared trip:
   too: one can go on past midnight. Until then nothing of it, or of the days after it, is anywhere: no number, no line, no
   last day, no note, no photo. The same goes for an outing, and how far a trail is, is measured on the outings that may be
   seen. A trip without such a day can't be put on; a trail nothing was done of can.
-- **An activity ends when its recording ends**: the time it took leaves out its pauses. Of an outing that began more than 14
-  days ago the recording is not read for that. While a recording can't be read, the time it took counts.
-- **Only photos the owner chose.** Those its page showed the last time before it is put on the site are their choice from
-  then on, not those that came since. A day that comes later has no photos there until they choose some. One the service
-  photos has no small picture of is left out.
+- **An activity ends when its recording ends**: the time it took leaves out its pauses. While a recording can't be read,
+  nobody knows when the activity ended, and its day or outing is held back. The service `activities` gives no error then,
+  only no track (`track: null`), as it does for an activity written in by hand. `filePath` tells the two apart: it is null for
+  one written in by hand, which ends after the time it took. One that began more than 14 days ago is over for sure, so a file
+  that can never be read holds a day back no longer than that.
+- **Only photos the owner chose.** What the hub only suggests is not there. `showOnSite` takes the photos the page shows the
+  owner at that moment (`photos`): those the hub still suggests for their day are the owner's choice from then on, once it is on
+  the site: when that is refused or fails, they stay a suggestion. Without them nothing is chosen, and a day that comes
+  later has no photos there until they choose some. One the service photos has no small picture of is left out.
 - **A trail is there only with the one who made it named** (`source`: a name and an `https` address): its page sends
   visitors to them for files and rules. Kept with the page, also while it is off the site, so it is asked for once
   (`siteSource`); another one is on the page at once. A trip has none.
 - **Visitors get a copy**, named field by field in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`
   (`src/Application/`), and once more in `SiteCopiesTest`. Never in it: ids of the hub, clock times, activities left out,
-  asked about or declined, virtual rides, what the temperature felt like, the country of a town. `/graphql/public` and the
-  pictures read only the tables `site_pages`, `site_slugs`, `site_pictures` and `site_previews`.
+  asked about or declined, virtual rides, what the temperature felt like, the country of a town. The weather is rounded (whole
+  degrees and meters per second, one of eight directions): the exact values would say at which hours the owner was out.
+  `/graphql/public` and the pictures read only the tables `site_pages`, `site_slugs`, `site_pictures` and `site_previews`.
 - **What the owner takes away is gone with that change**, also while other services are down: the copy is made anew
   within it, from the trip or trail as it is now and what the services said the last time (`site_sources`, which no
-  visitor's question reads). A photo that got its place from an activity taken away has no place any more. What was added comes with the worker, seconds later, and what changed elsewhere, or a day whose
-  time has come, within an hour. Shared trips and the site are one queue.
+  visitor's question reads). A photo that got its place from an activity taken away has no place any more. What was added
+  comes with the worker, seconds later, and what changed elsewhere, or a day whose time has come, within an hour. Shared
+  trips and the site are one queue.
+- **How a page is shown changes in the same way** (`showOnSite` for one that is on the site): its notes, its address and who
+  made the trail first, then the other services are asked. When they don't answer, that stays changed, and the answer says
+  that the rest follows (`isPending`).
 - **Pictures** are named by a random key of the page. Taken off the site and put on again, they all have other names.
   Browsers and the proxy may keep one for five minutes.
 - **A picture for links to the page** (`preview` of `publicTrip` and `publicTrail`): a JPEG of 1200 × 630, below 300 KB,

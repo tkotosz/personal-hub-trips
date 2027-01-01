@@ -28,11 +28,14 @@ interface SitePages
     public function isFree(Slug $slug, AdventureId $for): bool;
 
     /**
-     * Puts it on the site, or changes how it is shown. One that was not on it is seen once its copy is published.
+     * Puts it on the site, or changes how it is shown. One that was not on it is seen once its copy is published; the
+     * copy of one that was is made anew with the change, as `rebuild()` does.
      *
+     * @param callable(SitePage, SiteSource): ?PublicCopy $make reads the trip or the trail itself, when it is called:
+     *     no change of it can come in between then
      * @return bool false when the slug is another's: nothing changed
      */
-    public function keep(SitePage $page): bool;
+    public function keep(SitePage $page, callable $make): bool;
 
     /** Its copy and its pictures are gone for good; its slug stays kept for it. */
     public function takeOff(AdventureId $adventure): void;

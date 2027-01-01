@@ -9,6 +9,7 @@ use App\Application\SiteTripCopy;
 use App\Domain\Period;
 use App\Domain\PickedPhotos;
 use App\Domain\Previews;
+use App\Domain\PublicCopy;
 use App\Domain\SitePages;
 use App\Domain\Trail;
 use App\Domain\Trip;
@@ -166,7 +167,7 @@ final class PublicGraphQLTest extends TestCase
         $pages = $kernel->container()->get(SitePages::class);
         $source = InventedSite::source($days, $photos);
         foreach (array_filter([$trip, $trail]) as $adventure) {
-            self::assertTrue($pages->keep(InventedSite::page($adventure)));
+            self::assertTrue($pages->keep(InventedSite::page($adventure), static fn (): ?PublicCopy => null));
             $page = array_last($pages->all());
             self::assertNotNull($page);
             $copy = $adventure instanceof Trip

@@ -93,6 +93,29 @@ Feature: A trail on the owner's site
       When the owner puts the trail on the site
       Then visitors see 2 photos of outing 1
 
+    Scenario: The hub suggests others while the owner has the page open
+      Given 12 photos on "First walk", one every 12 minutes
+      And the trail is put together anew, without the owner looking
+      When the owner puts the trail on the site
+      Then visitors see 1 photo of outing 1
+
+    Scenario: The app does not say which photos the page shows
+      Given the app does not say which photos the page shows
+      When the owner puts the trail on the site
+      Then visitors see 0 photos of outing 1
+
+    Scenario: While a recording cannot be read, nobody knows when its outing ended
+      Given these activities along the trail:
+        | id   | name        | sport  | started              | from | to |
+        | four | Fourth walk | hiking | 2026-12-13T07:00:00Z | 15   | 20 |
+      And the owner says "Fourth walk" is part of the trail
+      And recordings cannot be read
+      When the owner puts the trail on the site
+      Then visitors see the outings "First walk, Second walk" and 15 km done
+      When recordings can be read again
+      And the site is renewed
+      Then visitors see the outings "First walk, Fourth walk, Second walk" and 20 km done
+
     Scenario: What the owner was asked about is not said
       When the owner puts the trail on the site
       Then visitors read nothing of "Other walk"
@@ -134,6 +157,14 @@ Feature: A trail on the owner's site
     Scenario: A note
       When the owner notes "" about "First walk"
       Then visitors read nothing about the outing 1
+
+    Scenario: All notes, and who made it is another
+      Given the owner says that "Friends of the Way" made the trail, with the website "https://friends.example.org"
+      When the owner puts the trail on the site without notes
+      Then the owner reads that the rest follows
+      And visitors read nothing about the outing 1
+      And visitors read that "Friends of the Way" made the trail, with the website "https://friends.example.org"
+      And visitors see the outings "First walk, Second walk" and 15 km done
 
     Scenario: The trail
       When the owner removes the trail

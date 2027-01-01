@@ -35,6 +35,21 @@ final readonly class SiteCopies
     }
 
     /**
+     * Puts one on the site, or changes how it is shown there: its copy is as it has to be within that change, without
+     * asking any service.
+     *
+     * @return bool false when the slug is another's: nothing changed
+     */
+    public function keep(SitePage $page): bool
+    {
+        return $this->pages->keep($page, function (SitePage $page, SiteSource $source): ?PublicCopy {
+            $adventure = $this->read($page->adventure);
+
+            return $adventure === null ? null : $this->copy($adventure, $page, $source);
+        });
+    }
+
+    /**
      * With what the services just said.
      *
      * @param ?int $askedIn the state its page was in before they were asked (`SitePages::publish()`)
@@ -44,7 +59,7 @@ final readonly class SiteCopies
         $id = AdventureId::of($shown instanceof ShownTrip ? $shown->trip : $shown->trail);
         // read first: a change in between then makes the copy too old, never too new
         $page = $this->pages->of($id);
-        $adventure = $id->isTrail ? $this->trails->of($id->id) : $this->trips->of($id->id);
+        $adventure = $this->read($id);
         if ($page !== null && $adventure !== null) {
             $source = self::sourceOf($shown);
             $this->pages->publish(
@@ -71,6 +86,11 @@ final readonly class SiteCopies
     {
         return $shown instanceof ShownTrip
             && SiteTripCopy::of($shown->trip, $page, self::sourceOf($shown), $this->clock->now()) === null;
+    }
+
+    private function read(AdventureId $id): Trip|Trail|null
+    {
+        return $id->isTrail ? $this->trails->of($id->id) : $this->trips->of($id->id);
     }
 
     private function copy(Trip|Trail $adventure, SitePage $page, SiteSource $source): ?PublicCopy

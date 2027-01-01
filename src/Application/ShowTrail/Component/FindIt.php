@@ -31,6 +31,6 @@ final readonly class FindIt
         // it may have been removed in between
         return $trail instanceof NoSuchTrail || $line === null
             ? new NoSuchTrail()
-            : new FoundTrail($trail, $line, $page, $source);
+            : new FoundTrail($trail, $line, $page, $source, $query->photosSeen);
     }
 }

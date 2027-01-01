@@ -27,6 +27,6 @@ final readonly class FindIt
         $page = $id instanceof Uuid ? $this->pages->of(AdventureId::trip($id)) : null;
         $trip = $this->find->by($query->id);
 
-        return $trip instanceof NoSuchTrip ? $trip : new FoundTrip($trip, $share, $page);
+        return $trip instanceof NoSuchTrip ? $trip : new FoundTrip($trip, $share, $page, $query->photosSeen);
     }
 }

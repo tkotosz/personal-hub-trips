@@ -6,9 +6,13 @@ namespace App\Tests\Unit\Application;
 
 use App\Application\SiteTrailCopy;
 use App\Application\SiteTripCopy;
+use App\Domain\Activity;
 use App\Domain\EncodedLine;
 use App\Domain\PublicCopy;
 use App\Domain\SitePage;
+use App\Domain\SiteSource;
+use App\Domain\Sky;
+use App\Domain\Weather;
 use App\Tests\Support\InventedSite;
 use App\Tests\Support\InventedTrail;
 use DateTimeImmutable;
@@ -138,6 +142,61 @@ final class SiteCopiesTest extends TestCase
             self::ofTrip()->pictures,
             self::ofTrip(InventedSite::page($trip, key: 'another'))->pictures,
         ));
+    }
+
+    public function testTheWeatherIsRoundedAsItSaysAtWhichHoursItWas(): void
+    {
+        $weather = self::listOf(self::ofTrip()->content, 'days')[0]['weather'];
+
+        self::assertSame([
+            'temperatureCelsius' => 18.0,
+            'lowestCelsius' => 0.0,
+            'highestCelsius' => 22.0,
+            'sky' => 'CLEAR',
+            'daylight' => true,
+            'windMetersPerSecond' => 3.0,
+            'gustsMetersPerSecond' => 10.0,
+            'windDirectionDegrees' => 225,
+        ], $weather);
+        self::assertStringNotContainsString('-0', json_encode($weather));
+    }
+
+    /** @return iterable<string, array{int, int}> */
+    public static function directions(): iterable
+    {
+        yield 'north' => [22, 0];
+        yield 'northeast' => [23, 45];
+        yield 'northwest' => [337, 315];
+        yield 'north again' => [338, 0];
+        yield 'all around' => [360, 0];
+    }
+
+    #[DataProvider('directions')]
+    public function testTheWindComesFromOneOfEightDirections(int $degrees, int $rounded): void
+    {
+        $trip = InventedSite::trip();
+        $wind = new Weather(18.0, 12.0, 21.0, 17.0, Sky::Clear, true, 3.0, 5.0, $degrees);
+        $activities = array_map(static fn (Activity $walk): Activity => new Activity(
+            $walk->id,
+            $walk->sport,
+            $walk->name,
+            $walk->startedAt,
+            $walk->durationSeconds,
+            $walk->distanceMeters,
+            null,
+            [],
+            $wind,
+            [],
+            [],
+            $walk->endedAt,
+        ), InventedSite::source()->activities);
+        $source = new SiteSource($activities, [], []);
+        $copy = SiteTripCopy::of($trip, InventedSite::page($trip), $source, InventedSite::later());
+
+        self::assertNotNull($copy);
+        $weather = self::listOf($copy->content, 'days')[0]['weather'];
+        self::assertIsArray($weather);
+        self::assertSame($rounded, $weather['windDirectionDegrees']);
     }
 
     public function testWithoutTheNotes(): void

@@ -73,9 +73,9 @@ final readonly class PostgresSitePages implements SitePages
         return $row === null || $row->textOrNull('adventure') === $for->asString();
     }
 
-    public function keep(SitePage $page): bool
+    public function keep(SitePage $page, callable $make): bool
     {
-        return $this->database->atOnce(function () use ($page): bool {
+        return $this->database->atOnce(function () use ($page, $make): bool {
             $id = $page->adventure->asString();
             // whoever gives the same one to another waits here until this one is kept
             $this->database->run(
@@ -106,6 +106,7 @@ final readonly class PostgresSitePages implements SitePages
                     'source_url' => $page->source?->url(),
                 ],
             );
+            $this->rebuild($page->adventure, $make);
 
             return true;
         });

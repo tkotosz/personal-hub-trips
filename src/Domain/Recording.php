@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace App\Domain;
 
 use DateTimeImmutable;
-use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 
 /**
  * What a trip needs of an activity's recording: the heights along its way, to draw them, and where it was when, to
- * place photos that do not know where they were taken.
+ * place photos that do not know where they were taken. And when it ended.
  */
 final readonly class Recording
 {
@@ -19,8 +18,9 @@ final readonly class Recording
     /**
      * @param list<int> $heights in meters, the same distance apart from the start to the end; none when unknown
      * @param list<array{int, float, float}> $places the time (seconds since 1970), latitude and longitude
+     * @param ?DateTimeImmutable $end of the last thing recorded, also where it was not known; null when nothing was
      */
-    private function __construct(public array $heights, public array $places)
+    private function __construct(public array $heights, public array $places, public ?DateTimeImmutable $end)
     {
     }
 
@@ -28,9 +28,9 @@ final readonly class Recording
      * @param list<int> $heights
      * @param list<array{int, float, float}> $places
      */
-    public static function fromStore(array $heights, array $places): self
+    public static function fromStore(array $heights, array $places, ?DateTimeImmutable $end): self
     {
-        return new self($heights, $places);
+        return new self($heights, $places, $end);
     }
 
     /** @param list<TrackPoint> $points the first one first */
@@ -38,9 +38,10 @@ final readonly class Recording
     {
         $places = [];
         $climbed = [];
-        $before = null;
+        $before = $end = null;
         $meters = 0.0;
         foreach ($points as $point) {
+            $end = max($end, $point->time);
             if ($point->position !== null) {
                 $meters += $before?->metersTo($point->position) ?? 0.0;
                 $before = $point->position;
@@ -55,7 +56,7 @@ final readonly class Recording
             }
         }
 
-        return new self(self::evenly($climbed), self::fewer($places));
+        return new self(self::evenly($climbed), self::fewer($places), $end);
     }
 
     /** Where it was at a time; null before its start and after its end. */
@@ -79,14 +80,6 @@ final readonly class Recording
         }
 
         return null;
-    }
-
-    /** The last time it says where it was; null when it never does. */
-    public function end(): ?DateTimeImmutable
-    {
-        $last = array_last($this->places);
-
-        return $last === null ? null : new SafeDateTimeImmutable("@$last[0]");
     }
 
     /**

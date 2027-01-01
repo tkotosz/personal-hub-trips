@@ -90,13 +90,19 @@ final readonly class Trip
         return $this->with(days: [...$this->days, $day->day->asString() => $day]);
     }
 
-    /** The photos its page shows now are the owner's choice from now on; those of a day it no longer has are not. */
-    public function withPhotosSettled(): self
+    /**
+     * The suggested photos the owner saw are their choice from now on; those of a day it no longer has are not.
+     *
+     * @param list<string> $seen
+     */
+    public function withPhotosSeen(array $seen): self
     {
         $trip = $this;
         foreach ($this->period->days as $day) {
             $decided = $this->day($day);
-            $trip = $decided->photos === null ? $trip : $trip->withDay($decided->showing($decided->photos->settled()));
+            $trip = $decided->photos === null
+                ? $trip
+                : $trip->withDay($decided->showing($decided->photos->seen($seen)));
         }
 
         return $trip;

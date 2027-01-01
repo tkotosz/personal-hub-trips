@@ -36,7 +36,7 @@ Feature: A trip on the owner's site
       Then visitors find "silver-coast-2026"
       And visitors read of nobody who made the trip
 
-    Scenario: What the hub suggested is the owner's choice from then on
+    Scenario: What the hub suggested and the owner saw is their choice from then on
       When the owner puts the trip on the site
       Then visitors see 2 photos of day 1
       And visitors see 1 photo of day 2
@@ -60,8 +60,51 @@ Feature: A trip on the owner's site
       When the owner puts the trip on the site
       Then visitors see no photos of day 1
       And visitors see 2 photos of day 2
+      Given the owner opened the trip
       When the owner puts the trip on the site
       Then visitors see 2 photos of day 1
+
+    Scenario: The hub suggests others while the owner has the page open
+      Given 12 photos on 2026-12-10, one every 5 minutes from 10:30
+      And 2 photos on 2026-12-11, one every 5 minutes from 08:00
+      And the trip is put together anew, without the owner looking
+      When the owner puts the trip on the site
+      Then visitors see the photos of "11:00" on day 1
+      And visitors see the photos of "09:30" on day 2
+
+    Scenario: The hub suggests only others while the owner has the page open
+      Given 10 photos on 2026-12-10, one every 5 minutes from 10:05
+      And 10 photos on 2026-12-10, one every 5 minutes from 11:05
+      And the trip is put together anew, without the owner looking
+      When the owner puts the trip on the site
+      Then visitors see no photos of day 1
+      And the photos of day 1 are still the hub's suggestion
+      And visitors see 1 photo of day 2
+
+    Scenario: The app does not say which photos the page shows
+      Given the owner chooses the photos of "10:00" for day 1
+      And the app does not say which photos the page shows
+      When the owner puts the trip on the site
+      Then visitors see the photos of "10:00" on day 1
+      And visitors see no photos of day 2
+      And the photos of day 2 are still the hub's suggestion
+
+    Scenario: Nothing is chosen when it could not be put on the site
+      Given the other services are out of reach
+      When the owner puts the trip on the site
+      Then it did not work
+      When the other services answer again
+      Then visitors find nothing
+      And the photos of day 1 are still the hub's suggestion
+      And the photos of day 2 are still the hub's suggestion
+
+    Scenario: What the owner chose stays as it is
+      Given the owner opened the trip
+      And the owner chooses the photos of "10:00" for day 1
+      And the owner chooses no photos for day 2
+      When the owner puts the trip on the site
+      Then visitors see the photos of "10:00" on day 1
+      And visitors see no photos of day 2
 
     Scenario: What was suggested for a day the trip no longer has
       Given the owner lets the trip end on 2026-12-10
@@ -137,6 +180,52 @@ Feature: A trip on the owner's site
       When the site is renewed
       Then visitors see the days "1 Coast road, 2 Way home" and 60 km
 
+    Scenario: While a recording cannot be read, nobody knows when its activity ended
+      Given these activities:
+        | id    | name       | sport   | started              | minutes | km |
+        | night | Night ride | cycling | 2026-12-11T20:00:00Z | 360     | 60 |
+      And the recording of "Night ride" goes until "2026-12-12T11:00:00Z"
+      And recordings cannot be read
+      And it is "2026-12-13T08:00:00Z"
+      When the owner puts the trip on the site
+      Then visitors see the days "1 Coast road" and 45 km
+      And for visitors the trip goes on
+      When recordings can be read again
+      And it is "2026-12-13T09:30:00Z"
+      And the site is renewed
+      Then visitors see the days "1 Coast road" and 45 km
+      Given it is "2026-12-13T11:00:00Z"
+      When the site is renewed
+      Then visitors see the days "1 Coast road, 2 Night ride" and 120 km
+
+    Scenario: No day to show while a recording cannot be read
+      Given these activities:
+        | id    | name       | sport   | started              | minutes | km |
+        | early | Early ride | cycling | 2026-12-10T06:00:00Z | 60      | 20 |
+      And the recording of "Early ride" goes until "2026-12-10T07:00:00Z"
+      And recordings cannot be read
+      When the owner puts the trip on the site
+      Then it is refused: "id" is NOTHING_TO_SHOW
+      And visitors find nothing
+      And the photos of day 1 are still the hub's suggestion
+      And the photos of day 2 are still the hub's suggestion
+
+    Scenario: One on the site stays on it while there is nothing to show
+      Given the owner puts the trip on the site
+      And these activities:
+        | id    | name       | sport   | started              | minutes | km |
+        | early | Early ride | cycling | 2026-12-10T06:00:00Z | 60      | 20 |
+      And the recording of "Early ride" goes until "2026-12-10T07:00:00Z"
+      And recordings cannot be read
+      When an hour has passed
+      And the site is renewed
+      Then visitors find nothing
+      When the owner puts the trip on the site without notes
+      And recordings can be read again
+      And the site is renewed
+      Then visitors see the days "1 Coast road, 2 Way home" and 80 km
+      And visitors read no notes
+
     Scenario: Nothing of the days after one that is held back
       Given "Coast road" was recorded until "2026-12-12T18:00:00Z"
       And it is "2026-12-13T12:00:00Z"
@@ -175,6 +264,30 @@ Feature: A trip on the owner's site
       When the owner writes "" about the trip
       And the owner notes "" on day 1
       Then visitors read no notes
+
+    Scenario: All that the owner wrote
+      When the owner puts the trip on the site without notes
+      Then the owner reads that the rest follows
+      And visitors read no notes
+      And visitors see the days "1 Coast road, 2 Way home" and 60 km
+      And visitors can have 3 pictures of the 3 there were
+      When the other services answer again
+      And the site is renewed
+      Then visitors read no notes
+      When the owner puts the trip on the site without notes
+      Then the owner reads that all of it is on the site
+
+    Scenario: Its address
+      When the owner puts the trip on the site as "by-the-sea"
+      Then the owner reads that the rest follows
+      And visitors find "by-the-sea"
+      And visitors read "Two days of sun." and "Wind all day."
+
+    Scenario: Another trip is not put on while they are down
+      Given the trip "Golden Coast" from 2026-12-10 to 2026-12-10 in "Europe/London"
+      When the owner puts the trip on the site
+      Then it did not work
+      And visitors find "silver-coast-2026"
 
     Scenario: An activity
       When the owner leaves out "Coast road"

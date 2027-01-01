@@ -26,9 +26,6 @@ use Psr\Clock\ClockInterface;
 /** The trail's outings with their places and photos, and how far it is with them. */
 final readonly class PutTogether
 {
-    /** When exactly an older one ended does not matter to anyone: its recording is not read for that. */
-    private const string RECENT = '-14 days';
-
     public function __construct(
         private Activities $activities,
         private ReadRecordings $recordings,
@@ -50,10 +47,11 @@ final readonly class PutTogether
             static fn (OnTrail $outing): Activity => $outing->activity,
             $outings,
         ));
+        // when exactly an older one ended does not matter to anyone: its recording is not read for that
         $recordings = $this->recordings->of(array_values(array_filter($activities, fn (Activity $activity): bool
-            => $activity->startedAt > $this->clock->now()->modify(self::RECENT))));
+            => !$activity->isFromLongAgo($this->clock->now()))));
         $activities = array_map(static fn (Activity $activity): Activity
-            => $activity->recordedUntil(($recordings[$activity->id->asString()] ?? null)?->end()), $activities);
+            => $activity->endingWith($recordings[$activity->id->asString()] ?? null), $activities);
         // what was said about activities that are gone is not on the page
         $there = $trail->onlyWith($activities);
         $photos = $this->photos->of($there->photos());

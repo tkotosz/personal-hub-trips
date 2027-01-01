@@ -30,8 +30,8 @@ interface Activities
      * What was recorded on some of them.
      *
      * @param list<HubId> $ids
-     * @return array<string, Recording> by the activity's id; an empty one when nothing was recorded, and none of an
-     *                                  activity whose recording can't be read now
+     * @return array<string, Recording> by the activity's id; an empty one when it has no recording (it was written in
+     *                                  by hand), and none of an activity whose recording can't be read now
      */
     public function recordings(array $ids): array;
 }

@@ -90,7 +90,8 @@ final class SiteTest extends TestCase
         self::assertSame(404, $this->get('/pictures/none/small')->getStatusCode());
 
         $this->ask('/graphql/admin', "{ trip(id: \"$id\") { days { photos { id } } } }");
-        $put = $this->admin("showOnSite(input: { id: \"$id\" }) { site { url } userErrors { code } }");
+        $put = $this->admin("showOnSite(input: { id: \"$id\", photos: [\"secret-photo-0-0\", \"secret-photo-0-1\"] })"
+            . ' { site { url } userErrors { code } }');
         self::assertSame('https://example.org/adventures/silver-coast-2026', $put->in('site')->text('url'));
         [$one, $other] = $this->photos();
         $small = $this->get("/pictures/$one/small");
@@ -125,6 +126,13 @@ final class SiteTest extends TestCase
         self::assertSame(404, $this->get("/pictures/$one/small")->getStatusCode());
         self::assertSame(404, $this->get("/pictures/$one/preview")->getStatusCode());
         self::assertFalse($this->hasPreview());
+        $this->admin("changeTrip(input: { id: \"$id\", text: \"Sun and wind\" }) { userErrors { code } }");
+        $text = 'publicTrip(slug: "silver-coast-2026") { text }';
+        self::assertTrue($this->visit($text)->in('publicTrip')->has('text'));
+        self::assertTrue($this->admin("showOnSite(input: { id: \"$id\", withNotes: false })"
+            . ' { isPending userErrors { code } }')->isTrue('isPending'));
+        self::assertFalse($this->visit($text)->in('publicTrip')->has('text'));
+        self::assertSame([$other], $this->photos());
 
         $this->admin("takeOffSite(id: \"$id\") { userErrors { code } }");
         self::assertFalse($this->visit('publicTrip(slug: "silver-coast-2026") { name }')->has('publicTrip'));

@@ -29,14 +29,14 @@ final class ShowTrailContext implements Context
     #[Given('the owner opened the trail')]
     public function theOwnerOpened(): void
     {
-        $this->open->open();
+        $this->open->look();
         $this->open->page();
     }
 
     #[When('the owner opens the trail')]
     public function theOwnerOpens(): void
     {
-        $this->open->open();
+        $this->open->look();
     }
 
     #[Then('there is no such trail')]

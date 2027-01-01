@@ -36,7 +36,8 @@ final readonly class SuggestPhotos
             $activity = $outing->activity;
             $count = $counts[$number] ?? 0;
             $photos[$activity->id->asString()] = $count;
-            if (PickedPhotos::areDue($measured->trail->answer($activity->id)?->photos, $count)) {
+            $picked = $measured->trail->answer($activity->id)?->photos;
+            if (PickedPhotos::areDue($picked, $count, $measured->photosSeen)) {
                 $suggestions[] = [$activity->id, $this->suggest->span($activity->span(), $count)];
             }
         }

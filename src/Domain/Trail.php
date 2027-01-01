@@ -139,12 +139,18 @@ final readonly class Trail
         );
     }
 
-    /** The photos its page shows now are the owner's choice from now on. */
-    public function withPhotosSettled(): self
+    /**
+     * The suggested photos the owner saw are their choice from now on.
+     *
+     * @param list<string> $seen
+     */
+    public function withPhotosSeen(array $seen): self
     {
         $trail = $this;
         foreach ($this->outings() as $outing) {
-            $trail = $outing->photos === null ? $trail : $trail->answered($outing->showing($outing->photos->settled()));
+            $trail = $outing->photos === null
+                ? $trail
+                : $trail->answered($outing->showing($outing->photos->seen($seen)));
         }
 
         return $trail;

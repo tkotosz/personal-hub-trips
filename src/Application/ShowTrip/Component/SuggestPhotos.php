@@ -13,7 +13,7 @@ use App\Domain\Trip;
 /**
  * Suggests photos for the days the owner chose none for: when the trip is new, and when photos came after it. This is
  * done when the trip is looked at, as nobody tells this service that new photos came. What is suggested is kept, so
- * it happens once.
+ * it happens once. What the owner looks at while they put the trip on their site stays: that is what they choose.
  */
 final readonly class SuggestPhotos
 {
@@ -25,7 +25,7 @@ final readonly class SuggestPhotos
     {
         $suggestions = [];
         foreach ($counted->trip->period->days as $day) {
-            if ($counted->trip->day($day)->wantsSuggestion($counted->photosOn($day))) {
+            if ($counted->trip->day($day)->wantsSuggestion($counted->photosOn($day), $counted->photosSeen)) {
                 $suggestions[] = [
                     $day,
                     $this->photos->span($day->in($counted->trip->zone), $counted->photosOn($day)),

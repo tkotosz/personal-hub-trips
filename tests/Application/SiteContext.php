@@ -14,11 +14,14 @@ use App\Application\OpenPublicPicture\OpenPublicPicture;
 use App\Application\RenewCopy\Data\NextCopy;
 use App\Application\RenewCopy\Error\NothingToRenew;
 use App\Application\RenewCopy\RenewCopy;
+use App\Application\ShowAdventure\Data\AdventureQuery;
+use App\Application\ShowAdventure\ShowAdventure;
 use App\Application\ShowAdventures\Data\AdventuresQuery;
 use App\Application\ShowAdventures\ReadModel\ListedAdventures;
 use App\Application\ShowAdventures\ShowAdventures;
 use App\Application\ShowOnSite\Data\AdventureToShow;
 use App\Application\ShowOnSite\Data\NamedSource;
+use App\Application\ShowOnSite\Data\OnSite;
 use App\Application\ShowOnSite\ShowOnSite;
 use App\Application\ShowPublicAdventures\Data\PublicAdventuresQuery;
 use App\Application\ShowPublicAdventures\Data\PublicCards;
@@ -29,11 +32,12 @@ use App\Application\SuggestSlug\Data\SlugQuery;
 use App\Application\SuggestSlug\SuggestSlug;
 use App\Application\TakeOffSite\Data\AdventureToHide;
 use App\Application\TakeOffSite\TakeOffSite;
+use App\Domain\AdventureId;
 use App\Domain\NoSuchAdventure;
 use App\Domain\NoSuchPage;
 use App\Domain\PublicPage;
-use App\Domain\SitePage;
 use App\Domain\Slug;
+use App\Domain\Uuid;
 use App\Infrastructure\InMemory\InMemoryActivities;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Infrastructure\Json;
@@ -57,6 +61,7 @@ final class SiteContext implements Context
     private array $pictures = [];
     /** Who the owner says made the trail; null: they don't say. */
     private ?NamedSource $source = null;
+    private bool $saysPhotos = true;
 
     public function __construct(
         private readonly Pipelines $pipelines,
@@ -80,6 +85,30 @@ final class SiteContext implements Context
         $photos->isReachable = false;
     }
 
+    #[When('the other services answer again')]
+    public function theyAnswer(InMemoryActivities $activities, InMemoryPhotos $photos): void
+    {
+        $activities->isReachable = true;
+        $photos->isReachable = true;
+    }
+
+    /** As the worker does, and every change of the trip: the page the owner has open stays as it is. */
+    #[Given('/^the (trip|trail) is put together anew, without the owner looking$/')]
+    public function itIsPutTogether(string $what): void
+    {
+        $id = Uuid::fromTrusted($this->idOf($what));
+        $this->pipelines->run(
+            ShowAdventure::class,
+            new AdventureQuery($what === 'trail' ? AdventureId::trail($id) : AdventureId::trip($id)),
+        );
+    }
+
+    #[Given('the app does not say which photos the page shows')]
+    public function theAppDoesNotSay(): void
+    {
+        $this->saysPhotos = false;
+    }
+
     #[Given('/^the owner says that "([^"]*)" made the trail, with the website "([^"]*)"$/')]
     public function theOwnerSaysWhoMadeIt(string $name, string $url): void
     {
@@ -95,11 +124,15 @@ final class SiteContext implements Context
     #[When('/^the owner puts the (trip|trail) on the site( without notes)?(?: as "([^"]+)")?$/')]
     public function theOwnerPutsItOn(string $what, string $without = '', ?string $slug = null): void
     {
-        $this->last->value = $this->pipelines->run(
-            ShowOnSite::class,
-            new AdventureToShow($this->idOf($what), $slug, $without === '', $this->source),
-        );
-        if ($this->last->value instanceof SitePage && $this->pictures === []) {
+        $seen = $what === 'trail' ? $this->trail->seen : $this->trip->seen;
+        $this->last->value = $this->pipelines->run(ShowOnSite::class, new AdventureToShow(
+            $this->idOf($what),
+            $slug,
+            $without === '',
+            $this->source,
+            $this->saysPhotos ? $seen : null,
+        ));
+        if ($this->last->value instanceof OnSite && $this->pictures === []) {
             $this->pictures = $this->picturesOf($this->page());
         }
     }
@@ -121,6 +154,13 @@ final class SiteContext implements Context
     public function nothingToRenew(): void
     {
         Assert::isInstanceOf($this->pipelines->run(RenewCopy::class, new NextCopy()), NothingToRenew::class);
+    }
+
+    #[Then('/^the owner reads that (all of it is on the site|the rest follows)$/')]
+    public function theOwnerReads(string $what): void
+    {
+        Assert::isInstanceOf($this->last->value, OnSite::class);
+        Assert::same($this->last->value->isPending, $what === 'the rest follows');
     }
 
     #[Then('there is no such trip or trail')]
@@ -236,6 +276,13 @@ final class SiteContext implements Context
         Assert::true($chosen->arePhotosChosen);
         Assert::same(implode(', ', array_map($this->trip->timeOf(...), $chosen->photos)), $times);
         Assert::count($this->day($day)->list('photos'), count($chosen->photos));
+    }
+
+    #[Then("/^the photos of day (\d+) are still the hub's suggestion$/")]
+    public function theyAreASuggestion(int $day): void
+    {
+        $this->trip->open();
+        Assert::false($this->trip->shownDay($day)->arePhotosChosen);
     }
 
     #[Then('/^visitors see a photo of day (\d+) at ([\d.]+), ([\d.]+)$/')]

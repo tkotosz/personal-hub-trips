@@ -28,7 +28,8 @@ interface Photos
     public function of(array $ids): array;
 
     /**
-     * Has the large pictures of some photos made, for when they are looked at.
+     * Has the large pictures of some photos made, and the clips of the videos among them, for when they are looked
+     * at.
      *
      * @param list<HubId> $ids all of photos that exist
      * @throws SourceUnavailable

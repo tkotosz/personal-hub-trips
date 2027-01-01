@@ -28,7 +28,9 @@ final readonly class HubPhotos implements Photos
         . ' photos(first: 100, after: $after, filter: { from: $from, to: $to }) {'
         . ' nodes { ' . self::FIELDS . ' } pageInfo { hasNextPage endCursor } } }';
     private const string LARGE = 'mutation ($photoIds: [ID!]!) {'
-        . ' makeLargePictures(input: { photoIds: $photoIds }) { userErrors { code } } }';
+        . ' makeLargePictures(input: { photoIds: $photoIds }) { photos { id kind } userErrors { code } } }';
+    private const string CLIPS = 'mutation ($photoIds: [ID!]!) {'
+        . ' makeClips(input: { photoIds: $photoIds }) { userErrors { code } } }';
 
     public function __construct(private Subgraph $photos)
     {
@@ -88,7 +90,7 @@ final readonly class HubPhotos implements Photos
         $parts = array_chunk($ids, self::PICTURES);
         $answers = $this->photos->askEach(array_map(static fn (array $some): array => ['{ ' . implode(' ', array_map(
             static fn (int $number, HubId $id): string => "p$number: photo(id: "
-                . json_encode($id->asString()) . ') { ' . self::FIELDS . ' large { id } thumbnail }',
+                . json_encode($id->asString()) . ') { ' . self::FIELDS . ' large { id } clip { id } thumbnail }',
             array_keys($some),
             $some,
         )) . ' }', []], $parts), self::ASKED_AT_ONCE);
@@ -116,16 +118,36 @@ final readonly class HubPhotos implements Photos
     {
         try {
             foreach (array_chunk($ids, self::AT_ONCE) as $some) {
-                $answer = $this->photos->ask(self::LARGE, [
-                    'photoIds' => array_map(static fn (HubId $id): string => $id->asString(), $some),
-                ])->in('makeLargePictures');
-                foreach ($answer->list('userErrors') as $error) {
-                    throw new RuntimeException('It makes no large pictures: ' . $error->text('code'));
+                $large = $this->want(
+                    self::LARGE,
+                    'makeLargePictures',
+                    array_map(static fn (HubId $id): string => $id->asString(), $some),
+                );
+                $videos = array_filter(
+                    $large->list('photos'),
+                    static fn (Json $photo): bool => $photo->text('kind') === 'VIDEO',
+                );
+                if ($videos !== []) {
+                    $this->want(self::CLIPS, 'makeClips', array_map(
+                        static fn (Json $video): string => $video->text('id'),
+                        array_values($videos),
+                    ));
                 }
             }
         } catch (RuntimeException $exception) {
             throw self::unavailable($exception);
         }
+    }
+
+    /** @param list<string> $ids */
+    private function want(string $mutation, string $name, array $ids): Json
+    {
+        $answer = $this->photos->ask($mutation, ['photoIds' => $ids])->in($name);
+        foreach ($answer->list('userErrors') as $error) {
+            throw new RuntimeException("$name was refused: " . $error->text('code'));
+        }
+
+        return $answer;
     }
 
     private static function photo(Json $photo): Photo
@@ -142,6 +164,7 @@ final readonly class HubPhotos implements Photos
             $photo->has('height') ? (int) $photo->number('height') : null,
             $photo->has('large') ? $photo->in('large')->text('id') : null,
             $photo->has('thumbnail') ? $photo->text('thumbnail') : null,
+            $photo->has('clip') ? $photo->in('clip')->text('id') : null,
         );
     }
 

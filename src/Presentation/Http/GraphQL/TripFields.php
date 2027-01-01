@@ -159,6 +159,7 @@ final readonly class TripFields
             ],
             'width' => $shown->photo->width,
             'height' => $shown->photo->height,
+            'clip' => $shown->photo->clipFile === null ? null : ['id' => $shown->photo->clipFile],
             ...self::pictures($shown->photo),
         ];
     }

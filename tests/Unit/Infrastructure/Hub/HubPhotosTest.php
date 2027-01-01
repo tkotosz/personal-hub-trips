@@ -58,6 +58,7 @@ final class HubPhotosTest extends TestCase
                 'height' => 300,
                 'large' => ['id' => 'f1'],
                 'thumbnail' => 'UklGRg==',
+                'clip' => ['id' => 'c1'],
             ],
             'p1' => null,
             'p2' => self::photo('p3'),
@@ -76,6 +77,7 @@ final class HubPhotosTest extends TestCase
                 300,
                 'f1',
                 'UklGRg==',
+                'c1',
             ),
             'p3' => new Photo(HubId::fromTrusted('p3'), $takenAt, false, null, null, null),
         ], $photos);
@@ -85,9 +87,8 @@ final class HubPhotosTest extends TestCase
     public function testManyAreAskedForInParts(): void
     {
         $ids = self::ids(...array_map(static fn (int $n): string => "p$n", range(1, 60)));
-        $service = new FakeService([], [], [], [], [], [], ['makeLargePictures' => ['userErrors' => []]], [
-            'makeLargePictures' => ['userErrors' => []],
-        ]);
+        $asked = ['makeLargePictures' => ['photos' => [], 'userErrors' => []]];
+        $service = new FakeService([], [], [], [], [], [], $asked, $asked);
         $photos = new HubPhotos($service->subgraph());
 
         self::assertSame([], $photos->of($ids));
@@ -119,6 +120,19 @@ final class HubPhotosTest extends TestCase
         $this->expectException(SourceUnavailable::class);
 
         new HubPhotos($service->subgraph())->wantLarge(self::ids('gone'));
+    }
+
+    public function testClipsAreAskedForOfTheVideosAmongThem(): void
+    {
+        $service = new FakeService(['makeLargePictures' => [
+            'photos' => [['id' => 'p1', 'kind' => 'PHOTO'], ['id' => 'p2', 'kind' => 'VIDEO']],
+            'userErrors' => [],
+        ]], ['makeClips' => ['userErrors' => []]]);
+
+        new HubPhotos($service->subgraph())->wantLarge(self::ids('p1', 'p2'));
+
+        self::assertStringContainsString('makeClips(input: { photoIds: $photoIds })', $service->query(1));
+        self::assertSame(['photoIds' => ['p2']], $service->variables(1));
     }
 
     public function testAServiceThatIsDown(): void

@@ -73,7 +73,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     private const string ID = '0198c2a0-0000-4000-8000-000000000001';
 
     private const string PHOTO = '{ id takenAt isVideo caption position { latitude longitude } width height thumbnail'
-        . ' large { id } }';
+        . ' large { id } clip { id } }';
     private const string PAGE = '{ trip(id: "x") { id name from to timeZone text cover { id } distanceMeters'
         . ' durationSeconds elevationGainMeters newTownCount newSummitCount days { number day startsAt endsAt title'
         . ' ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount arePhotosChosen'
@@ -183,13 +183,14 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'photos' => [[
                     'id' => 'p1',
                     'takenAt' => '2026-05-01T10:00:00.000Z',
-                    'isVideo' => false,
+                    'isVideo' => true,
                     'caption' => 'Low tide',
                     'position' => ['latitude' => 10, 'longitude' => 20],
                     'width' => 400,
                     'height' => 300,
                     'thumbnail' => 'UklGRg==',
                     'large' => ['id' => 'f1'],
+                    'clip' => ['id' => 'c1'],
                 ]],
             ], [
                 'number' => 2,
@@ -475,7 +476,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         $takenAt = new DateTimeImmutable('2026-05-01T10:00:00Z');
 
         return new ShownPhoto(
-            new Photo(HubId::fromTrusted('p1'), $takenAt, false, null, 400, 300, 'f1', 'UklGRg=='),
+            new Photo(HubId::fromTrusted('p1'), $takenAt, true, null, 400, 300, 'f1', 'UklGRg==', 'c1'),
             Words::fromTrusted('Low tide'),
             Position::fromTrusted(10.0, 20.0),
         );

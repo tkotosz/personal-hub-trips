@@ -17,6 +17,8 @@ final class InMemoryPhotos implements Photos
     public array $photos = [];
     /** @var list<string> the ids large pictures were asked for */
     public array $wanted = [];
+    /** @var list<string> the ids clips were asked for */
+    public array $wantedClips = [];
     public bool $makesPictures = true;
     public bool $isReachable = true;
 
@@ -57,7 +59,12 @@ final class InMemoryPhotos implements Photos
         if (!$this->makesPictures) {
             throw new SourceUnavailable('No pictures now');
         }
-        $this->wanted = [...$this->wanted, ...array_map(static fn (HubId $id): string => $id->asString(), $ids)];
+        foreach ($ids as $id) {
+            $this->wanted[] = $id->asString();
+            if (($this->photos[$id->asString()] ?? null)?->isVideo === true) {
+                $this->wantedClips[] = $id->asString();
+            }
+        }
     }
 
     private function reach(): void

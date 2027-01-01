@@ -21,8 +21,9 @@ use Turnout\Pipeline\Pipeline;
 
 /**
  * The use case: what guests of a shared trip see, or visitors of the owner's site, is made anew: after a change of the
- * owner's, and once an hour for what nobody tells this service: another name of an activity, a large picture that was
- * made since, a day whose time to appear has come. Clips its videos still need are asked for then.
+ * owner's, and once an hour for what nobody tells this service: another name of an activity, a day whose time to appear
+ * has come. A page of the site waits only two minutes while a large picture of it is still being made. Clips its videos
+ * still need are asked for then.
  */
 final readonly class RenewCopy
 {

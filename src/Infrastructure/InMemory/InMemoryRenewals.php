@@ -15,9 +15,15 @@ final readonly class InMemoryRenewals implements Renewals
     {
     }
 
-    public function next(DateTimeImmutable $before, DateTimeImmutable $now): ?AdventureId
-    {
-        $waiting = [...array_values($this->shares->waiting($before)), ...array_values($this->site->waiting($before))];
+    public function next(
+        DateTimeImmutable $before,
+        DateTimeImmutable $unfinishedBefore,
+        DateTimeImmutable $now,
+    ): ?AdventureId {
+        $waiting = [
+            ...array_values($this->shares->waiting($before)),
+            ...array_values($this->site->waiting($before, $unfinishedBefore)),
+        ];
         // null, never tried, is before every time
         usort($waiting, static fn (array $a, array $b): int => [$a[1], $a[2]] <=> [$b[1], $b[2]]);
         $next = $waiting[0][0] ?? null;

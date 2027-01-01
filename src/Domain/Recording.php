@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Domain;
 
 use DateTimeImmutable;
-use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 
 /**
  * What a trip needs of an activity's recording: the heights along its way, to draw them, and where it was when, to
@@ -28,13 +27,10 @@ final readonly class Recording
     /**
      * @param list<int> $heights
      * @param list<array{int, float, float}> $places
-     * @param ?DateTimeImmutable $end null: that of its last place (it was kept before the end was)
      */
     public static function fromStore(array $heights, array $places, ?DateTimeImmutable $end): self
     {
-        $last = array_last($places);
-
-        return new self($heights, $places, $end ?? ($last === null ? null : new SafeDateTimeImmutable("@$last[0]")));
+        return new self($heights, $places, $end);
     }
 
     /** @param list<TrackPoint> $points the first one first */

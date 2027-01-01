@@ -84,9 +84,6 @@ final class RecordingTest extends TestCase
             new TrackPoint(self::time('11:30'), null, 100.0),
         ])->end);
         self::assertNull(Recording::of([])->end);
-        $place = [self::time('10:00')->getTimestamp(), 1.0, 20.0];
-        $old = Recording::fromStore([], [$place], null);
-        self::assertEquals(self::time('10:00'), $old->end, 'kept before its end was');
     }
 
     private static function point(string $time, float $latitude, ?float $elevation): TrackPoint

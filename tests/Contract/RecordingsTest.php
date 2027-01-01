@@ -17,8 +17,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Safe\DateTimeImmutable;
 
-use function Safe\file_get_contents;
-
 /** The same cases for the recordings, in memory and in PostgreSQL. */
 final class RecordingsTest extends TestCase
 {
@@ -69,21 +67,23 @@ final class RecordingsTest extends TestCase
         self::assertEquals(['a1' => $empty], $recordings->of([self::activity('a1', 700)]));
     }
 
-    public function testTheEmptyOnesKeptBeforeAreReadAgain(): void
+    public function testWhatAnOlderReleaseKeptIsReadAgain(): void
     {
         self::$schema = PostgresSchema::create();
         $pdo = self::$schema->pdo;
-        // as it was before: an empty one may have been a file that could not be read
-        $pdo->exec('ALTER TABLE recordings DROP COLUMN ended_at');
+        // after the migration: the older release may still run. Its empty one may be a file it could not read
         $insert = $pdo->prepare('INSERT INTO recordings (activity, version, heights, places) VALUES (?, ?, ?, ?)');
         $insert->execute(['a1', self::activity('a1', 600)->version(), '[]', '[]']);
         $insert->execute(['a2', self::activity('a2', 600)->version(), '[5]', '[[1777626000, 10.5, 20]]']);
+        $recordings = new PostgresRecordings(new Database($pdo));
+        $activities = [self::activity('a1', 600), self::activity('a2', 600)];
 
-        $pdo->exec(file_get_contents(dirname(__DIR__, 2) . '/migrations/006-ends-of-recordings.sql'));
+        self::assertSame([], $recordings->of($activities));
 
-        $kept = new PostgresRecordings(new Database($pdo))->of([self::activity('a1', 600), self::activity('a2', 600)]);
-        self::assertSame(['a2'], array_keys($kept));
-        self::assertSame(1777626000, $kept['a2']->end?->getTimestamp());
+        $read = Recording::fromStore([], [], new DateTimeImmutable('2026-05-01T12:30:00Z'));
+        $recordings->keep($activities[0], $read);
+
+        self::assertEquals(['a1' => $read], $recordings->of($activities));
     }
 
     private static function activity(string $id, int $seconds): Activity

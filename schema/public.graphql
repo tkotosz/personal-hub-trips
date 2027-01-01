@@ -147,7 +147,7 @@ type PublicActivity {
   heights: [Int!]!
 }
 
-"The data is from Open-Meteo (CC BY 4.0): whoever shows it names it."
+"Rounded to whole degrees and whole meters per second. The data is from Open-Meteo (CC BY 4.0): whoever shows it names it."
 type PublicWeather {
   temperatureCelsius: Float!
   lowestCelsius: Float!
@@ -156,7 +156,7 @@ type PublicWeather {
   daylight: Boolean!
   windMetersPerSecond: Float!
   gustsMetersPerSecond: Float!
-  "Where it came from: 0 is north, 90 east."
+  "Where it came from, one of eight directions: 0 is north, 45 northeast, 90 east, up to 315."
   windDirectionDegrees: Int!
 }
 

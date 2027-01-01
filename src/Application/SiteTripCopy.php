@@ -165,19 +165,31 @@ final readonly class SiteTripCopy
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Rounded: with exact values, the day and the way, anyone could look up in the archive they are from at which hours
+     * the owner was out.
+     *
+     * @return array<string, mixed>
+     */
     private static function weather(Weather $weather): array
     {
         return [
-            'temperatureCelsius' => $weather->temperatureCelsius,
-            'lowestCelsius' => $weather->lowestCelsius,
-            'highestCelsius' => $weather->highestCelsius,
+            'temperatureCelsius' => self::whole($weather->temperatureCelsius),
+            'lowestCelsius' => self::whole($weather->lowestCelsius),
+            'highestCelsius' => self::whole($weather->highestCelsius),
             'sky' => $weather->sky->value,
             'daylight' => $weather->daylight,
-            'windMetersPerSecond' => $weather->windMetersPerSecond,
-            'gustsMetersPerSecond' => $weather->gustsMetersPerSecond,
-            'windDirectionDegrees' => $weather->windDirectionDegrees,
+            'windMetersPerSecond' => self::whole($weather->windMetersPerSecond),
+            'gustsMetersPerSecond' => self::whole($weather->gustsMetersPerSecond),
+            // one of eight: 360 is north again
+            'windDirectionDegrees' => (int) round($weather->windDirectionDegrees / 45) * 45 % 360,
         ];
+    }
+
+    private static function whole(float $value): float
+    {
+        // without the minus of -0.0
+        return round($value) + 0.0;
     }
 
     /**

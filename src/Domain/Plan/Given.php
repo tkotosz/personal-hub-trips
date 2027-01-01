@@ -30,11 +30,14 @@ final class Given
     /**
      * @param array<array-key, mixed> $values
      * @param list<string> $path
+     * @param bool $isStored whether it was given earlier, perhaps to another release: then a field that is not known is
+     *     passed over, and nothing is too long, too large or too many
      */
     private function __construct(
         private readonly array $values,
         private readonly array $path,
         private readonly PlanMistakes $mistakes,
+        private readonly bool $isStored,
     ) {
     }
 
@@ -46,10 +49,20 @@ final class Given
      */
     public static function from(mixed $values, callable $read, array $path = []): object
     {
-        $mistakes = new PlanMistakes();
-        $made = self::object($values, $path, $mistakes, $read);
+        return self::made($values, $read, $path, false);
+    }
 
-        return $made === null || $mistakes->all !== [] ? $mistakes : $made;
+    /**
+     * What is kept in the store.
+     *
+     * @template T of object
+     * @param array<array-key, mixed> $values
+     * @param callable(self): T $read
+     * @return T|PlanMistakes
+     */
+    public static function stored(array $values, callable $read): object
+    {
+        return self::made($values, $read, [], true);
     }
 
     public function has(string $name): bool
@@ -118,7 +131,13 @@ final class Given
             $this->wrong($name, 'INVALID', 'This is a text.');
         }
 
-        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+        // hard spaces too: a text that is left empty is none
+        $text = is_string($value) ? mb_trim($value) : '';
+        if (!$this->isStored && preg_match('/[\x00-\x08\x0E-\x1F\x7F]/', $text) === 1) {
+            $this->wrong($name, 'INVALID', 'It has a character that is no text.');
+        }
+
+        return $text === '' ? null : $text;
     }
 
     /** To the last byte. */
@@ -148,7 +167,7 @@ final class Given
         if ($value === null) {
             return null;
         }
-        if ((is_int($value) || is_float($value)) && $value >= $least && $value <= $most) {
+        if ((is_int($value) || is_float($value)) && ($this->isStored || ($value >= $least && $value <= $most))) {
             return (float) $value;
         }
         $this->wrong($name, 'INVALID', sprintf('This is a number from %s to %s.', $least, $most));
@@ -264,7 +283,7 @@ final class Given
     {
         $value = $this->value($name);
 
-        return $value === null ? null : self::object($value, [...$this->path, $name], $this->mistakes, $read);
+        return $value === null ? null : $this->inside($value, [$name], $read);
     }
 
     /**
@@ -276,7 +295,7 @@ final class Given
     {
         $all = [];
         foreach ($this->items($name, $atMost) as $i => $item) {
-            $one = self::object($item, [...$this->path, $name, (string) $i], $this->mistakes, $read);
+            $one = $this->inside($item, [$name, (string) $i], $read);
             if ($one !== null) {
                 $all[] = $one;
             }
@@ -326,21 +345,51 @@ final class Given
     }
 
     /**
+     * @template T of object
+     * @param callable(self): ?T $read
+     * @param list<string> $path
+     * @return T|PlanMistakes
+     */
+    private static function made(mixed $values, callable $read, array $path, bool $isStored): object
+    {
+        $mistakes = new PlanMistakes();
+        $made = self::object($values, $path, $mistakes, $isStored, $read);
+
+        return $made === null || $mistakes->all !== [] ? $mistakes : $made;
+    }
+
+    /**
+     * @template T
+     * @param list<string> $path from this object
+     * @param callable(self): T $read
+     * @return ?T
+     */
+    private function inside(mixed $values, array $path, callable $read): mixed
+    {
+        return self::object($values, [...$this->path, ...$path], $this->mistakes, $this->isStored, $read);
+    }
+
+    /**
      * @template T
      * @param list<string> $path
      * @param callable(self): T $read
      * @return ?T
      */
-    private static function object(mixed $values, array $path, PlanMistakes $mistakes, callable $read): mixed
-    {
+    private static function object(
+        mixed $values,
+        array $path,
+        PlanMistakes $mistakes,
+        bool $isStored,
+        callable $read,
+    ): mixed {
         if (!is_array($values) || ($values !== [] && array_is_list($values))) {
             $mistakes->add(new PlanMistake($path, 'INVALID', 'This is an object with fields.'));
 
             return null;
         }
-        $given = new self($values, $path, $mistakes);
+        $given = new self($values, $path, $mistakes, $isStored);
         $made = $read($given);
-        foreach (array_keys(array_diff_key($values, $given->read)) as $name) {
+        foreach ($isStored ? [] : array_keys(array_diff_key($values, $given->read)) as $name) {
             $given->wrong((string) $name, 'UNKNOWN', 'There is no such field.');
         }
 
@@ -363,7 +412,7 @@ final class Given
 
             return [];
         }
-        if (count($value) > $atMost) {
+        if (count($value) > $atMost && !$this->isStored) {
             $this->wrong($name, 'TOO_MANY', "There are at most $atMost.");
 
             return [];
@@ -382,7 +431,7 @@ final class Given
         foreach ($this->items($name, self::MOST) as $i => $item) {
             // a mistake of it is at the item's own place in the list
             $mistakes = new PlanMistakes();
-            $strings[] = $read(new self([$item], [], $mistakes));
+            $strings[] = $read(new self([$item], [], $mistakes, $this->isStored));
             foreach ($mistakes->all as $mistake) {
                 $this->mistaken([$name, (string) $i], $mistake->code, $mistake->message);
             }
@@ -398,7 +447,7 @@ final class Given
             return null;
         }
         $number = is_float($value) && floor($value) === $value ? (int) $value : $value;
-        if (is_int($number) && $number >= $least && $number <= $most) {
+        if (is_int($number) && ($this->isStored || ($number >= $least && $number <= $most))) {
             return $number;
         }
         $this->mistaken($path, 'INVALID', "This is a whole number from $least to $most.");
@@ -433,7 +482,7 @@ final class Given
 
     private function upTo(int $longest, string $name, string $text): string
     {
-        if (mb_strlen($text) > $longest) {
+        if (mb_strlen($text) > $longest && !$this->isStored) {
             $this->wrong($name, 'TOO_LONG', "It has at most $longest characters.");
         }
 

@@ -55,7 +55,7 @@ final readonly class PlanDay
      */
     public static function fromStore(int $number, int $version, array $fields): self
     {
-        $day = Given::from($fields, static fn (Given $given): self => new self(
+        $day = Given::stored($fields, static fn (Given $given): self => new self(
             $number,
             $version,
             self::fields($given, $number, null, null, static fn (Given $sight): ?string => $sight->string('picture')),

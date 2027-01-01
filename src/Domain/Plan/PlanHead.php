@@ -46,7 +46,7 @@ final readonly class PlanHead
      */
     public static function fromStore(array $fields): self
     {
-        $head = Given::from($fields, static fn (Given $given): self
+        $head = Given::stored($fields, static fn (Given $given): self
             => new self(self::fields($given, static fn (): string => '', Period::LONGEST, [], null)));
 
         return $head instanceof self ? $head : throw new RuntimeException('A stored plan is not one');

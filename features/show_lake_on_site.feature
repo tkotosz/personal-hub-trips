@@ -140,6 +140,27 @@ Feature: The laps around a lake on the owner's site
       Then visitors see the laps "Spring lap*" around it, 12 km in all
       And visitors can have none of the pictures there were
 
+    Scenario: Kept off the site later, while the photos are out of reach
+      Given 2 photos were taken on "Fog lap", and the owner chose 2
+      And 1 photos were taken on "Spring lap", and the owner chose 1
+      And the owner puts "Mirror Lake" on the site
+      And the site is renewed
+      And "Fog lap" is kept off the site
+      And the photos are out of reach
+      When an hour has passed
+      And the site can't be renewed
+      Then visitors see the laps "Spring lap*" around it, 12 km in all
+      And visitors see 1 photo of "Spring lap"
+      And visitors can have 1 of the 3 pictures there were
+      When the owner says "Not a lap" of "Spring lap"
+      And the owner says "It was a lap" of "Spring lap"
+      Then visitors see the laps "Spring lap*" around it, 12 km in all
+      When "Fog lap" is no longer kept off the site
+      And the photos can be reached again
+      And the site is renewed
+      Then visitors see the laps "Spring lap, Fog lap*" around it, 25 km in all
+      And visitors can have 3 of the 3 pictures there were
+
     Scenario: The only ones
       Given "Fog lap" is kept off the site
       And "Spring lap" is kept off the site

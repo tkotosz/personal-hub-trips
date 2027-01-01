@@ -176,11 +176,7 @@ final readonly class PostgresSitePages implements SitePages
             foreach ($pictures as $photo) {
                 $photos[$photo->id->asString()] = $photo;
             }
-            $this->database->run(
-                'INSERT INTO site_sources (adventure, source) VALUES (:id, :source)'
-                . ' ON CONFLICT (adventure) DO UPDATE SET source = EXCLUDED.source',
-                ['id' => $page->adventure->asString(), 'source' => StoredSource::write($source->with($photos))],
-            );
+            $this->write($page->adventure, $source->with($photos));
         });
     }
 
@@ -189,19 +185,16 @@ final readonly class PostgresSitePages implements SitePages
         $id = ['id' => $adventure->asString()];
         // whoever puts a copy in place at the same time waits here until this change is kept, and has one that is too
         // old then; whoever puts the page on the site waits too, and reads what was changed
-        $this->database->rows('SELECT adventure FROM site_pages WHERE adventure = :id FOR UPDATE', $id);
+        $this->lock($adventure);
         $page = $this->read('WHERE adventure = :id AND is_on = 1', $id)[0] ?? null;
-        $row = $page === null
-            ? null
-            : $this->database->rows('SELECT source FROM site_sources WHERE adventure = :id', $id)[0] ?? null;
-        if ($page === null || $row === null) {
+        $source = $page === null ? null : $this->said($adventure);
+        if ($page === null || $source === null) {
             return;
         }
         $names = [];
         foreach ($this->database->rows('SELECT name FROM site_pictures WHERE adventure = :id', $id) as $picture) {
             $names[$picture->text('name')] = true;
         }
-        $source = StoredSource::read($row->text('source'));
         // one that was taken away since comes back when the photos are asked again
         $copy = $make($page, $source->with(array_filter(
             $source->photos,
@@ -213,6 +206,46 @@ final readonly class PostgresSitePages implements SitePages
         );
         $this->onlyPictures($page, $copy->pictures ?? []);
         $this->onlyPreviewOf($page, $copy?->cover());
+    }
+
+    public function rebuildWith(AdventureId $adventure, array $activities, callable $make): void
+    {
+        $this->database->atOnce(function () use ($adventure, $activities, $make): void {
+            $this->lock($adventure);
+            $source = $this->said($adventure);
+            if ($source !== null) {
+                $this->write($adventure, $source->withActivities($activities));
+                $this->rebuild($adventure, $make);
+            }
+        });
+    }
+
+    private function lock(AdventureId $adventure): void
+    {
+        $this->database->rows(
+            'SELECT adventure FROM site_pages WHERE adventure = :id FOR UPDATE',
+            ['id' => $adventure->asString()],
+        );
+    }
+
+    /** What the services said the last time; null while it is off the site, or has no copy yet. */
+    private function said(AdventureId $adventure): ?SiteSource
+    {
+        $row = $this->database->rows(
+            'SELECT source FROM site_sources WHERE adventure = :id',
+            ['id' => $adventure->asString()],
+        )[0] ?? null;
+
+        return $row === null ? null : StoredSource::read($row->text('source'));
+    }
+
+    private function write(AdventureId $adventure, SiteSource $source): void
+    {
+        $this->database->run(
+            'INSERT INTO site_sources (adventure, source) VALUES (:id, :source)'
+            . ' ON CONFLICT (adventure) DO UPDATE SET source = EXCLUDED.source',
+            ['id' => $adventure->asString(), 'source' => StoredSource::write($source)],
+        );
     }
 
     /** @return array{card: ?string, content: ?string, position: ?string} */

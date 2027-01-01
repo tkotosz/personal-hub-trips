@@ -41,6 +41,12 @@ final readonly class SiteSource
             : null;
     }
 
+    /** @param list<Activity> $activities the first one first */
+    public function withActivities(array $activities): self
+    {
+        return new self($activities, $this->heights, $this->photos, $this->placedBy, $this->onWay);
+    }
+
     /** @param array<string, Photo> $photos */
     public function with(array $photos): self
     {

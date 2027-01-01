@@ -98,8 +98,8 @@ final class LakeOnSiteContext implements Context
             ))));
     }
 
-    #[Given(':ride is kept off the site')]
-    public function itIsKeptOff(string $ride): void
+    #[Given('/^"([^"]+)" is (no longer )?kept off the site$/')]
+    public function itIsKeptOff(string $ride, string $not = ''): void
     {
         $this->activities->activities = array_map(
             static fn (Activity $known): Activity => $known->name !== $ride ? $known : new Activity(
@@ -115,7 +115,7 @@ final class LakeOnSiteContext implements Context
                 [],
                 [],
                 $known->endedAt,
-                true,
+                $not === '',
             ),
             $this->activities->activities,
         );

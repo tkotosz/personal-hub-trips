@@ -594,6 +594,40 @@ final class SiteTest extends TestCase
         self::assertEquals($other, $this->renewals->next($noon, $noon, $noon->modify('1 minute')));
     }
 
+    #[DataProvider('stores')]
+    public function testACopyFollowsWhatIsSaidOfTheActivitiesAlone(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $lake = $this->lake();
+        $page = $this->keep($lake, 'around-mirror-lake');
+        $photo = self::photo('p1');
+        $this->publish($page, self::lakeCopy('before', [$page->pictureOf($photo->id) => $photo]));
+        $noon = new DateTimeImmutable(self::NOON);
+        $offSite = [InventedLake::ride('r1', self::NOON, isOffSite: true)];
+        $asked = [];
+        $make = static function (SitePage $page, SiteSource $source) use (&$asked): PublicCopy {
+            $asked[] = [$source->activities, array_keys($source->photos)];
+
+            return self::lakeCopy('after');
+        };
+
+        $this->pages->rebuildWith($lake, $offSite, $make);
+
+        self::assertSame('{"kind":"LAKE","name":"after"}', $this->content('around-mirror-lake', AdventureKind::Lake));
+        self::assertNull($this->renewals->next($noon->modify('-1 hour'), $noon->modify('-1 hour'), $noon));
+        $later = $noon->modify('61 minutes');
+        $next = $this->renewals->next($later->modify('-1 hour'), $later->modify('-1 hour'), $later);
+        self::assertEquals($lake, $next, 'it still waits as long as it did');
+
+        // a change of the owner's after that is made of the same
+        $this->pages->rebuild($lake, $make);
+        self::assertEquals([[$offSite, ['p1']], [$offSite, []]], $asked);
+
+        $this->pages->takeOff($lake);
+        $this->pages->rebuildWith($lake, $offSite, $make);
+        self::assertCount(2, $asked, 'one that is off the site has none');
+    }
+
     /** @return iterable<string, array{AdventureKind}> */
     public static function kinds(): iterable
     {

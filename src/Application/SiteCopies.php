@@ -16,6 +16,7 @@ use App\Domain\AdventureId;
 use App\Domain\AdventureKind;
 use App\Domain\Lake;
 use App\Domain\Lakes;
+use App\Domain\Lap;
 use App\Domain\LapFinder;
 use App\Domain\Photo;
 use App\Domain\PublicCopy;
@@ -55,11 +56,7 @@ final readonly class SiteCopies
      */
     public function keep(SitePage $page): bool
     {
-        return $this->pages->keep($page, function (SitePage $page, SiteSource $source): ?PublicCopy {
-            $adventure = $this->read($page->adventure);
-
-            return $adventure === null ? null : $this->copy($adventure, $page, $source);
-        });
+        return $this->pages->keep($page, $this->asItIs(...));
     }
 
     /**
@@ -109,6 +106,20 @@ final readonly class SiteCopies
         }
     }
 
+    /**
+     * The page of a lake, with what was just said about its rides while nobody says anything about its photos: one the
+     * owner keeps off the site since must not wait for those.
+     *
+     * @param list<Activity> $activities every one, the first one first
+     */
+    public function followRides(AdventureId $lake, array $activities): void
+    {
+        $laps = $this->lakes->of($lake->id)->laps ?? [];
+        $rides = array_values(array_filter($activities, static fn (Activity $ride): bool
+            => array_any($laps, static fn (Lap $lap): bool => $ride->id->isIn($lap->activities))));
+        $this->pages->rebuildWith($lake, $rides, $this->asItIs(...));
+    }
+
     /** The list of the lakes, after the removal of one of them. */
     public function followRemoval(): void
     {
@@ -139,6 +150,14 @@ final readonly class SiteCopies
             $shown instanceof ShownTrail => false,
             $shown instanceof ShownLake => $this->copy($shown->lake, $page, self::sourceOf($shown)) === null,
         };
+    }
+
+    /** Called while the page is locked: only now it is read what the owner says. */
+    private function asItIs(SitePage $page, SiteSource $source): ?PublicCopy
+    {
+        $adventure = $this->read($page->adventure);
+
+        return $adventure === null ? null : $this->copy($adventure, $page, $source);
     }
 
     private function read(AdventureId $id): Trip|Trail|Lake|null

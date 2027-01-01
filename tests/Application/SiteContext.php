@@ -48,6 +48,7 @@ use Behat\Behat\Context\Context;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipelines;
 use Webmozart\Assert\Assert;
 
@@ -152,6 +153,12 @@ final class SiteContext implements Context
         Assert::true(
             $renewed instanceof ShownTrip || $renewed instanceof ShownTrail || $renewed instanceof ShownLake,
         );
+    }
+
+    #[When("the site can't be renewed")]
+    public function itCantBeRenewed(): void
+    {
+        Assert::isInstanceOf($this->pipelines->run(RenewCopy::class, new NextCopy()), BrokenPipe::class);
     }
 
     #[Then('nothing on the site has to be renewed')]

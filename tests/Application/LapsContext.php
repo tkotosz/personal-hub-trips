@@ -67,6 +67,12 @@ final class LapsContext implements Context
         $this->photos->isReachable = false;
     }
 
+    #[When('the photos can be reached again')]
+    public function thePhotosAnswer(): void
+    {
+        $this->photos->isReachable = true;
+    }
+
     #[Given('the lake file :file')]
     public function theFile(string $file): void
     {

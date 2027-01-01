@@ -7,7 +7,10 @@ namespace App\Application\RenewCopy;
 use App\Application\PublishCopy;
 use App\Application\RenewCopy\Component\AskForClips;
 use App\Application\RenewCopy\Component\FindNext;
+use App\Application\RenewCopy\Component\FollowRides;
 use App\Application\RenewCopy\Data\NextCopy;
+use App\Application\RenewCopy\Data\NotMade;
+use App\Application\RenewCopy\Data\RenewedCopy;
 use App\Application\RenewCopy\Error\NothingToRenew;
 use App\Application\ShowAdventure\Data\AdventureQuery;
 use App\Application\ShowAdventure\ShowAdventure;
@@ -34,9 +37,15 @@ final readonly class RenewCopy
     {
         return Pipeline::for(NextCopy::class, 'Renew copy')
             ->pipe(FindNext::class)
-            ->pipe(static fn (AdventureId $next): AdventureQuery => new AdventureQuery($next))
-            ->pipe(ShowAdventure::class)
-            ->tee(PublishCopy::class)
+            ->pipe(Pipeline::all([
+                'adventure' => Pipeline::for(AdventureId::class),
+                'made' => Pipeline::for(AdventureId::class, 'Its copy')
+                    ->pipe(static fn (AdventureId $next): AdventureQuery => new AdventureQuery($next))
+                    ->pipe(ShowAdventure::class)
+                    ->tee(PublishCopy::class)
+                    ->pipeError(static fn (BrokenPipe $why): NotMade => new NotMade($why)),
+            ], into: RenewedCopy::class))
+            ->pipe(FollowRides::class)
             // last: the copy does not wait for them
             ->tee(AskForClips::class);
     }

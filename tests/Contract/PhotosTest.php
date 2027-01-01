@@ -10,12 +10,15 @@ use App\Domain\Photos;
 use App\Domain\Position;
 use App\Domain\Span;
 use App\Infrastructure\Hub\HubPhotos;
+use App\Infrastructure\Hub\Subgraph;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Tests\Support\FakePhotosService;
 use Closure;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Safe\DateTimeImmutable;
+use Symfony\Component\HttpClient\MockHttpClient;
 
 /** The same cases for the photos, in memory and read from the service photos. */
 final class PhotosTest extends TestCase
@@ -89,6 +92,23 @@ final class PhotosTest extends TestCase
             ),
         ], $found);
         self::assertSame([], $photos->of([])->answer());
+    }
+
+    public function testWithoutAPhotoToAskForNothingIsAsked(): void
+    {
+        $inMemory = new InMemoryPhotos();
+        $inMemory->isReachable = false;
+        $down = new HubPhotos(new Subgraph(new MockHttpClient(
+            static fn (): never => throw new LogicException('It was asked'),
+        ), 'http://photos.test', 'secret'));
+
+        foreach ([$inMemory, $down] as $photos) {
+            self::assertSame([], $photos->of([])->answer());
+            self::assertSame([], $photos->count([])->answer());
+            self::assertSame([], $photos->thumbnails([]));
+            $photos->wantLarge([]);
+            $photos->wantClips([]);
+        }
     }
 
     /** @param Closure(list<Photo>): Photos $source */

@@ -39,7 +39,7 @@ final class InMemoryPhotos implements Photos
     public function of(array $ids): Asked
     {
         return new Asked(function () use ($ids): array {
-            $this->reach();
+            $this->reachFor($ids);
             $photos = [];
             foreach ($ids as $id) {
                 $photo = $this->photos[$id->asString()] ?? null;
@@ -54,7 +54,7 @@ final class InMemoryPhotos implements Photos
 
     public function thumbnails(array $ids): array
     {
-        $this->reach();
+        $this->reachFor($ids);
         $thumbnails = [];
         foreach ($ids as $id) {
             $thumbnail = ($this->photos[$id->asString()] ?? null)?->thumbnail;
@@ -68,7 +68,7 @@ final class InMemoryPhotos implements Photos
 
     public function wantLarge(array $ids): void
     {
-        $this->reach();
+        $this->reachFor($ids);
         if (!$this->makesPictures) {
             throw new SourceUnavailable('No pictures now');
         }
@@ -82,7 +82,7 @@ final class InMemoryPhotos implements Photos
 
     public function wantClips(array $ids): void
     {
-        $this->reach();
+        $this->reachFor($ids);
         foreach ($ids as $id) {
             $this->wantedClips[] = $id->asString();
         }
@@ -123,6 +123,14 @@ final class InMemoryPhotos implements Photos
                 && !in_array($photo->id->asString(), $this->wantedClips, true),
             thumbnailPath: $photo->thumbnail === null ? null : "/thumbnails/{$photo->id->asString()}.webp",
         );
+    }
+
+    /** @param list<HubId> $ids without any nothing is asked */
+    private function reachFor(array $ids): void
+    {
+        if ($ids !== []) {
+            $this->reach();
+        }
     }
 
     private function reach(): void

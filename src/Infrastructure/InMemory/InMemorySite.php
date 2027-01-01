@@ -153,6 +153,15 @@ final class InMemorySite implements SitePages, PublicPages, Previews
         $this->copies[$id]['copy'] = $copy;
     }
 
+    public function rebuildWith(AdventureId $adventure, array $activities, callable $make): void
+    {
+        $id = $adventure->asString();
+        if (isset($this->copies[$id])) {
+            $this->copies[$id]['source'] = $this->copies[$id]['source']->withActivities($activities);
+            $this->rebuild($adventure, $make);
+        }
+    }
+
     public function cards(): array
     {
         $copies = [];

@@ -7,6 +7,7 @@ namespace App\Tests;
 use App\Domain\Activities;
 use App\Domain\Files;
 use App\Domain\Photos;
+use App\Domain\Plan\TripPlans;
 use App\Domain\PreviewMaker;
 use App\Domain\Previews;
 use App\Domain\PublicPages;
@@ -62,11 +63,13 @@ final class TestContainer
         $photos = new InMemoryPhotos();
         $shares = new InMemoryShares();
         $site = new InMemorySite();
+        $trips = new InMemoryTrips($shares, $site);
         $files = new InMemoryFiles();
         $clock = new TestClock();
 
         return Kernel::boot(dirname(__DIR__), [
-            Trips::class => new InMemoryTrips($shares, $site),
+            Trips::class => $trips,
+            TripPlans::class => $trips,
             Trails::class => new InMemoryTrails($site),
             Shares::class => $shares,
             SitePages::class => $site,

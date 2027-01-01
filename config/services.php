@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Activities;
 use App\Domain\Files;
 use App\Domain\Photos;
+use App\Domain\Plan\TripPlans;
 use App\Domain\PreviewMaker;
 use App\Domain\Previews;
 use App\Domain\PublicPages;
@@ -30,6 +31,7 @@ use App\Infrastructure\Postgres\PostgresRenewals;
 use App\Infrastructure\Postgres\PostgresShares;
 use App\Infrastructure\Postgres\PostgresSitePages;
 use App\Infrastructure\Postgres\PostgresTrails;
+use App\Infrastructure\Postgres\PostgresTripPlans;
 use App\Infrastructure\Postgres\PostgresTrips;
 use App\Infrastructure\SystemClock;
 use App\Presentation\Cli\Cli;
@@ -78,6 +80,7 @@ return [
     // was read once from the activities' files
     PDO::class => static fn (Container $c): PDO => Connection::fromUrl($required($c, 'DATABASE_URL')),
     Trips::class => PostgresTrips::class,
+    TripPlans::class => PostgresTripPlans::class,
     Trails::class => PostgresTrails::class,
     Shares::class => PostgresShares::class,
     SitePages::class => PostgresSitePages::class,

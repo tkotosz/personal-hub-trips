@@ -1,0 +1,231 @@
+Feature: The days of a plan
+
+  Each day is written down as a whole, with the number it has in the trip.
+
+  Background:
+    Given the trip "Silver Coast" from 2026-05-01 to 2026-05-03 in "Europe/London"
+
+  Rule: A day is saved as a whole, over the one that was read
+
+    Scenario: A day, and the same day again
+      Then day 2 is at version 0, called ""
+      When the owner saves day 2:
+        | kind  | "RIDE"        |
+        | title | "To the mill" |
+      Then day 2 is at version 1, called "To the mill"
+      When the owner saves day 2:
+        | kind | "REST" |
+      Then day 2 is at version 2, called ""
+
+    Scenario: Someone else changed it meanwhile
+      Given this is planned for day 1:
+        | kind  | "RIDE"        |
+        | title | "To the mill" |
+      When the owner saves day 1, read at version 0:
+        | kind  | "RIDE"         |
+        | title | "To the tower" |
+      Then it is refused at:
+        | where   | code    |
+        | version | CHANGED |
+      And day 1 is at version 1, called "To the mill"
+
+    Scenario: A day the trip does not have
+      When the owner saves day 4:
+        | kind | "REST" |
+      Then it is refused at:
+        | where  | code      |
+        | number | NOT_FOUND |
+
+    Scenario: A trip that gets shorter keeps the plan of the days it lost
+      Given this is planned for day 3:
+        | kind  | "RIDE"     |
+        | title | "The last" |
+      When the owner lets the trip end on 2026-05-02
+      And the owner lets the trip end on 2026-05-03
+      Then day 3 is at version 1, called "The last"
+
+  Rule: The way of a day comes from a GPX file, in which a ferry is no riding
+
+    Scenario: A file that is in the hub
+      Given the hub has the file "mill.gpx", a ride of 0-10, 15-20 km
+      When the owner saves day 1:
+        | kind  | "RIDE"                 |
+        | route | {"fileId": "mill.gpx"} |
+      Then the way of day 1 is 15 km, 150 m up, from the file "mill.gpx"
+      And its line has 32 points, the last one at 15 km
+
+    Scenario: A new file goes into the hub as it is
+      When the owner saves day 1:
+        | kind  | "RIDE"                                        |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10"} |
+      Then the way of day 1 is 10 km, 100 m up, from the file "mill.gpx"
+      And the trip's folder in the hub has "mill.gpx", the ride of 0-10 km
+
+    Scenario: What is given beside the file counts
+      When the owner saves day 1:
+        | kind  | "RIDE"                                                                                  |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10", "distanceMeters": 12000, "climbMeters": 90} |
+      Then the way of day 1 is 12 km, 90 m up, from the file "mill.gpx"
+
+    Scenario: Nothing goes into the hub when there is a mistake
+      When the owner saves day 1:
+        | kind  | "RIDE"                                        |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10"} |
+        | night | {"text": "By the lake"}                       |
+      Then it is refused at:
+        | where          | code    |
+        | day.night.name | MISSING |
+      And nothing was put into the hub
+
+    Scenario: Two ways do not share a name for two files
+      Given this is planned for day 1:
+        | kind  | "RIDE"                                        |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10"} |
+      When the owner saves day 2:
+        | kind  | "RIDE"                                        |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-20"} |
+      Then it is refused at:
+        | where              | code  |
+        | day.route.fileName | TWICE |
+      And the trip's folder in the hub has "mill.gpx", the ride of 0-10 km
+
+    Scenario: A day's file is replaced under its name
+      Given this is planned for day 1:
+        | kind  | "RIDE"                                        |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10"} |
+      When the owner saves day 1:
+        | kind  | "RIDE"                                        |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-20"} |
+      Then the way of day 1 is 20 km, 200 m up, from the file "mill.gpx"
+      And the trip's folder in the hub has "mill.gpx", the ride of 0-20 km
+
+    Scenario Outline: What is no way
+      Given the hub has the file "mill.gpx", a ride of 0-10 km
+      When the owner saves day 1:
+        | kind  | "RIDE"  |
+        | route | <route> |
+      Then it is refused at:
+        | where             | code   |
+        | day.route.<where> | <code> |
+
+      Examples:
+        | route                                                                            | where          | code        |
+        | {"fileId": "none"}                                                               | fileId         | NOT_FOUND   |
+        | {"gpx": "<gpx>", "fileName": "a"}                                                | gpx            | NO_GPX      |
+        | {"gpx": "GPX 0-10"}                                                              | fileName       | MISSING     |
+        | {"gpx": "GPX 0-10", "fileName": "a/b"}                                           | fileName       | INVALID     |
+        | {"fileId": "mill.gpx", "line": "", "distanceMeters": 0.5, "climbMeters": -1}     | climbMeters    | INVALID     |
+        | {"distanceMeters": 5, "climbMeters": 1, "line": "_p~iF~ps\|U", "heights": [1]}   | line           | NOT_AS_MANY |
+        | {"distanceMeters": 5, "climbMeters": 1, "line": "no line", "heights": [1]}       | line           | INVALID     |
+        | {"distanceMeters": 5, "climbMeters": 1, "alongMeters": [1]}                      | line           | MISSING     |
+        | {"fileId": "mill.gpx", "unpaved": [{"fromMeters": 5, "toMeters": 3}]}            | unpaved.0.toMeters | INVALID |
+
+  Rule: A way keeps its line and its file until it is given another
+
+    Background:
+      Given this is planned for day 1:
+        | kind  | "RIDE"                                                                                           |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10", "facts": [{"name": "Gravel", "value": "A little"}]} |
+
+    Scenario: The rest of the day is changed
+      When the owner saves day 1:
+        | kind  | "RIDE"                                                      |
+        | title | "To the mill"                                               |
+        | route | {"facts": [{"name": "Bridges", "value": "Three of them"}]} |
+      Then the way of day 1 is 10 km, 100 m up, from the file "mill.gpx"
+      And its line has 21 points, the last one at 10 km
+      And the way of day 1 still has "Bridges"
+
+    Scenario: It is drawn again
+      Given the hub has the file "other.gpx", a ride of 0-20 km
+      When the owner draws day 1 from "other.gpx"
+      Then the way of day 1 is 20 km, 200 m up, from the file "other.gpx"
+      And the way of day 1 still has "Gravel"
+
+    Scenario: The line and the file are taken away
+      When the owner saves day 1:
+        | kind  | "RIDE"                                                                   |
+        | route | {"line": "", "fileId": "", "distanceMeters": 9000, "climbMeters": 80} |
+      Then the way of day 1 is 9 km, 80 m up, from no file
+      And day 1 has no line
+
+  Rule: A day can go in more than one way, and one of them is the plan
+
+    Background:
+      Given this is planned for day 1:
+        | kind     | "RIDE"                                                                                                                                                                  |
+        | route    | {"fileName": "mill.gpx", "gpx": "GPX 0-10"}                                                                                                                           |
+        | versions | [{"name": "Early", "times": [{"at": 480, "what": "Off"}]}, {"name": "Late", "goesWith": [{"day": 2, "version": 1}, {"day": 3, "version": 1}]}] |
+      And this is planned for day 2:
+        | kind     | "RIDE"                                 |
+        | versions | [{"name": "North"}, {"name": "South"}] |
+
+    Scenario: Another one is chosen, and what goes with it
+      When the owner chooses version 1 of day 1
+      Then on day 1 version 1 is chosen
+      And on day 2 version 1 is chosen
+      And on day 3 version 0 is chosen
+
+    Scenario: One that is not there
+      When the owner chooses version 2 of day 1
+      Then it is refused at:
+        | where   | code      |
+        | version | NOT_FOUND |
+
+    Scenario: One with a way of its own, kept by its name
+      Given the hub has the file "late.gpx", a ride of 0-30 km
+      When the owner draws day 1, version 1, from "late.gpx"
+      And the owner saves day 1:
+        | kind     | "RIDE"                                     |
+        | versions | [{"name": "Late", "route": {"facts": []}}] |
+      Then the way of day 1, version 0, is 30 km, 300 m up, from the file "late.gpx"
+
+    Scenario: Drawing what is not there
+      Given the hub has the file "late.gpx", a ride of 0-30 km
+      When the owner draws day 1, version 2, from "late.gpx"
+      Then it is refused at:
+        | where   | code      |
+        | version | NOT_FOUND |
+      When the owner draws day 1 from "none.gpx"
+      Then it is refused at:
+        | where  | code      |
+        | fileId | NOT_FOUND |
+      When the owner draws day 9 from "late.gpx"
+      Then it is refused at:
+        | where  | code      |
+        | number | NOT_FOUND |
+
+    Scenario: Times that can't be
+      When the owner saves day 1:
+        | kind     | "RIDE"                                                                                                                                                         |
+        | versions | [{"name": "Early", "times": [{"at": 480, "what": "Off"}, {"at": 600, "what": "Ferry", "kind": "FIXED", "beThereBy": 610, "leaveFrom": 1}, {"at": 5000, "what": "Home"}]}] |
+        | chosen   | 1                                                                                                                                                              |
+      Then it is refused at:
+        | where                          | code    |
+        | day.versions.0.times.1.beThereBy | INVALID |
+        | day.versions.0.times.2.at        | INVALID |
+        | day.versions.0.times.1.leaveFrom | INVALID |
+        | day.chosen                       | INVALID |
+
+  Rule: A sight keeps its picture until it is given another
+
+    Scenario: Kept, changed and taken away
+      Given this is planned for day 1:
+        | kind   | "RIDE"                                                                                                                                                                   |
+        | sights | [{"name": "The mill", "picture": "a picture of a mill"}, {"name": "The tower", "picture": "a picture of a tower"}, {"name": "The lake", "picture": "a picture of a lake"}] |
+      When the owner saves day 1:
+        | kind   | "RIDE"                                                                                                                      |
+        | sights | [{"name": "The lake"}, {"name": "The mill", "picture": "a picture of its wheel"}, {"name": "The tower", "picture": ""}] |
+      Then the sights of day 1 are:
+        | name      | picture   |
+        | The lake  | a lake    |
+        | The mill  | its wheel |
+        | The tower |           |
+
+    Scenario: What is no picture
+      When the owner saves day 1:
+        | kind   | "RIDE"                                       |
+        | sights | [{"name": "The mill", "picture": "a mill"}] |
+      Then it is refused at:
+        | where                | code    |
+        | day.sights.0.picture | INVALID |

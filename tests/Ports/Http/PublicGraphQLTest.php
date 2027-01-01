@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Ports\Http;
 
+use App\Application\ShowPublicPlans\Data\PublicPlans;
+use App\Application\ShowPublicPlans\ShowPublicPlans;
 use App\Application\SiteTrailCopy;
 use App\Application\SiteTripCopy;
 use App\Domain\Period;
 use App\Domain\PickedPhotos;
+use App\Domain\Plan\PublicPlan;
 use App\Domain\Previews;
 use App\Domain\PublicCopy;
 use App\Domain\SitePages;
@@ -17,9 +20,13 @@ use App\Tests\Support\InventedSite;
 use App\Tests\Support\WholeSchema;
 use App\Tests\TestContainer;
 use PHPUnit\Framework\TestCase;
+use Safe\DateTimeImmutable;
+use Tkotosz\Container\Container;
 use Turnout\Kernel;
+use Turnout\Pipelines;
 use Turnout\Testing\Requests;
 use Turnout\Testing\Responses;
+use Turnout\Testing\StandIn;
 
 /** What visitors of the owner's site can ask, answered from copies made for them. */
 final class PublicGraphQLTest extends TestCase
@@ -101,6 +108,23 @@ final class PublicGraphQLTest extends TestCase
         }
     }
 
+    public function testThePlansSayNoMoreThanFourThings(): void
+    {
+        $show = StandIn::giving(new PublicPlans([
+            new PublicPlan('Autumn', null, '2026-09', 410_000, new DateTimeImmutable('2026-09-10T00:00:00Z')),
+        ]));
+        $kernel = TestContainer::kernel([
+            Pipelines::class => static fn (Container $c): Pipelines
+                => new Pipelines($c)->with([ShowPublicPlans::class => $show]),
+        ]);
+        $everything = WholeSchema::ofPublic()->selection('PublicPlan');
+
+        self::assertSame('{ name summary month distanceMeters }', $everything);
+        self::assertSame(['publicPlans' => [
+            ['name' => 'Autumn', 'summary' => null, 'month' => '2026-09', 'distanceMeters' => 410000],
+        ]], self::ask($kernel, "{ publicPlans $everything }"));
+    }
+
     public function testNothingOfTheOwnersSideCanBeAsked(): void
     {
         $kernel = self::site(InventedSite::trip());
@@ -153,6 +177,7 @@ final class PublicGraphQLTest extends TestCase
         self::assertSame(3855, $schema->costOf('PublicTrail'));
         $cards = $schema->sizeOf('Query', 'publicAdventures') * $schema->costOf('PublicAdventure');
         self::assertSame(1380, $cards);
+        self::assertSame(10, $schema->sizeOf('Query', 'publicPlans') * $schema->costOf('PublicPlan'));
         // these are numbers and words, which cost nothing
         self::assertEqualsCanonicalizing([
             'PublicTrailProgress.heights', 'PublicStageShare.doneShares', 'PublicActivity.route',

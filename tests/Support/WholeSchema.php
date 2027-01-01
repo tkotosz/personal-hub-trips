@@ -17,7 +17,7 @@ use LogicException;
 
 use function Safe\file_get_contents;
 
-/** Queries that ask for everything the public schema has, and what they cost the gateway. */
+/** Queries that ask for everything a schema has, and what they cost the gateway for visitors. */
 final readonly class WholeSchema
 {
     /** @param array<string, array<string, array{type: string, isList: bool, size: int}>> $types fields by type */
@@ -27,8 +27,18 @@ final readonly class WholeSchema
 
     public static function ofPublic(): self
     {
+        return self::in('public.graphql');
+    }
+
+    public static function ofAdmin(): self
+    {
+        return self::in('admin.graphql');
+    }
+
+    private static function in(string $file): self
+    {
         $types = [];
-        $document = Parser::parse(file_get_contents(dirname(__DIR__, 2) . '/schema/public.graphql'));
+        $document = Parser::parse(file_get_contents(dirname(__DIR__, 2) . "/schema/$file"));
         foreach ($document->definitions as $definition) {
             if ($definition instanceof ObjectTypeDefinitionNode) {
                 foreach ($definition->fields as $field) {

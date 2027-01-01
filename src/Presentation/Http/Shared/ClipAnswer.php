@@ -12,6 +12,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Turnout\Http\Respond;
 
 use function Safe\preg_match;
+use function Safe\set_time_limit;
 
 /** How a clip is asked for and answered, for guests and for visitors of the owner's site: in parts, as players do. */
 final readonly class ClipAnswer
@@ -60,6 +61,9 @@ final readonly class ClipAnswer
 
     public function with(ClipPart $part, string $cache): ResponseInterface
     {
+        // PHP's limit is for work, and here it would count the time the clip takes to whoever gets it: a download can
+        // take long. The server ends one that takes an hour (`Caddyfile`)
+        set_time_limit(0);
         $answer = $this->answer
             ->with($this->respond->stream($part->first === null ? 200 : 206, $part->bytes, ''), 'video/mp4', $cache)
             ->withHeader('accept-ranges', 'bytes')

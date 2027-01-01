@@ -24,6 +24,8 @@ final readonly class HubClips implements Clips
      */
     private const int PIECE = 512 * 1024;
     private const int SECONDS = 30;
+    /** A clip `files` has no copy of at hand it first takes from Google Drive, all of it, and sends nothing meanwhile. */
+    private const int SECONDS_FOR_BYTES = 120;
 
     public function __construct(private HttpClientInterface $http, private string $url, private string $token)
     {
@@ -31,7 +33,7 @@ final readonly class HubClips implements Clips
 
     public function open(string $file, ?ClipRange $range, bool $withBytes): ClipPart|PastItsEnd|null
     {
-        $size = $this->ask('HEAD', $file, [], static fn (ResponseInterface $response): ?int
+        $size = $this->ask('HEAD', $file, self::SECONDS, [], static fn (ResponseInterface $response): ?int
             => match ($response->getStatusCode()) {
                 200 => (int) ($response->getHeaders()['content-length'][0]
                     ?? throw new RuntimeException('It does not say how large the file is')),
@@ -66,25 +68,31 @@ final readonly class HubClips implements Clips
         for ($from = $first; $from <= $last; $from += self::PIECE) {
             $range = ['range' => sprintf('bytes=%d-%d', $from, min($from + self::PIECE - 1, $last))];
 
-            yield $this->ask('GET', $file, $range, static fn (ResponseInterface $response): string
-                => $response->getStatusCode() === 206
+            yield $this->ask(
+                'GET',
+                $file,
+                self::SECONDS_FOR_BYTES,
+                $range,
+                static fn (ResponseInterface $response): string => $response->getStatusCode() === 206
                     ? $response->getContent()
-                    : throw new RuntimeException("It answered a part with HTTP {$response->getStatusCode()}"));
+                    : throw new RuntimeException("It answered a part with HTTP {$response->getStatusCode()}"),
+            );
         }
     }
 
     /**
      * @template T
+     * @param int $seconds how long it may send nothing
      * @param array<string, string> $headers
      * @param callable(ResponseInterface): T $read
      * @return T
      */
-    private function ask(string $method, string $file, array $headers, callable $read): mixed
+    private function ask(string $method, string $file, int $seconds, array $headers, callable $read): mixed
     {
         try {
             return $read($this->http->request($method, "$this->url/ids/" . rawurlencode($file), [
                 'headers' => ['authorization' => "Bearer $this->token", ...$headers],
-                'timeout' => self::SECONDS,
+                'timeout' => $seconds,
             ]));
         } catch (FileNotForUs $exception) {
             throw $exception;

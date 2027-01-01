@@ -99,6 +99,24 @@ final class HubClipsTest extends TestCase
         self::assertLessThan(8 * 1_048_576, memory_get_peak_usage() - $before);
     }
 
+    public function testThePartsAreWaitedForLongerThanItsSize(): void
+    {
+        $waits = [];
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$waits) {
+            $waits[$method] = $options['timeout'] ?? null;
+
+            return new MockResponse($method === 'HEAD' ? '' : 'moving', [
+                'http_code' => $method === 'HEAD' ? 200 : 206,
+                'response_headers' => ['content-length: 6'],
+            ]);
+        });
+        $clip = new HubClips($http, 'http://files.test', 'secret')->open('c1', null, true);
+        self::assertInstanceOf(ClipPart::class, $clip);
+
+        self::assertSame('moving', self::read($clip));
+        self::assertEquals(['HEAD' => 30, 'GET' => 120], $waits);
+    }
+
     public function testOneThatIsGone(): void
     {
         self::assertNull(self::answering(404)->open('c1', null, true));

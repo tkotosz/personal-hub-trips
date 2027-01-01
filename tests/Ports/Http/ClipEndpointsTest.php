@@ -23,6 +23,9 @@ use Turnout\Pipelines;
 use Turnout\Testing\Requests;
 use Turnout\Testing\StandIn;
 
+use function Safe\ini_get;
+use function Safe\ini_set;
+
 /** The clips guests and visitors play, stand-ins in place of their use cases. */
 final class ClipEndpointsTest extends TestCase
 {
@@ -63,6 +66,18 @@ final class ClipEndpointsTest extends TestCase
             self::assertSame('3', $answer->getHeaderLine('content-length'));
             self::assertSame('bytes 2-4/6', $answer->getHeaderLine('content-range'));
             self::assertSame('bytes', $answer->getHeaderLine('accept-ranges'));
+        }
+    }
+
+    public function testItMayTakeLongerThanOtherAnswers(): void
+    {
+        $limit = ini_get('max_execution_time');
+        ini_set('max_execution_time', '300');
+        try {
+            self::get(self::PUBLIC, StandIn::giving(new ClipPart(null, 6, 6, ['moving'])));
+            self::assertSame('0', ini_get('max_execution_time'));
+        } finally {
+            ini_set('max_execution_time', $limit);
         }
     }
 

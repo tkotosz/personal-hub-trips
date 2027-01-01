@@ -20,6 +20,6 @@ final readonly class FindNext
     {
         $now = $this->clock->now();
 
-        return $this->renewals->next($now->modify('-1 hour'), $now) ?? new NothingToRenew();
+        return $this->renewals->next($now->modify('-1 hour'), $now->modify('-2 minutes'), $now) ?? new NothingToRenew();
     }
 }

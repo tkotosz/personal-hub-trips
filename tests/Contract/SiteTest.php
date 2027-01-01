@@ -336,7 +336,7 @@ final class SiteTest extends TestCase
         self::assertSame('{"content":"without notes"}', $this->content('golden-coast'));
         self::assertNull($this->public->picture($name));
         $noon = new DateTimeImmutable(self::NOON);
-        $next = $this->renewals->next($noon->modify('-1 hour'), $noon);
+        $next = $this->renewals->next($noon->modify('-1 hour'), $noon->modify('-1 hour'), $noon);
         self::assertEquals($trip, $next, 'the services are asked soon');
 
         // all of it or nothing
@@ -409,6 +409,7 @@ final class SiteTest extends TestCase
         $noon = new DateTimeImmutable(self::NOON);
         $next = fn (int $hours): string => $this->renewals->next(
             $noon->modify(($hours - 1) . ' hours'),
+            $noon->modify(($hours - 1) . ' hours'),
             $noon->modify("$hours hours"),
         )?->asString() ?? '';
         self::assertSame('', $next(0));
@@ -422,7 +423,7 @@ final class SiteTest extends TestCase
         self::assertSame($onSite->asString(), $next(1), 'the trip changed');
         $this->keep($trail, 'silver-way');
         self::assertSame($trail->asString(), $next(1), 'one never tried goes before one tried again');
-        $again = $this->renewals->next($noon, $noon->modify('2 hours'));
+        $again = $this->renewals->next($noon, $noon, $noon->modify('2 hours'));
         self::assertEquals($onSite, $again, 'trips and trails are told apart');
         self::assertSame($shared->asString(), $next(3), 'the shares are in the same queue');
         self::assertSame($trail->asString(), $next(4), 'one that could not be renewed holds up no other');
@@ -439,6 +440,28 @@ final class SiteTest extends TestCase
     }
 
     #[DataProvider('stores')]
+    public function testAPageWithoutAllItsLargePicturesIsRenewedSooner(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $noon = new DateTimeImmutable(self::NOON);
+        $next = fn (int $minutes): ?AdventureId => $this->renewals->next(
+            $noon->modify(($minutes - 60) . ' minutes'),
+            $noon->modify(($minutes - 2) . ' minutes'),
+            $noon->modify("$minutes minutes"),
+        );
+        [$whole, $other] = [$this->trip(), $this->trip()];
+        $this->publish($this->keep($whole, 'silver-coast'), self::copy('one', '1', ['n1' => self::photo('p1')]));
+        $pictures = ['n2' => self::photo('p2'), 'n3' => self::photo('p3', false)];
+        $this->publish($this->keep($other, 'golden-coast'), self::copy('other', '1', $pictures));
+
+        self::assertNull($next(2));
+        self::assertEquals($other, $next(3), 'a large picture is missing');
+
+        $this->publish($this->page($other), self::copy('other', '1', ['n2' => self::photo('p2')]));
+        self::assertNull($next(3), 'every large picture is there');
+    }
+
+    #[DataProvider('stores')]
     public function testOneThatIsSharedAndOnTheSiteIsTriedOnce(bool $isPostgres): void
     {
         $this->open($isPostgres);
@@ -448,8 +471,8 @@ final class SiteTest extends TestCase
         $this->keep($both, 'silver-coast');
         $this->shares->keep(new Share($other->id, $this->shares->nextAddress(), true, true, $noon->modify('1 hour')));
 
-        self::assertEquals($both, $this->renewals->next($noon, $noon));
-        self::assertEquals($other, $this->renewals->next($noon, $noon->modify('1 minute')));
+        self::assertEquals($both, $this->renewals->next($noon, $noon, $noon));
+        self::assertEquals($other, $this->renewals->next($noon, $noon, $noon->modify('1 minute')));
     }
 
     public function testVisitorsReadOnlyWhatWasMadeForThem(): void

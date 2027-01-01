@@ -358,10 +358,13 @@ Feature: A trip on the owner's site
 
     Scenario: The large picture of a photo is there once it is made
       Given the owner puts the trip on the site
+      And the site is renewed
       And the owner opened the trip
       Then visitors cannot have the photo of "10:00" large
       Given the photo of "10:00" has a large picture
-      When the site is renewed
+      Then nothing on the site has to be renewed
+      When 3 minutes have passed
+      And the site is renewed
       Then visitors can have the photo of "10:00" large
 
   Rule: Pictures have other names each time the trip is put on the site

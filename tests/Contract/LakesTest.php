@@ -132,6 +132,41 @@ final class LakesTest extends TestCase
         self::assertEquals([$bare], $lakes->all());
     }
 
+    /** @param Closure(): Lakes $store */
+    #[DataProvider('stores')]
+    public function testWhatFollowsARemovalSeesThatItIsGone(Closure $store): void
+    {
+        $lakes = $store();
+        $full = self::full();
+        $bare = self::bare();
+        $lakes->add($full);
+        $lakes->add($bare);
+        $left = null;
+
+        $lakes->remove($full->id, static function () use ($lakes, &$left): void {
+            $left = $lakes->all();
+        });
+
+        self::assertEquals([$bare], $left);
+    }
+
+    public function testALakeStaysWhenWhatFollowsItsRemovalFails(): void
+    {
+        self::$schema = PostgresSchema::create();
+        $lakes = new PostgresLakes(new Database(self::$schema->pdo));
+        $lake = self::full();
+        $lakes->add($lake);
+
+        try {
+            $lakes->remove($lake->id, static fn () => throw new RuntimeException('Broken'));
+            self::fail('It did not throw');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Broken', $exception->getMessage());
+        }
+
+        self::assertEquals([$lake], $lakes->all());
+    }
+
     public function testASecondChangeWaitsForTheFirst(): void
     {
         $schema = PostgresSchema::create();

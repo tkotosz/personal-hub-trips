@@ -25,6 +25,12 @@ final readonly class Site
         return "$this->url/adventures/{$slug->asString()}";
     }
 
+    /** The list of the lakes. */
+    public function lakes(): string
+    {
+        return "$this->url/lakes";
+    }
+
     public function smallPicture(string $name): string
     {
         return "$this->url/pictures/$name/small";

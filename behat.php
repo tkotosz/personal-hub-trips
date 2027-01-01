@@ -2,18 +2,22 @@
 
 declare(strict_types=1);
 
+use App\Tests\Application\ChangeLapsContext;
 use App\Tests\Application\ChangeTrailContext;
 use App\Tests\Application\ChangeTripContext;
 use App\Tests\Application\ClipsContext;
 use App\Tests\Application\CreateTrailContext;
 use App\Tests\Application\CreateTripContext;
 use App\Tests\Application\FillPlanContext;
+use App\Tests\Application\FindLapsContext;
 use App\Tests\Application\HubContext;
+use App\Tests\Application\LapsContext;
 use App\Tests\Application\PhotosContext;
 use App\Tests\Application\PlanDaysContext;
 use App\Tests\Application\PlanTripContext;
 use App\Tests\Application\PreviewContext;
 use App\Tests\Application\PublicPlansContext;
+use App\Tests\Application\SaveLakeContext;
 use App\Tests\Application\SharingContext;
 use App\Tests\Application\ShowAdventuresContext;
 use App\Tests\Application\ShowLakesContext;
@@ -57,7 +61,11 @@ return new Config()->withProfile(
             ShowTrailContext::class,
             ChangeTrailContext::class,
             ShowAdventuresContext::class,
+            LapsContext::class,
             ShowLakesContext::class,
+            FindLapsContext::class,
+            SaveLakeContext::class,
+            ChangeLapsContext::class,
             SiteContext::class,
             PreviewContext::class,
         ),

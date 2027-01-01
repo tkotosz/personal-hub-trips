@@ -6,6 +6,7 @@ namespace App\Infrastructure\Gpx;
 
 use App\Domain\DrawnStage;
 use App\Domain\DrawnStamp;
+use App\Domain\DrawnWater;
 use App\Domain\FileNotForUs;
 use App\Domain\Files;
 use App\Domain\HubId;
@@ -17,7 +18,7 @@ use XMLReader;
 
 /**
  * Trails from GPX files of the hub: each track with its name and number a stage, each waypoint with a name a stamping
- * point. Read as a stream, as a long trail has tens of thousands of points.
+ * point. And lakes: each track a shore or a way. Read as a stream, as a long trail has tens of thousands of points.
  */
 final readonly class GpxTrailFiles implements TrailFiles
 {
@@ -47,6 +48,14 @@ final readonly class GpxTrailFiles implements TrailFiles
         return $drawn instanceof InvalidValue ? $drawn : DrawnWay::along(array_merge(
             ...array_map(static fn (DrawnStage $track): array => $track->points, $drawn[0]),
         ));
+    }
+
+    public function lake(HubId $file): DrawnWater|InvalidValue
+    {
+        $gpx = $this->text($file);
+        $drawn = $gpx instanceof InvalidValue ? $gpx : self::drawn($gpx);
+
+        return $drawn instanceof InvalidValue ? $drawn : DrawnWater::of($drawn[0]);
     }
 
     private function text(HubId $file): string|InvalidValue

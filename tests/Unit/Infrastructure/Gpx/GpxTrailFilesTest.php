@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Infrastructure\Gpx;
 
+use App\Domain\DrawnWater;
+use App\Domain\EncodedLine;
 use App\Domain\HubId;
 use App\Domain\InvalidValue;
 use App\Domain\TrailLine;
 use App\Infrastructure\Gpx\GpxTrailFiles;
 use App\Infrastructure\InMemory\InMemoryFiles;
+use App\Tests\Support\InventedLap;
+use App\Tests\Support\InventedTrail;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -114,6 +118,60 @@ final class GpxTrailFilesTest extends TestCase
 
         self::assertInstanceOf(InvalidValue::class, $line);
         self::assertSame(['fileId', 'NOT_READABLE'], [$line->field, $line->code]);
+    }
+
+    public function testTheWaterOfALakeAndTheWayAroundIt(): void
+    {
+        $corners = [[10.0, 20.0], [10.0, 20.1], [10.1, 20.1], [10.1, 20.0]];
+        $island = [[10.05, 20.05], [10.05, 20.06], [10.06, 20.05], [10.05, 20.05]];
+        $drawn = self::lake(InventedLap::file(
+            // a bay of 11 meters along its shore
+            InventedLap::track(' shore ', [$corners[0], [10.0001, 20.05], ...array_slice($corners, 1), $corners[0]]),
+            InventedLap::track('way', [[9.99, 20.0], [9.99, 20.11]]),
+            InventedLap::track('shore', $island),
+            InventedLap::track('Ferry', [[95.0, 20.0]]),
+            InventedLap::track('way', []),
+        ));
+
+        self::assertInstanceOf(DrawnWater::class, $drawn);
+        $square = EncodedLine::of([...$corners, $corners[0]]);
+        self::assertSame([$square, EncodedLine::of($island)], $drawn->outline(200_000), 'to 30 meters');
+        self::assertCount(6, EncodedLine::read($drawn->outline(11_000)[0]), 'to 5 meters');
+        self::assertSame([EncodedLine::of([[9.99, 20.0], [9.99, 20.11]])], $drawn->way(200_000));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function whatIsNoLake(): iterable
+    {
+        $line = [[10.0, 20.0], [10.0, 20.1], [10.1, 20.1]];
+        yield 'no GPX' => ['Dear diary', 'NO_GPX'];
+        yield 'a trail' => [InventedTrail::gpx([['1', 'Gate, Mill', 10.0]]), 'NO_SHORE'];
+        yield 'a shore without points' => [InventedLap::file(InventedLap::track('shore', [])), 'NO_SHORE'];
+        yield 'a shore with an end' => [
+            InventedLap::file(InventedLap::track('shore', [...$line, [10.1, 20.0]])),
+            'NOT_CLOSED',
+        ];
+        yield 'a way off the earth' => [InventedLap::file(
+            InventedLap::track('shore', [...$line, $line[0]]),
+            InventedLap::track('way', [[95.0, 20.0], [96.0, 20.0]]),
+        ), 'INVALID'];
+    }
+
+    #[DataProvider('whatIsNoLake')]
+    public function testWhatIsNoLake(string $gpx, string $code): void
+    {
+        $drawn = self::lake($gpx);
+
+        self::assertInstanceOf(InvalidValue::class, $drawn);
+        self::assertSame(['fileId', $code], [$drawn->field, $drawn->code]);
+    }
+
+    private static function lake(string $gpx): DrawnWater|InvalidValue
+    {
+        $files = new InMemoryFiles();
+        $files->files['f1'] = $gpx;
+
+        return new GpxTrailFiles($files)->lake(HubId::fromTrusted('f1'));
     }
 
     private static function read(string $gpx): TrailLine|InvalidValue

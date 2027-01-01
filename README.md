@@ -2,8 +2,8 @@
 
 A [personal-hub](https://github.com/tkotosz/personal-hub) app built with the
 [Turnout](https://turnout.readthedocs.io/) framework: the owner's adventures. **Trips** of several days, each on one page
-with its days, activities, places, weather and photos; and long **trails** done in many outings, each on one page with how
-far it is, what was done and what is ahead.
+with its days, activities, places, weather and photos; long **trails** done in many outings, each on one page with how
+far it is, what was done and what is ahead; and the **lakes** worth riding around, each with the laps that were ridden.
 
 - **A trip is a name and its days.** The owner may write a text about it, a title and a note for each day, and a
   caption under a photo; choose the photos, the cover and the main photo of each day; and leave out an activity.
@@ -15,13 +15,16 @@ far it is, what was done and what is ahead.
   it. The copies for guests and for the site have the pictures in them, read when a copy is made.
 - **A trail** is a name, a line from a GPX file, and the activities the owner said are part of it. How far it is, is
   measured. See "How far a trail is".
+- **A lake** is a name, its water from a GPX file, and how long its loop is. The laps around it are found in the rides. See
+  "What is a lap around a lake".
 - **A plan** is what the owner prepares for a trip: as a whole, and day by day with its way, its times and its night. See
   "What is planned".
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `trips`, `trip(id)` (everything its page shows, in
   one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `chooseMainPhoto`, `captionTripPhoto`,
   `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`; `trail(id)`, and `createTrail`, `changeTrail`,
   `drawTrail`, `answerTrailActivity`, `noteTrailOuting`, `chooseTrailPhotos`, `chooseOutingMainPhoto`, `removeTrail`;
-  `adventures`, trips and trails in one list; `showOnSite`, `takeOffSite` for both; `tripYear(year)` and `tripPlan(id)`, and
+  `lakes` and `lake(id)`, and `saveLake`, `removeLake`, `addLap`, `changeLap`, `chooseLapPhotos`; `adventures`, trips and trails
+  in one list; `showOnSite`, `takeOffSite`; `tripYear(year)` and `tripPlan(id)`, and
   `changeTripPlan`, `saveTripPlanDay`, `drawTripPlanDay`, `choosePlanVersion`, `tickTripTodo`, `setDaysOffAllowance`.
 - **For guests of a shared trip**, reached from outside: `GET /trip/<address>/data` (JSON),
   `GET /trip/<address>/photos/<name>` (WebP) and `GET /trip/<address>/photos/<name>/clip` (MP4). See "Sharing".
@@ -106,6 +109,20 @@ goes around: where the lake goes on behind a bridge, it is cut there. In this or
   the ride, so it is never the fastest. Two laps in one ride are one;
 - **rides on days in a row**, each beginning near where the last one ended. Such a lap is found once the day after it is
   over, as another ride could be a part of it until then. A day without a ride ends it.
+
+**Its water** comes from a GPX file in this service's folder (`trips/`): each track named `shore` is a closed line around a
+part of the water, and tracks named `way`, if there are any, are the way to suggest. Both are kept with fewer points.
+`saveLake` takes the file, the length of the loop and the time zone; a name, a text or the place of the lake is changed
+without asking any service.
+
+**What is kept of a lap** is which rides it is made of, and what the owner said. New ones are kept when the lakes are opened,
+or when a lake is saved. A ride is in one lap of a lake at most, those that were none aside.
+
+- `addLap`: a lap the hub did not find, from rides in any order; they are put in the order they were ridden.
+- `changeLap`: it was no lap, and is not found again; or it was one after all. Its title; and why it can't be the fastest.
+- `chooseLapPhotos`: its photos, from those taken during it or half an hour around it. The hub suggests none.
+- A lake with another outline or another length is looked at anew: laps about which nothing was said are found again or are gone,
+  and those the owner said something about stay.
 
 ## What is planned
 

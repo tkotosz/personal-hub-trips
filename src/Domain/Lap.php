@@ -36,6 +36,20 @@ final readonly class Lap
         return new self($id, $activities, true, $isByHand, Words::none(), Words::none(), null);
     }
 
+    /** Whether the hub found it and the owner said nothing about it: it may be found anew. */
+    public function isUntouched(): bool
+    {
+        return $this->isLap && !$this->isByHand && $this->title->isNone() && $this->notFastest->isNone()
+            && $this->photos === null;
+    }
+
+    /** @param list<HubId> $activities in the order they were ridden */
+    public function isOf(array $activities): bool
+    {
+        return array_map(static fn (HubId $id): string => $id->asString(), $this->activities)
+            === array_map(static fn (HubId $id): string => $id->asString(), $activities);
+    }
+
     public function said(bool $isLap): self
     {
         return clone($this, ['isLap' => $isLap]);

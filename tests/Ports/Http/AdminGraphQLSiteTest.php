@@ -98,7 +98,7 @@ final class AdminGraphQLSiteTest extends TestCase
             ShowOnSite::class => StandIn::giving(new InvalidValue('slug', 'SLUG_TAKEN', 'Another has it.')),
         ], ['id' => 'x']));
         self::assertSame(['showOnSite' => ['site' => null, 'isPending' => false, 'userErrors' => [
-            ['path' => ['input', 'id'], 'code' => 'NOT_FOUND', 'message' => 'There is no such trip or trail.'],
+            ['path' => ['input', 'id'], 'code' => 'NOT_FOUND', 'message' => 'There is no such trip, trail or lake.'],
         ]]], self::ask(self::PUT, [
             ShowOnSite::class => StandIn::giving(new NoSuchAdventure()),
         ], ['id' => 'x']));

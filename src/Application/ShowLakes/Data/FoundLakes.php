@@ -21,4 +21,10 @@ final readonly class FoundLakes
         public array $pages,
     ) {
     }
+
+    /** @param list<Lake> $lakes the same, as they are now */
+    public function with(array $lakes): self
+    {
+        return new self($this->query, $this->list, $lakes, $this->pages);
+    }
 }

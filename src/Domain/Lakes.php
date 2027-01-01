@@ -28,6 +28,10 @@ interface Lakes
      */
     public function change(Uuid $id, callable $change): Lake|DomainError;
 
-    /** With what was said about its laps, and its page on the site. */
-    public function remove(Uuid $id): void;
+    /**
+     * With what was said about its laps, and its page on the site.
+     *
+     * @param ?callable(): void $then called once it is gone, within the same change: when that fails it stays
+     */
+    public function remove(Uuid $id, ?callable $then = null): void;
 }

@@ -60,9 +60,12 @@ final class InMemoryLakes implements Lakes
         return $changed;
     }
 
-    public function remove(Uuid $id): void
+    public function remove(Uuid $id, ?callable $then = null): void
     {
         unset($this->lakes[$id->asString()]);
         $this->site->removed($id);
+        if ($then !== null) {
+            $then();
+        }
     }
 }

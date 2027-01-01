@@ -64,9 +64,14 @@ final readonly class PostgresLakes implements Lakes
         });
     }
 
-    public function remove(Uuid $id): void
+    public function remove(Uuid $id, ?callable $then = null): void
     {
-        $this->database->run('DELETE FROM lakes WHERE id = :id', ['id' => $id->asString()]);
+        $this->database->atOnce(function () use ($id, $then): void {
+            $this->database->run('DELETE FROM lakes WHERE id = :id', ['id' => $id->asString()]);
+            if ($then !== null) {
+                $then();
+            }
+        });
     }
 
     /**

@@ -7,7 +7,7 @@ namespace App\Domain;
 use Tkotosz\NoThrow\NoThrow;
 use Turnout\Pipeline\DomainError;
 
-/** Neither a trip nor a trail has this id. */
+/** No trip, no trail and no lake has this id. */
 final readonly class NoSuchAdventure implements DomainError
 {
     #[NoThrow]

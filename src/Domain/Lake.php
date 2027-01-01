@@ -35,6 +35,39 @@ final readonly class Lake
     ) {
     }
 
+    /** Whether what was a lap around the one is one around the other: the water, the length and the clocks are the same. */
+    public function hasLoopOf(self $other): bool
+    {
+        return $this->outline === $other->outline && $this->loopMeters === $other->loopMeters
+            && $this->zone->equals($other->zone);
+    }
+
+    /**
+     * @param list<Activity> $activities
+     * @return list<Activity> those that are in none of its laps, also in none the owner said no to
+     */
+    public function notInALap(array $activities): array
+    {
+        $taken = [];
+        foreach ($this->laps as $lap) {
+            foreach ($lap->activities as $id) {
+                $taken[$id->asString()] = true;
+            }
+        }
+
+        return array_values(array_filter(
+            $activities,
+            static fn (Activity $activity): bool => !isset($taken[$activity->id->asString()]),
+        ));
+    }
+
+    /** Whether another lap that counts has one of its rides: each counts once. */
+    public function hasCountedARideOf(Lap $lap): bool
+    {
+        return array_any($this->laps, static fn (Lap $other): bool => $other->isLap && !$other->id->equals($lap->id)
+            && array_any($other->activities, static fn (HubId $id): bool => $id->isIn($lap->activities)));
+    }
+
     /** With another lap, or with what was decided about one of its own. */
     public function withLap(Lap $lap): self
     {

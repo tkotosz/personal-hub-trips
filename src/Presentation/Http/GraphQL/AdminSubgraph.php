@@ -65,11 +65,8 @@ use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
 use App\Domain\Photos;
 use App\Domain\Plan\PlanMistakes;
-use App\Domain\Site;
-use App\Domain\SitePage;
 use App\Domain\Trail;
 use App\Domain\TrailKind;
-use App\Domain\TrailSource;
 use App\Domain\Trip;
 use GraphQL\Deferred;
 use RuntimeException;
@@ -94,7 +91,8 @@ final class AdminSubgraph
         private readonly Pipelines $pipelines,
         private readonly TripFields $fields,
         private readonly PlanResolvers $plans,
-        private readonly Site $site,
+        private readonly LakeResolvers $lakes,
+        private readonly SiteFields $site,
         Photos $photos,
     ) {
         $this->thumbnails = new ReadTogether(static fn (array $ids): array
@@ -107,6 +105,7 @@ final class AdminSubgraph
             sdl: file_get_contents(dirname(__DIR__, 4) . '/schema/admin.graphql'),
             resolvers: [
                 ...$this->plans->all(),
+                ...$this->lakes->all(),
                 'Query.trips' => fn (): array => $this->trips(),
                 'Query.trip' => fn (mixed $root, array $args): ?array => $this->trip(self::text($args, 'id')),
                 // only an app that asks for the pictures themselves waits for them
@@ -376,7 +375,7 @@ final class AdminSubgraph
             default => [
                 ...TrailFields::trail($shown),
                 ...$this->siteOf($shown),
-                'siteSource' => self::source($shown->siteSource),
+                'siteSource' => SiteFields::source($shown->siteSource),
             ],
         };
     }
@@ -526,7 +525,7 @@ final class AdminSubgraph
             $shown instanceof NoSuchAdventure => self::offSite([self::noSuchAdventure(['input', 'id'])]),
             $shown instanceof InvalidValue => self::offSite([self::invalid($shown)]),
             default => [
-                'site' => $this->page($shown->page),
+                'site' => $this->site->page($shown->page),
                 'isPending' => $shown->isPending,
                 'userErrors' => [],
             ],
@@ -564,7 +563,7 @@ final class AdminSubgraph
     private function siteOf(ShownTrip|ShownTrail $shown): array
     {
         return [
-            'site' => $shown->site === null ? null : $this->page($shown->site),
+            'site' => $shown->site === null ? null : $this->site->page($shown->site),
             // called by GraphQL only when it is asked for
             'siteSlug' => function () use ($shown): string {
                 $slug = $this->pipelines->run(SuggestSlug::class, new SlugQuery($shown));
@@ -572,24 +571,6 @@ final class AdminSubgraph
                 return $slug instanceof BrokenPipe ? throw self::failure($slug) : $slug->asString();
             },
         ];
-    }
-
-    /** @return array<string, mixed> */
-    private function page(SitePage $page): array
-    {
-        return [
-            'url' => $this->site->pageAt($page->slug),
-            'slug' => $page->slug->asString(),
-            'withNotes' => $page->withNotes,
-            'publishedAt' => TripFields::time($page->publishedAt),
-            'source' => self::source($page->source),
-        ];
-    }
-
-    /** @return ?array<string, mixed> */
-    private static function source(?TrailSource $source): ?array
-    {
-        return $source === null ? null : ['name' => $source->name->asString(), 'url' => $source->url()];
     }
 
     /** @return array<string, mixed> */
@@ -622,7 +603,7 @@ final class AdminSubgraph
      */
     private static function noSuchAdventure(array $path): array
     {
-        return ['path' => $path, 'code' => 'NOT_FOUND', 'message' => 'There is no such trip or trail.'];
+        return ['path' => $path, 'code' => 'NOT_FOUND', 'message' => 'There is no such trip, trail or lake.'];
     }
 
     private static function failure(BrokenPipe $why): RuntimeException

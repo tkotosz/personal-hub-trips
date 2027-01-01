@@ -40,8 +40,9 @@ when a release needs a new setting, container or event label, which then changes
   `SiteSource::placeOf()`: it may be a point on the way of an activity that was taken away.
 - **No trail is on the site without the one who made it named** (`TrailSource`): `showOnSite` refuses it, the table too, and
   `SiteTrailCopy` makes no copy of one. It is kept with the page, also while that is off the site.
-- **What the owner takes away is gone from the site within that change**, without asking a service: `FindTrip::change()`
-  and `FindTrail::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip or a trail through these two, and
+- **What the owner takes away is gone from the site within that change**, without asking a service: `FindTrip::change()`,
+  `FindTrail::change()` and `FindLake::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip, a trail or a
+  lake through these, and
   let a use case that takes something away ask no other service first (`ShowOnSite`: `KeepSettings`, and only then the services).
 - **Only photos the owner saw become chosen**: the app says which (`showOnSite`, `photos`). What is stored as a suggestion is
   not what they saw: the worker and every change of a trip may suggest others. And only once it is on the site (`PutOn`): a
@@ -86,6 +87,10 @@ when a release needs a new setting, container or event label, which then changes
 - **The rule for a lap is `LapFinder` with `Shore`**, and looks for the stretch of a ride that closes, as a lake is often
   ridden around on the way to somewhere else. Its limits and the order in which parts of a ride are tried were found on real
   routes, which are not in this repository: another order finds other parts. Don't change one without trying it on real ones.
+- **A new lap is kept in `TakeLaps`**, called by whoever has all activities anyway (`ShowLakes`, `SaveLake`). It is looked for
+  outside the lake's lock and kept under it, and only if the lake still has the loop it was looked for with and none of its
+  rides is in a lap by now: the page and the worker ask at the same moment. What the owner said about a lap is never
+  touched by it. Another outline or length takes away only the laps nothing was said about.
 - **What is on the site is of one of three kinds** (`AdventureKind`). Tell them apart with a `match` without a `default`: a
   lake taken for a trip empties its page.
 - The platform's services are asked only through `Activities` and `Photos`. One that does not answer as expected is a
@@ -167,7 +172,7 @@ extension is missing: harmless here):
   their file and line, the errors each stage gives, what answers them, and `⚡` on a stage that may
   throw. `turnout map <text>` shows only the routes and commands whose name, path or class holds
   the text; `--no-files` leaves the files out. Each GraphQL endpoint is one route: the use cases its
-  resolvers run are in `AdminSubgraph`, `PlanResolvers` and `PublicSubgraph` (`src/Presentation/Http/GraphQL/`).
+  resolvers run are in `AdminSubgraph`, `LakeResolvers`, `PlanResolvers` and `PublicSubgraph` (`src/Presentation/Http/GraphQL/`).
 - `vendor/bin/turnout runs`: the runs kept in `var/traces/`, newest first, one line each: when,
   the label, the outcome (a value, which error, or broken) and the stage that broke. `--failed`
   shows the failed runs only.

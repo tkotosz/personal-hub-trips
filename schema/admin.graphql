@@ -1086,7 +1086,7 @@ input SaveLakeInput {
   name: String
   loopMeters: Float
   timeZone: String
-  "An empty text takes it away."
+  "One line of at most 200 characters. An empty text takes it away."
   text: String
   "A GPX file in trips/: tracks named `shore`, each a closed line, and if there is a way to suggest, tracks named `way`. It replaces both."
   fileId: ID
@@ -1582,7 +1582,7 @@ type Mutation {
   removeLake(id: ID!): RemoveLakePayload!
   "A lap the hub did not find. Codes: NOT_FOUND, NO_ROUTE, ALREADY_IN_LAP."
   addLap(input: AddLapInput!): LakePayload!
-  "Codes: NOT_FOUND, TOO_LONG."
+  "Codes: NOT_FOUND, TOO_LONG, ALREADY_IN_LAP (`isLap` true, while a ride of it is in another lap by now)."
   changeLap(input: ChangeLapInput!): LakePayload!
   "Each was taken from the lap's `startsAt` to its `endsAt`. Codes: NOT_FOUND, NOT_OF_LAP, TOO_MANY."
   chooseLapPhotos(input: ChooseLapPhotosInput!): LakePayload!

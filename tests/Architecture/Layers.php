@@ -20,6 +20,7 @@ use RuntimeException;
 use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 use Throwable;
 use Turnout\Pipeline\DomainError;
+use WeakMap;
 use XMLReader;
 
 /**
@@ -49,6 +50,8 @@ final class Layers
                 Selector::classname(Closure::class),
                 // a value that can't be made (InvalidValue) is a domain error, as the pipeline knows them
                 Selector::classname(DomainError::class),
+                // what was worked out of a value once, for as long as there is that value (LapFinder)
+                Selector::classname(WeakMap::class),
             )
             ->because('the domain is what the other layers build on');
     }

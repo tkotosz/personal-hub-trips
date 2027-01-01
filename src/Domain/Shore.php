@@ -71,13 +71,20 @@ final readonly class Shore
         )), $this->ground);
     }
 
+    /** False only for lines `cut()` gives null for. */
+    public function mayBeNear(LineBox $lines): bool
+    {
+        [$south, $west, $north, $east] = $this->near();
+        [$fromSouth, $fromWest] = $this->ground->meters($lines->south, $lines->west);
+        [$toNorth, $toEast] = $this->ground->meters($lines->north, $lines->east);
+
+        return $toNorth > $south && $fromSouth < $north && $toEast > $west && $fromWest < $east;
+    }
+
     /** The way from its first to its last point near the lake. Null when it never comes near. */
     public function cut(FlatWay $way): ?FlatWay
     {
-        $south = $this->box[0] - $this->reach;
-        $west = $this->box[1] - $this->reach;
-        $north = $this->box[2] + $this->reach;
-        $east = $this->box[3] + $this->reach;
+        [$south, $west, $north, $east] = $this->near();
         $first = $last = null;
         foreach ($way->points as $i => $point) {
             if ($point[0] > $south && $point[0] < $north && $point[1] > $west && $point[1] < $east) {
@@ -87,6 +94,17 @@ final readonly class Shore
         }
 
         return $first === null ? null : $way->part($first, $last);
+    }
+
+    /** @return array{float, float, float, float} what is near: its south, west, north and east */
+    private function near(): array
+    {
+        return [
+            $this->box[0] - $this->reach,
+            $this->box[1] - $this->reach,
+            $this->box[2] + $this->reach,
+            $this->box[3] + $this->reach,
+        ];
     }
 
     /**

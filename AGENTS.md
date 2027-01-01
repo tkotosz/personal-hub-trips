@@ -101,6 +101,7 @@ when a release needs a new setting, container or event label, which then changes
 - **The rule for a lap is `LapFinder` with `Shore`**, and looks for the stretch of a ride that closes, as a lake is often
   ridden around on the way to somewhere else. Its limits and the order in which parts of a ride are tried were found on real
   routes, which are not in this repository: another order finds other parts. Don't change one without trying it on real ones.
+  Each ride is read once for where it went (`LineBox`), and compared point by point only with the lakes it may be near.
 - **A new lap is kept in `TakeLaps`**, called by whoever has all activities anyway (`ShowLakes`, `SaveLake`). It is looked for
   outside the lake's lock and kept under it, and only if the lake still has the loop it was looked for with and none of its
   rides is in a lap by now: the page and the worker ask at the same moment. What the owner said about a lap is never

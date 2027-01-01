@@ -65,8 +65,8 @@ interface SitePages
     public function rebuild(AdventureId $adventure, callable $make): void;
 
     /**
-     * The same with what was just said about the activities, while nobody says anything about the photos. The page waits
-     * for a whole copy as it did before.
+     * The same with what was just said about the activities, while nobody says anything about the photos. The page
+     * waits for a whole copy as it did before.
      *
      * @param list<Activity> $activities the first one first
      * @param callable(SitePage, SiteSource): ?PublicCopy $make

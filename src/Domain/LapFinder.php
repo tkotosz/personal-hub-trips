@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain;
 
 use DateTimeImmutable;
+use WeakMap;
 
 /**
  * The laps around a lake among the owner's rides. A lap is a whole ride, a part of a longer one, or rides on days in a
@@ -29,6 +30,13 @@ final readonly class LapFinder
     private const float APART_METERS = 2000.0;
     /** How much closer another ride has to bring the ends to be a part of the lap. */
     private const float CLOSER = 0.01;
+    /** @var WeakMap<Activity, LineBox> where each ride went: read once, however many lakes it is compared with */
+    private WeakMap $boxes;
+
+    public function __construct()
+    {
+        $this->boxes = new WeakMap();
+    }
 
     /**
      * @param list<Activity> $rides those that are in no lap of the lake, the first one first
@@ -39,7 +47,7 @@ final readonly class LapFinder
         $shore = Shore::of($lake);
         $found = $left = [];
         foreach ($rides as $ride) {
-            if (!TrailKind::ByBike->takes($ride->sport)) {
+            if (!TrailKind::ByBike->takes($ride->sport) || !$this->mayComeNear($shore, $ride)) {
                 continue;
             }
             $way = $shore->way($ride);
@@ -78,13 +86,19 @@ final readonly class LapFinder
             return self::whole($rides);
         }
         $shore = Shore::of($lake);
-        $near = $shore->cut($shore->way($rides[0]));
+        $near = $this->mayComeNear($shore, $rides[0]) ? $shore->cut($shore->way($rides[0])) : null;
         $found = $near === null ? null : self::inOneRide($lake, $shore, $rides[0], $near);
         if ($isPart && $found?->isPart !== true) {
             return self::lostPart($rides[0]);
         }
 
         return $found ?? self::whole($rides);
+    }
+
+    /** Most rides are far from most lakes: that is seen without their points. */
+    private function mayComeNear(Shore $shore, Activity $ride): bool
+    {
+        return $shore->mayBeNear($this->boxes[$ride] ??= LineBox::around($ride->route));
     }
 
     /** @param FlatWay $near its way near the lake */

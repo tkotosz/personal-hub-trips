@@ -94,12 +94,15 @@ final readonly class Lake
     }
 
     /**
-     * With a lap that was found or added, when no other holds its rides back. One that had any of them lost a ride and no
-     * longer counts; what the owner said about it is kept.
+     * With a lap that was found or added, when no other holds its rides back. One that had any of them lost a ride and
+     * no longer counts; what the owner said about it is kept.
      */
     public function withNewLap(Lap $new): self
     {
-        $laps = array_filter($this->laps, static fn (Lap $lap): bool => !$lap->isUntouched() || !$lap->hasARideOf($new));
+        $laps = array_filter(
+            $this->laps,
+            static fn (Lap $lap): bool => !$lap->isUntouched() || !$lap->hasARideOf($new),
+        );
 
         return $this->withLaps(array_values(array_map(
             static fn (Lap $lap): Lap => $lap->hasARideOf($new) ? $lap->said(false) : $lap,

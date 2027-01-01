@@ -13,8 +13,8 @@ final readonly class FoundLap
      *     of those of the ride then
      * @param ?float $elevationGainMeters null when it is not known of one of them
      * @param list<string> $route encoded lines (`EncodedLine`)
-     * @param bool $isLostPart whether it can't be told any more which part of its ride it was: the numbers and the route
-     *     are those of the whole ride, which is not for visitors
+     * @param bool $isLostPart whether it can't be told any more which part of its ride it was: the numbers and the
+     *     route are those of the whole ride, which is not for visitors
      */
     public function __construct(
         public array $rides,

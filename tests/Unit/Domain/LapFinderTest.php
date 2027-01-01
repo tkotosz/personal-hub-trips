@@ -262,6 +262,23 @@ final class LapFinderTest extends TestCase
         );
     }
 
+    public function testARideIsComparedWithEveryLake(): void
+    {
+        $finder = new LapFinder();
+        $ride = InventedLoop::ride('r1', '2026-05-01T09:00:00Z', InventedLoop::along(0, 11.6));
+        $far = self::lakeOf([
+            InventedLoop::at(60.0, 0.0),
+            InventedLoop::at(60.0, 2.5),
+            InventedLoop::at(62.5, 2.5),
+            InventedLoop::at(60.0, 0.0),
+        ]);
+        $now = new DateTimeImmutable(self::LATER);
+
+        self::assertSame([], $finder->find($far, [$ride], $now));
+        self::assertEquals([self::whole($ride)], $finder->find(InventedLake::with(), [$ride], $now));
+        self::assertSame([], $finder->find($far, [$ride], $now));
+    }
+
     /** Only few places of a wide grid are on it. */
     public function testANarrowLake(): void
     {

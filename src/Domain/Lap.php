@@ -11,8 +11,8 @@ final readonly class Lap
      * @param list<HubId> $activities at least one, in the order they were ridden
      * @param bool $isLap false: the owner said that it was none. Its rides are not found again
      * @param bool $isByHand whether the owner added it: the hub did not find it
-     * @param bool $isPart whether it was a part of a longer ride, when it was added or the lake was changed: which part is
-     *     looked for each time
+     * @param bool $isPart whether it was a part of a longer ride, when it was added or the lake was changed: which part
+     *     is looked for each time
      * @param Words $title none: it has the name of its first ride
      * @param Words $notFastest why it does not count as the fastest; none: it may be
      * @param ?PickedPhotos $photos those the owner chose; null: none

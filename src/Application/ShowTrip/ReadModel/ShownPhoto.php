@@ -20,4 +20,12 @@ final readonly class ShownPhoto
         public ?HubId $placedBy = null,
     ) {
     }
+
+    /** @param array<string, string> $thumbnails by the photo's id */
+    public function withThumbnail(array $thumbnails): self
+    {
+        return clone($this, [
+            'photo' => $this->photo->withThumbnail($thumbnails[$this->photo->id->asString()] ?? null),
+        ]);
+    }
 }

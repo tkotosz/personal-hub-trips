@@ -36,7 +36,7 @@ final readonly class CheckChoice
         if ($picked instanceof InvalidValue) {
             return $picked;
         }
-        $photos = $picked->photos === [] ? [] : $this->photos->of($picked->photos);
+        $photos = $picked->photos === [] ? [] : $this->photos->of($picked->photos)->answer();
         foreach ($picked->photos as $id) {
             $photo = $photos[$id->asString()] ?? null;
             if ($photo === null || !$span->holds($photo->takenAt)) {

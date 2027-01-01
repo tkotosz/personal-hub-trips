@@ -51,6 +51,7 @@ use PersonalHub\Sdk\Logging\LogContext;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Tkotosz\Container\Container;
 use Turnout\Application;
 use Turnout\Console\Commands;
@@ -93,20 +94,22 @@ return [
 
     // the activities, the towns they reached and the photos: the platform's own services, asked with this
     // service's token
+    // one client for the three, as only the requests of one and the same client run at the same time
+    HttpClientInterface::class => static fn (): HttpClientInterface => HttpClient::create(),
     Activities::class => static fn (Container $c): Activities => new HubActivities(
         new Subgraph(
-            HttpClient::create(),
+            $c->get(HttpClientInterface::class),
             $setting($c, 'ACTIVITIES_URL', 'http://activities:8080/graphql/admin'),
             $required($c, 'SERVICE_TOKEN'),
         ),
         new Subgraph(
-            HttpClient::create(),
+            $c->get(HttpClientInterface::class),
             $setting($c, 'EXPLORE_URL', 'http://explore:8080/graphql/admin'),
             $required($c, 'SERVICE_TOKEN'),
         ),
     ),
     Photos::class => static fn (Container $c): Photos => new HubPhotos(new Subgraph(
-        HttpClient::create(),
+        $c->get(HttpClientInterface::class),
         $setting($c, 'PHOTOS_URL', 'http://photos:8080/graphql/admin'),
         $required($c, 'SERVICE_TOKEN'),
     )),

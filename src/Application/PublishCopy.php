@@ -15,12 +15,17 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class PublishCopy
 {
-    public function __construct(private Shares $shares, private SiteCopies $site, private ClockInterface $clock)
-    {
+    public function __construct(
+        private ReadThumbnails $thumbnails,
+        private Shares $shares,
+        private SiteCopies $site,
+        private ClockInterface $clock,
+    ) {
     }
 
     public function __invoke(ShownTrip|ShownTrail $shown): void
     {
+        $shown = ($this->thumbnails)($shown);
         // null: the owner stopped sharing it meanwhile
         if ($shown instanceof ShownTrip && $shown->share !== null) {
             $this->shares->publish($shown->share, GuestCopy::of($shown, $shown->share), $this->clock->now());

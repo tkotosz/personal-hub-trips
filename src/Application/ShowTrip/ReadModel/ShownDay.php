@@ -35,6 +35,15 @@ final readonly class ShownDay
     ) {
     }
 
+    /** @param array<string, string> $thumbnails by the photo's id */
+    public function withThumbnails(array $thumbnails): self
+    {
+        return clone($this, ['photos' => array_map(
+            static fn (ShownPhoto $photo): ShownPhoto => $photo->withThumbnail($thumbnails),
+            $this->photos,
+        )]);
+    }
+
     /** The large one, chosen by the owner. */
     public function mainPhoto(): ?ShownPhoto
     {

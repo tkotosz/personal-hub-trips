@@ -8,7 +8,11 @@ far it is, what was done and what is ahead.
 - **A trip is a name and its days.** The owner may write a text about it, a title and a note for each day, and a
   caption under a photo; choose the photos, the cover and the main photo of each day; and leave out an activity.
 - **What is kept** is only that. The activities and the photos are asked from the services `activities` and `photos`
-  each time a trip is opened, so a new name or a new photo shows at once.
+  each time a trip is opened, so a new name or a new photo shows at once. They are asked at the same time, and for all
+  photos of the page together, so a trip with hundreds of them opens as fast as one with a few.
+- **Small pictures** are not in the answer: it says where each is (`thumbnailPath`), an address of the service photos that
+  the browser loads when it gets there. `thumbnail`, the picture itself, is deprecated and only read when a query asks for
+  it. The copies for guests and for the site have the pictures in them, read when a copy is made.
 - **A trail** is a name, a line from a GPX file, and the activities the owner said are part of it. How far it is, is
   measured. See "How far a trail is".
 - **A plan** is what the owner prepares for a trip: as a whole, and day by day with its way, its times and its night. See
@@ -273,7 +277,7 @@ preview or clip>` on the address of the owner's site. It has vips, for the previ
 | `SERVICE_TOKEN` | This service's token for the platform's other services |
 | `ACTIVITIES_URL` | The admin subgraph of `activities`; empty: `http://activities:8080/graphql/admin` |
 | `EXPLORE_URL` | The admin subgraph of `explore`, which knows the towns, 0.8.0 or later; empty: `http://explore:8080/graphql/admin` |
-| `PHOTOS_URL` | The admin subgraph of `photos`, 1.5.0 or later, which makes the clips; empty: `http://photos:8080/graphql/admin` |
+| `PHOTOS_URL` | The admin subgraph of `photos`, 1.6.0 or later, which gives many photos by their ids (`photosById`); empty: `http://photos:8080/graphql/admin` |
 | `FILES_URL` | The service `files`: the lines of trails and the files of plans in this service's own folder, where it also puts new ones, and the folder `photos` (the large pictures and the clips), which it may read; empty: `http://files:8080` |
 | `SHARE_BASE_URL` | Where guests open a shared trip, without a slash at the end; empty: `https://share.localhost` |
 | `SITE_BASE_URL` | The owner's public site, such as `https://example.org`; the server and `shares:renew` get the same. Empty: the hub has none, and `showOnSite` answers `NO_SITE` |

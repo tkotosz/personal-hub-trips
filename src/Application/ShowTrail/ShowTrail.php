@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ShowTrail;
 
+use App\Application\ShowTrail\Component\AskServices;
 use App\Application\ShowTrail\Component\FindIt;
 use App\Application\ShowTrail\Component\Measure;
 use App\Application\ShowTrail\Component\PutTogether;
@@ -23,6 +24,7 @@ final readonly class ShowTrail
         return Pipeline::for(TrailQuery::class, 'Show trail')
             ->pipe(FindIt::class)
             ->pipe(Measure::class)
+            ->pipe(AskServices::class)
             ->pipe(SuggestPhotos::class)
             ->pipe(PutTogether::class);
     }

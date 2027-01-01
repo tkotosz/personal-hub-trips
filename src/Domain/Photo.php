@@ -18,29 +18,25 @@ final readonly class Photo
         public ?int $height,
         /** The id of its large picture in the hub's files; null while there is none. */
         public ?string $largeFile = null,
-        /** WebP in Base64. */
+        /** WebP in Base64. Only on one that is copied for others (`ReadThumbnails`): a page does without. */
         public ?string $thumbnail = null,
         /** The id of the clip of a video in the hub's files; null while there is none, and for a photo. */
         public ?string $clipFile = null,
         /** Of a video: nobody has asked for its clip yet. */
         public bool $needsClip = false,
+        /** Where the owner's browser gets its small picture, on the admin host; null when there is none. */
+        public ?string $thumbnailPath = null,
     ) {
     }
 
     public function placedAt(?Position $place): self
     {
-        return new self(
-            $this->id,
-            $this->takenAt,
-            $this->isVideo,
-            $place,
-            $this->width,
-            $this->height,
-            $this->largeFile,
-            $this->thumbnail,
-            $this->clipFile,
-            $this->needsClip,
-        );
+        return clone($this, ['position' => $place]);
+    }
+
+    public function withThumbnail(?string $thumbnail): self
+    {
+        return clone($this, ['thumbnail' => $thumbnail]);
     }
 
     /**

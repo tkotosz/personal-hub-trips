@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ShowOnSite\Component;
 
+use App\Application\ShowLakes\ReadModel\ShownLake;
 use App\Application\ShowOnSite\Data\AdventureToPutOn;
 use App\Application\ShowOnSite\Data\Checked;
 use App\Application\ShowOnSite\Data\NoAnswer;
@@ -12,6 +13,7 @@ use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Application\SiteCopies;
 use App\Application\SlugFor;
+use App\Domain\AdventureKind;
 use App\Domain\InvalidValue;
 use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
@@ -55,7 +57,7 @@ final readonly class PutOn
         return new OnSite($page, isPending: false);
     }
 
-    private function putOn(Checked $checked, ShownTrip|ShownTrail $shown): SitePage|InvalidValue
+    private function putOn(Checked $checked, ShownTrip|ShownTrail|ShownLake $shown): SitePage|InvalidValue
     {
         // it may have been put on in the meantime
         $before = $this->pages->of($checked->adventure);
@@ -68,25 +70,27 @@ final readonly class PutOn
             $checked->source,
         );
         if ($this->copies->isEmpty($shown, $page)) {
-            return self::nothing();
+            return self::nothing($checked->adventure->kind);
         }
 
         // the address may have been given to another in the meantime
         return $this->copies->keep($page) ? $page : self::taken();
     }
 
-    public static function nothing(): InvalidValue
+    public static function nothing(AdventureKind $kind): InvalidValue
     {
-        return new InvalidValue(
-            'id',
-            'NOTHING_TO_SHOW',
-            'A day is on the site once it and its activities have been over for 24 hours, and their recordings could be'
-                . ' read: this trip has none yet.',
-        );
+        return new InvalidValue('id', 'NOTHING_TO_SHOW', match ($kind) {
+            AdventureKind::Trip, AdventureKind::Trail
+                => 'A day is on the site once it and its activities have been over for 24 hours, and their recordings'
+                    . ' could be read: this trip has none yet.',
+            AdventureKind::Lake
+                => 'A lap is on the site once its rides and their days have been over for 24 hours, when none of them'
+                    . ' is kept off the site: this lake has none yet.',
+        });
     }
 
     public static function taken(): InvalidValue
     {
-        return new InvalidValue('slug', 'SLUG_TAKEN', 'Another trip or trail has or had this address.');
+        return new InvalidValue('slug', 'SLUG_TAKEN', 'Another trip, trail or lake has or had this address.');
     }
 }

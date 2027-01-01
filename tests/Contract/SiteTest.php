@@ -20,12 +20,15 @@ use App\Domain\Photo;
 use App\Domain\Position;
 use App\Domain\Previews;
 use App\Domain\PublicCopy;
+use App\Domain\PublicLakeList;
 use App\Domain\PublicPage;
 use App\Domain\PublicPages;
 use App\Domain\Renewals;
 use App\Domain\Share;
 use App\Domain\SharedPage;
 use App\Domain\Shares;
+use App\Domain\SiteLakeList;
+use App\Domain\SiteLakes;
 use App\Domain\SitePage;
 use App\Domain\SitePages;
 use App\Domain\SiteSource;
@@ -47,6 +50,7 @@ use App\Infrastructure\InMemory\InMemoryLakes;
 use App\Infrastructure\InMemory\InMemoryRenewals;
 use App\Infrastructure\InMemory\InMemoryShares;
 use App\Infrastructure\InMemory\InMemorySite;
+use App\Infrastructure\InMemory\InMemorySiteLakes;
 use App\Infrastructure\InMemory\InMemoryTrails;
 use App\Infrastructure\InMemory\InMemoryTrips;
 use App\Infrastructure\Postgres\Database;
@@ -55,6 +59,7 @@ use App\Infrastructure\Postgres\PostgresPreviews;
 use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRenewals;
 use App\Infrastructure\Postgres\PostgresShares;
+use App\Infrastructure\Postgres\PostgresSiteLakes;
 use App\Infrastructure\Postgres\PostgresSitePages;
 use App\Infrastructure\Postgres\PostgresTrails;
 use App\Infrastructure\Postgres\PostgresTrips;
@@ -79,6 +84,7 @@ final class SiteTest extends TestCase
     private Trips $trips;
     private Trails $trails;
     private Lakes $lakes;
+    private SiteLakes $list;
 
     protected function tearDown(): void
     {
@@ -234,6 +240,81 @@ final class SiteTest extends TestCase
         self::assertNull($this->pages->of($id));
         self::assertNull($this->content('around-mirror-lake', AdventureKind::Lake));
         self::assertFalse($this->pages->isFree(Slug::fromTrusted('around-mirror-lake'), $this->trip()));
+    }
+
+    #[DataProvider('stores')]
+    public function testALakeIsInNoListOfAdventures(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $this->publish($this->keep($this->trip(), 'silver-coast'), self::copy('Coast', '1'));
+        $before = $this->public->cards();
+        $lake = $this->lake();
+        $page = $this->keep($lake, 'around-mirror-lake');
+
+        $this->publish($page, self::lakeCopy('Around'));
+        self::assertEquals($before, $this->public->cards(), 'with its first copy');
+        $this->lakes->change($lake->id, function (Lake $lake): Lake {
+            $this->pages->rebuild(AdventureId::of($lake), static fn (): PublicCopy => self::lakeCopy('Anew'));
+
+            return $lake;
+        });
+        self::assertEquals($before, $this->public->cards(), 'with one that was made anew');
+
+        $address = $this->public->cardAt(Slug::fromTrusted('around-mirror-lake'));
+        self::assertSame('{"kind":"LAKE","name":"Anew"}', $address?->json, 'its content stands in for its card');
+        self::assertSame('{"card":"Coast"}', $this->public->cardAt(Slug::fromTrusted('silver-coast'))?->json);
+        if (self::$schema !== null) {
+            self::assertCount(1, new Database(self::$schema->pdo)->rows(
+                'SELECT slug FROM site_pages WHERE card IS NULL AND position IS NULL AND content IS NOT NULL',
+            ), 'never the text null');
+        }
+
+        $this->publish($this->page($lake), null);
+        self::assertNull($this->public->cardAt(Slug::fromTrusted('around-mirror-lake')), 'there is nothing to show');
+    }
+
+    #[DataProvider('stores')]
+    public function testThePagesOfLakesAreThoseSomebodyCanOpen(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $this->publish($this->keep($this->trip(), 'silver-coast'), self::copy('Coast', '1'));
+        $lakes = [];
+        foreach (['around-owl-lake', 'around-mirror-lake', 'around-lantern-lake'] as $slug) {
+            $lakes[$slug] = $this->lake();
+            $this->keep($lakes[$slug], $slug);
+        }
+        self::assertNull($this->public->lakes(), 'the list is off');
+        $this->list->save(
+            new SiteLakeList(Name::fromTrusted('Lakes'), Words::none(), true),
+            static fn (): ?array => null,
+        );
+        self::assertNull($this->public->lakes(), 'it was not copied yet');
+        $this->list->publish(
+            self::source(),
+            static fn (): array => ['title' => 'Lakes'],
+            new DateTimeImmutable(self::NOON),
+        );
+        self::assertSame([[], []], [$this->public->lakePages(), $this->listSeen()->pages], 'no copy yet');
+
+        $pictures = ['n1' => self::photo('p1')];
+        $this->publish($this->page($lakes['around-owl-lake']), self::lakeCopy('Owl', $pictures, 'n1'));
+        $this->publish($this->page($lakes['around-mirror-lake']), self::lakeCopy('Mirror'));
+        $this->publish($this->page($lakes['around-lantern-lake']), null);
+        $this->previews->put(new Cover('n1', 'large p1'), 'jpeg');
+
+        self::assertEquals([
+            new PublicPage(Slug::fromTrusted('around-mirror-lake'), '{"kind":"LAKE","name":"Mirror"}'),
+            new PublicPage(Slug::fromTrusted('around-owl-lake'), '{"kind":"LAKE","name":"Owl"}', 'n1'),
+        ], $this->public->lakePages());
+        self::assertEqualsCanonicalizing([
+            $lakes['around-owl-lake']->asString() => Slug::fromTrusted('around-owl-lake'),
+            $lakes['around-mirror-lake']->asString() => Slug::fromTrusted('around-mirror-lake'),
+        ], $this->listSeen()->pages);
+        self::assertSame('{"title":"Lakes"}', $this->listSeen()->json);
+
+        $this->pages->takeOff($lakes['around-owl-lake']);
+        self::assertSame([$lakes['around-mirror-lake']->asString()], array_keys($this->listSeen()->pages));
+        self::assertCount(1, $this->public->lakePages());
     }
 
     #[DataProvider('stores')]
@@ -494,11 +575,22 @@ final class SiteTest extends TestCase
     {
         $this->open(true);
         $this->publish($this->keep($this->trip(), 'silver-coast'), self::copy('one', '1', ['n1' => self::photo('p1')]));
+        $this->publish($this->keep($this->lake(), 'around-mirror-lake'), self::lakeCopy('Around'));
+        $this->list->save(
+            new SiteLakeList(Name::fromTrusted('Lakes'), Words::none(), true),
+            static fn (): ?array => null,
+        );
+        $this->list->publish(
+            self::source(),
+            static fn (): array => ['title' => 'Lakes'],
+            new DateTimeImmutable(self::NOON),
+        );
 
         // whatever else the service has could be gone
         self::$schema?->pdo->exec(
             'DROP TABLE trip_plan_days; DROP TABLE trip_plan_pictures; DROP TABLE trip_plans; DROP TABLE days_off;'
-            . ' DROP TABLE site_sources; DROP TABLE trip_shares; DROP TABLE trips CASCADE; DROP TABLE trails CASCADE',
+            . ' DROP TABLE site_sources; DROP TABLE trip_shares; DROP TABLE trips CASCADE; DROP TABLE trails CASCADE;'
+            . ' DROP TABLE lake_laps; DROP TABLE lakes CASCADE',
         );
 
         self::assertSame([], $this->public->plans(new DateTimeImmutable('2026-01-01T00:00:00Z')));
@@ -507,6 +599,10 @@ final class SiteTest extends TestCase
         self::assertNotNull($this->public->cardAt(Slug::fromTrusted('silver-coast')));
         self::assertNotNull($this->public->picture('n1'));
         self::assertNull($this->public->preview('n1'));
+        self::assertSame('{"kind":"LAKE","name":"Around"}', $this->content('around-mirror-lake', AdventureKind::Lake));
+        self::assertCount(1, $this->public->lakePages());
+        self::assertSame('{"title":"Lakes"}', $this->public->lakes()?->json);
+        self::assertCount(1, $this->public->lakes()->pages);
     }
 
     #[DataProvider('stores')]
@@ -599,6 +695,14 @@ final class SiteTest extends TestCase
         self::assertNotSame($name, self::sitePage($trip, 'silver-coast', $other)->pictureOf($photo));
     }
 
+    private function listSeen(): PublicLakeList
+    {
+        $list = $this->public->lakes();
+        self::assertNotNull($list);
+
+        return $list;
+    }
+
     private function open(bool $isPostgres): void
     {
         if ($isPostgres) {
@@ -612,10 +716,12 @@ final class SiteTest extends TestCase
             $this->trips = new PostgresTrips($database);
             $this->trails = new PostgresTrails($database);
             $this->lakes = new PostgresLakes($database);
+            $this->list = new PostgresSiteLakes($database);
 
             return;
         }
-        $site = new InMemorySite();
+        $this->list = new InMemorySiteLakes();
+        $site = new InMemorySite($this->list);
         $shares = new InMemoryShares();
         $this->pages = $this->public = $this->previews = $site;
         $this->renewals = new InMemoryRenewals($shares, $site);
@@ -743,6 +849,14 @@ final class SiteTest extends TestCase
         return AdventureId::of($trail);
     }
 
+    private function lake(): AdventureId
+    {
+        $lake = InventedLake::with();
+        $this->lakes->add($lake);
+
+        return AdventureId::of($lake);
+    }
+
     private static function line(): TrailLine
     {
         $points = [[10.0, 20.0, 100.0], [10.0, 20.1, 120.0]];
@@ -782,6 +896,16 @@ final class SiteTest extends TestCase
         ?string $cover = null,
     ): PublicCopy {
         return new PublicCopy(['card' => $what], ['content' => $what], $position, $pictures, $cover);
+    }
+
+    /**
+     * A lake has no card, and no place in the list of adventures.
+     *
+     * @param array<string, Photo> $pictures
+     */
+    private static function lakeCopy(string $name, array $pictures = [], ?string $cover = null): PublicCopy
+    {
+        return new PublicCopy(null, ['kind' => 'LAKE', 'name' => $name], null, $pictures, $cover);
     }
 
     /** What the services say, with everything there is and with as little as there can be. */

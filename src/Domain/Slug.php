@@ -9,7 +9,7 @@ use RuntimeException;
 use function Safe\preg_match;
 use function Safe\preg_replace;
 
-/** What a trip or a trail is called in its address on the owner's site: lantern-way-2026. */
+/** What a trip, a trail or the page of a lake is called in its address on the owner's site: lantern-way-2026. */
 final readonly class Slug
 {
     private const int LONGEST = 80;
@@ -48,12 +48,12 @@ final readonly class Slug
     /**
      * The name in plain letters, and the year it began unless the name has it.
      *
-     * @param ?Day $first null: it has not begun
+     * @param ?Day $first null: it has not begun, or it is a lake, which goes on year after year
      * @param string $otherwise what it is called when its name has no plain letters
      */
-    public static function suggested(Name $name, ?Day $first, string $otherwise): self
+    public static function suggested(string $name, ?Day $first, string $otherwise): self
     {
-        $plain = self::cut(self::plain($name->asString()), self::LONGEST_NAME);
+        $plain = self::cut(self::plain($name), self::LONGEST_NAME);
         $slug = $plain === '' ? $otherwise : $plain;
         $year = $first === null ? '' : substr($first->asString(), 0, 4);
 

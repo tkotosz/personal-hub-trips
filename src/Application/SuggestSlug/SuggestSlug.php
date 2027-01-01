@@ -10,7 +10,7 @@ use App\Domain\Slug;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The use case: what the address of a trip or a trail on the owner's site would be called. */
+/** The use case: what the address of a trip, a trail or a lake on the owner's site would be called. */
 final readonly class SuggestSlug
 {
     /** @return Pipeline<SlugQuery, Slug, BrokenPipe> */

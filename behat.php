@@ -9,6 +9,8 @@ use App\Tests\Application\CreateTrailContext;
 use App\Tests\Application\CreateTripContext;
 use App\Tests\Application\FillPlanContext;
 use App\Tests\Application\HubContext;
+use App\Tests\Application\LakeOnSiteContext;
+use App\Tests\Application\LakesOnSiteContext;
 use App\Tests\Application\PhotosContext;
 use App\Tests\Application\PlanDaysContext;
 use App\Tests\Application\PlanTripContext;
@@ -59,6 +61,8 @@ return new Config()->withProfile(
             ShowAdventuresContext::class,
             ShowLakesContext::class,
             SiteContext::class,
+            LakeOnSiteContext::class,
+            LakesOnSiteContext::class,
             PreviewContext::class,
         ),
     ),

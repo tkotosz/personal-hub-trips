@@ -9,6 +9,10 @@ use App\Application\MakePreview\Error\NoPreviewOfIt;
 use App\Application\MakePreview\MakePreview;
 use App\Application\RenewCopy\Data\NextCopy;
 use App\Application\RenewCopy\RenewCopy;
+use App\Application\RenewSiteLakes\Data\NextSiteLakes;
+use App\Application\RenewSiteLakes\RenewSiteLakes;
+use App\Application\ShowLakes\ReadModel\ShownLake;
+use App\Application\ShowLakes\ReadModel\ShownLakes;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
 use Generator;
@@ -26,8 +30,8 @@ use Turnout\Pipelines;
  * One copy a round. A round that broke (the database or a service out of reach) is followed by a wait that gets longer
  * each time; after LIMIT in a row the command ends with a failure, so its container starts again with new connections.
  *
- * A round that made no copy makes a preview of a page on the owner's site instead: the copies never wait for those, and
- * one that could not be made breaks no round.
+ * A round that made no such copy makes the list of the lakes on the owner's site anew, if it is due, else a preview of
+ * a page there: the copies never wait for the previews, and one that could not be made breaks no round.
  */
 final readonly class RenewInRounds
 {
@@ -62,23 +66,39 @@ final readonly class RenewInRounds
         // on the root context: each round starts a trace of its own
         $scope = Context::getRoot()->activate();
         try {
-            $result = $this->pipelines->run(RenewCopy::class, new NextCopy());
-            if (!$result instanceof ShownTrip && !$result instanceof ShownTrail) {
-                $this->preview();
-            }
+            return $this->renew();
         } finally {
             $scope->detach();
         }
+    }
+
+    private function renew(): bool
+    {
+        $copy = $this->pipelines->run(RenewCopy::class, new NextCopy());
+        if ($copy instanceof ShownTrip || $copy instanceof ShownTrail || $copy instanceof ShownLake) {
+            return true;
+        }
+        $list = $this->pipelines->run(RenewSiteLakes::class, new NextSiteLakes());
+        if (!$list instanceof ShownLakes) {
+            $this->preview();
+        }
+        $worked = $this->worked($copy, 'The copy of a trip, a trail or a lake for others could not be made: {message}');
+
+        return $this->worked($list, 'The list of the lakes for the owner\'s site could not be made: {message}')
+            && $worked;
+    }
+
+    /** @param string $failed what the log says when it broke */
+    private function worked(object $result, string $failed): bool
+    {
         if ($result instanceof BrokenPipe) {
-            $this->logger->error('The copy of a trip or a trail for others could not be made: {message}', [
+            $this->logger->error($failed, [
                 'message' => $result->exception->getMessage(),
                 'exception' => $result->exception,
             ]);
-
-            return false;
         }
 
-        return true;
+        return !$result instanceof BrokenPipe;
     }
 
     private function preview(): void

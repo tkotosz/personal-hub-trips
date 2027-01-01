@@ -217,7 +217,8 @@ final readonly class PostgresSitePages implements SitePages
     private static function copy(?PublicCopy $copy): array
     {
         return [
-            'card' => $copy === null ? null : json_encode($copy->card),
+            // SQL's NULL for a lake, never the text null: every card that is there is in the list of adventures
+            'card' => $copy?->card === null ? null : json_encode($copy->card),
             'content' => $copy === null ? null : json_encode($copy->content),
             'position' => $copy?->position,
         ];

@@ -11,6 +11,8 @@ use App\Domain\DrawnStage;
 use App\Domain\DrawnStamp;
 use App\Domain\EncodedLine;
 use App\Domain\HubId;
+use App\Domain\Lake;
+use App\Domain\Lap;
 use App\Domain\Name;
 use App\Domain\OnWay;
 use App\Domain\Period;
@@ -35,13 +37,14 @@ use App\Domain\TripDay;
 use App\Domain\Uuid;
 use App\Domain\Weather;
 use App\Domain\Words;
+use App\Infrastructure\RandomUuid;
 use DateTimeImmutable;
 use LogicException;
 use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 
 /**
- * An invented trip and an invented trail with everything a page can show, any number of days, outings and photos of
- * them. All that visitors of the owner's site must never see has "secret" in it.
+ * An invented trip, an invented trail and an invented lake with everything a page can show, any number of days, outings
+ * and photos of them. All that visitors of the owner's site must never see has "secret" in it.
  */
 final readonly class InventedSite
 {
@@ -58,9 +61,16 @@ final readonly class InventedSite
         return new SafeDateTimeImmutable('2026-12-10T12:00:00Z');
     }
 
-    public static function page(Trip|Trail $adventure, bool $withNotes = true, string $key = 'secret-key'): SitePage
-    {
-        $slug = Slug::fromTrusted($adventure instanceof Trail ? 'silver-way' : 'silver-coast');
+    public static function page(
+        Trip|Trail|Lake $adventure,
+        bool $withNotes = true,
+        string $key = 'secret-key',
+    ): SitePage {
+        $slug = Slug::fromTrusted(match (true) {
+            $adventure instanceof Trip => 'silver-coast',
+            $adventure instanceof Trail => 'silver-way',
+            $adventure instanceof Lake => 'around-mirror-lake',
+        });
         $source = $adventure instanceof Trail
             ? TrailSource::fromTrusted('Lantern Club', 'https://lanterns.example.org/')
             : null;
@@ -131,6 +141,58 @@ final readonly class InventedSite
         );
     }
 
+    /**
+     * Its laps are the activities of `source()`, one a day. The first one does not count as the fastest. Two more are
+     * not for visitors: one the owner said was none, and one with a ride that is kept off the site (`lakeSource()`).
+     */
+    public static function lake(int $laps = 2, int $photos = 2): Lake
+    {
+        $all = [
+            self::lap('secret-left-out', [], 'secret title')->said(false),
+            self::lap('secret-declined', [], 'secret title'),
+        ];
+        for ($number = 0; $number < $laps; $number++) {
+            $lap = self::lap("secret-activity-$number", self::photoIds($number, $photos), $number === 0 ? 'Fog' : '');
+            $all[] = $number === 0 ? $lap->notTheFastest(Words::fromTrusted('The gate was closed')) : $lap;
+        }
+
+        return new Lake(
+            Uuid::fromTrusted('0198c2a0-0000-4000-8000-000000000003'),
+            Name::fromTrusted('Mirror Lake'),
+            11_000,
+            TimeZone::fromTrusted('Europe/London'),
+            Words::fromTrusted('Once around the water'),
+            true,
+            HubId::fromTrusted('secret-spot'),
+            [EncodedLine::of([[10.0, 20.0], [10.0, 20.023], [10.0225, 20.023], [10.0225, 20.0], [10.0, 20.0]])],
+            [],
+            self::later(),
+            $all,
+        );
+    }
+
+    /** What the services say of the rides of `lake()`. */
+    public static function lakeSource(int $laps = 2, int $photos = 2): SiteSource
+    {
+        $source = self::source($laps, $photos);
+
+        return new SiteSource(array_map(static fn (Activity $ride): Activity => new Activity(
+            $ride->id,
+            'cycling',
+            $ride->name,
+            $ride->startedAt,
+            $ride->durationSeconds,
+            $ride->distanceMeters,
+            $ride->elevationGainMeters,
+            $ride->route,
+            null,
+            [],
+            [],
+            $ride->endedAt,
+            $ride->id->asString() === 'secret-declined',
+        ), $source->activities), [], $source->photos);
+    }
+
     /** @param int $count of stages, 10 km each */
     public static function line(int $count = 3): TrailLine
     {
@@ -195,6 +257,16 @@ final readonly class InventedSite
             static fn (int $i): HubId => HubId::fromTrusted("secret-photo-$day-$i"),
             $count === 0 ? [] : range(0, $count - 1),
         );
+    }
+
+    /** @param list<HubId> $photos */
+    private static function lap(string $ride, array $photos, string $title): Lap
+    {
+        $picked = PickedPhotos::chosen($photos);
+
+        return Lap::of(RandomUuid::next(), [HubId::fromTrusted($ride)], true)
+            ->titled(Words::fromTrusted($title))
+            ->showing($picked instanceof PickedPhotos ? $picked : throw new LogicException('Too many photos'));
     }
 
     private static function activity(string $id, string $name, string $sport, int $number): Activity

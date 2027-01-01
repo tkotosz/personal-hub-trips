@@ -6,7 +6,6 @@ namespace App\Tests\Unit\Domain;
 
 use App\Domain\Day;
 use App\Domain\InvalidValue;
-use App\Domain\Name;
 use App\Domain\Slug;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -33,13 +32,13 @@ final class SlugTest extends TestCase
     {
         self::assertSame(
             $slug,
-            Slug::suggested(Name::fromTrusted($name), Day::fromTrusted('2026-05-01'), 'trip')->asString(),
+            Slug::suggested($name, Day::fromTrusted('2026-05-01'), 'trip')->asString(),
         );
     }
 
     public function testWithoutAYearWhileItHasNotBegun(): void
     {
-        self::assertSame('silver-way', Slug::suggested(Name::fromTrusted('Silver Way'), null, 'trail')->asString());
+        self::assertSame('silver-way', Slug::suggested('Silver Way', null, 'trail')->asString());
     }
 
     public function testAnotherOneLikeIt(): void

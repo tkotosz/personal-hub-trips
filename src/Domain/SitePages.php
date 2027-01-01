@@ -6,7 +6,7 @@ namespace App\Domain;
 
 use DateTimeImmutable;
 
-/** The trips and trails on the owner's site, each with the copy visitors get. What visitors read is `PublicPages`. */
+/** The trips, trails and pages of lakes on the owner's site, each with the copy visitors get. What visitors read is `PublicPages`. */
 interface SitePages
 {
     /** One nobody can guess, for the pictures of a page that is put on now. */

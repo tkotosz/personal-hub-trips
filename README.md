@@ -21,13 +21,13 @@ far it is, what was done and what is ahead.
   one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `chooseMainPhoto`, `captionTripPhoto`,
   `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`; `trail(id)`, and `createTrail`, `changeTrail`,
   `drawTrail`, `answerTrailActivity`, `noteTrailOuting`, `chooseTrailPhotos`, `chooseOutingMainPhoto`, `removeTrail`;
-  `adventures`, trips and trails in one list; `showOnSite`, `takeOffSite` for both; `tripYear(year)` and `tripPlan(id)`, and
+  `adventures`, trips and trails in one list; `showOnSite`, `takeOffSite` for both and for the page of a lake; `tripYear(year)` and `tripPlan(id)`, and
   `changeTripPlan`, `saveTripPlanDay`, `drawTripPlanDay`, `choosePlanVersion`, `tickTripTodo`, `setDaysOffAllowance`.
 - **For guests of a shared trip**, reached from outside: `GET /trip/<address>/data` (JSON),
   `GET /trip/<address>/photos/<name>` (WebP) and `GET /trip/<address>/photos/<name>/clip` (MP4). See "Sharing".
 - **For visitors of the owner's site**: public GraphQL at `/graphql/public` (`schema/public.graphql`), asked by the
-  platform's gateway for visitors: `publicAdventures`, `publicAddress`, `publicTrip`, `publicTrail`, `publicPlans`. And,
-  reached from outside, `GET /pictures/<name>/small` and `/large` (WebP), `/preview` (JPEG) and `/clip` (MP4).
+  platform's gateway for visitors: `publicAdventures`, `publicAddress`, `publicTrip`, `publicTrail`, `publicPlans`, and
+  `publicLakes`, `publicLakePages`, `publicLakePage` for the lakes. And, reached from outside, `GET /pictures/<name>/small` and `/large` (WebP), `/preview` (JPEG) and `/clip` (MP4).
   See "On the owner's site".
 - **No events:** it publishes and consumes none, so there is no outbox and no broker connection.
 - `GET /health`, `GET /metrics` (`trips_trips`, `trips_trails`, `trips_shared`, `trips_on_site`, `trips_recordings`); JSON logs,
@@ -198,8 +198,8 @@ read it there, so it says less than a shared trip:
   (`src/Application/`), and once more in `SiteCopiesTest`. Never in it: ids of the hub, activities left out,
   asked about or declined, virtual rides, what the temperature felt like, the country of a town. The weather is rounded (whole
   degrees and meters per second, one of eight directions): the exact values would say at which hours the owner was out.
-  `/graphql/public` and the pictures read only the tables `site_pages`, `site_slugs`, `site_pictures`, `site_previews` and
-  `site_plans`.
+  `/graphql/public` and the pictures read only the tables `site_pages`, `site_slugs`, `site_pictures`, `site_previews`,
+  `site_plans` and `site_lakes`.
 - **Only a trip of one day tells the times of a clock**: when each activity began and ended and each photo was taken, in UTC
   and to the minute, its time zone, and how far along the way each photo was. Its card has the heights of the day. Never a
   longer trip, also not while only its first day may be seen, and never a trail: `SiteCopiesTest` lists these fields apart.
@@ -214,7 +214,7 @@ read it there, so it says less than a shared trip:
   that the rest follows (`isPending`).
 - **Pictures** are named by a random key of the page. Taken off the site and put on again, they all have other names.
   Browsers and the proxy may keep one for five minutes.
-- **A picture for links to the page** (`preview` of `publicTrip` and `publicTrail`): a JPEG of 1200 × 630, below 300 KB,
+- **A picture for links to the page** (`preview` of `publicTrip`, `publicTrail` and `publicLakePage`): a JPEG of 1200 × 630, below 300 KB,
   cut out of the middle of the cover's large picture. The worker makes it when no copy has to be made, so the copies never
   wait for it, and again when the cover changes. Null until then, and while there is no large picture; one that can't be
   made is tried again after ten minutes. It goes with the cover, at once. Other sites may show it, unlike the other pictures.
@@ -223,6 +223,25 @@ read it there, so it says less than a shared trip:
   it led to was removed.
 - **The lines of a card** are simplified: nowhere farther than 60 meters from the real ones. A stage that is done is drawn
   as done from end to end, as it counts.
+
+**Lakes** are there in two ways, each switched on its own: the list of all of them (`publicLakes`, a title, a text and for
+each lake its water, one way around and the sums of its laps), and a page "Around Mirror Lake" of a lake that has one
+(`showOnSite`), with its laps. Everything above holds for them too, and:
+
+- **A lap is there only when all of its rides may be seen**: each has been over for 24 hours, and none is kept off the site
+  in activities (`isOffSite`). Count, sums, the fastest time and the way drawn are made of those laps alone, so nothing tells
+  of another. A lap the owner said was none is in neither.
+- **Photos only where the owner chose them for a lap.** No suggestion is ever there, and no time of a clock: a lap has its
+  days.
+- **A page needs such a lap.** Without one it can't be put on; when the last one goes, or the owner says that the lake has no
+  page, it is empty with that change. It is no adventure: `publicAdventures` leaves it out, `publicAddress` knows it
+  (`LAKE`). Its address has no year: `around-mirror-lake`.
+- **The list leads to a page** (`pageSlug`) only while there is something to see on it. That is looked up when the list is
+  read, so taking a page off needs no new list.
+- **The list is one row** (`site_lakes`), and whoever makes it locks that before reading the lakes: of two who do it at once,
+  the later one has both changes. What the owner takes away is gone from it with the change; the worker makes it anew after
+  a change and once an hour, in a round without a copy to make. Switched on, it is there once the worker has made it.
+  `trips_on_site` counts the pages of lakes too, not the list.
 
 ## Videos
 
@@ -303,7 +322,7 @@ preview or clip>` on the address of the owner's site. It has vips, for the previ
 | (the image's own) | The HTTP server |
 | `vendor/bin/turnout db:migrate` | Once before each new version starts |
 | `vendor/bin/turnout plans:fill` | By hand: makes or fills in a planned trip from a document ("Filling in a plan") |
-| `vendor/bin/turnout shares:renew` | Always running, once: keeps the copies of shared trips and of the owner's site up to date, and makes the previews of its pages |
+| `vendor/bin/turnout shares:renew` | Always running, once: keeps the copies of shared trips and of the owner's site up to date, the list of the lakes there too, and makes the previews of its pages |
 
 It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-traces` on the hub.
 

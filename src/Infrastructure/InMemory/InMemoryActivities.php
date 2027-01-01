@@ -9,6 +9,7 @@ use App\Domain\Activity;
 use App\Domain\Recording;
 use App\Domain\SourceUnavailable;
 use App\Domain\Span;
+use Closure;
 
 /** Activities a test makes up. */
 final class InMemoryActivities implements Activities
@@ -21,6 +22,8 @@ final class InMemoryActivities implements Activities
     public bool $areRecordingsReadable = true;
     /** @var list<string> the ids whose recordings were read */
     public array $read = [];
+    /** What happens while all of them are asked for, once: for changes that come in between. */
+    public ?Closure $meanwhile = null;
 
     public function in(Span $span): array
     {
@@ -37,6 +40,10 @@ final class InMemoryActivities implements Activities
     public function all(): array
     {
         $this->reach();
+        [$meanwhile, $this->meanwhile] = [$this->meanwhile, null];
+        if ($meanwhile !== null) {
+            $meanwhile();
+        }
         $all = array_map(
             static fn (Activity $activity): Activity => $activity->reaching([], []),
             $this->activities,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\RenewCopy\Component;
 
+use App\Application\ShowLakes\ReadModel\ShownLake;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Domain\HubId;
@@ -19,11 +20,16 @@ final readonly class AskForClips
     {
     }
 
-    public function __invoke(ShownTrip|ShownTrail $shown): void
+    public function __invoke(ShownTrip|ShownTrail|ShownLake $shown): void
     {
         /** @var list<HubId> $ids */
         $ids = [];
-        foreach ($shown instanceof ShownTrip ? $shown->days : $shown->outings as $part) {
+        $parts = match (true) {
+            $shown instanceof ShownTrip => $shown->days,
+            $shown instanceof ShownTrail => $shown->outings,
+            $shown instanceof ShownLake => $shown->laps,
+        };
+        foreach ($parts as $part) {
             foreach ($part->photos as $photo) {
                 if ($photo->photo->needsClip) {
                     $ids[] = $photo->photo->id;

@@ -14,7 +14,7 @@ final readonly class Checked
 {
     /**
      * @param ?Slug $slug null: the one it has or had, else one made from its name
-     * @param ?TrailSource $source who made the trail; null for a trip
+     * @param ?TrailSource $source who made the trail; null for a trip and a lake
      * @param list<string> $photos those the owner saw
      * @param ?SitePage $page null while it is not on the site
      */

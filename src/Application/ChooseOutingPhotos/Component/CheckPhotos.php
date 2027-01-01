@@ -10,15 +10,20 @@ use App\Application\ChooseOutingPhotos\Data\OutingPhotos;
 use App\Application\FindActivity;
 use App\Application\FindOuting;
 use App\Application\FindTrail;
+use App\Application\ReadRecordings;
 use App\Domain\InvalidValue;
 use App\Domain\NoSuchTrail;
 
-/** Each was taken on that outing. Some can be taken away without asking any service, also while one is down. */
+/**
+ * Each was taken on that outing, its pauses included, or shortly before or after. Some can be taken away without asking
+ * any service, also while one is down.
+ */
 final readonly class CheckPhotos
 {
     public function __construct(
         private FindTrail $find,
         private FindActivity $activity,
+        private ReadRecordings $recordings,
         private CheckChoice $check,
     ) {
     }
@@ -41,9 +46,10 @@ final readonly class CheckPhotos
         if ($activity instanceof InvalidValue) {
             return $activity;
         }
+        $recording = $this->recordings->of([$activity])[$activity->id->asString()] ?? null;
         $picked = $this->check->of(
             $command->photoIds,
-            $activity->span(),
+            $activity->endingWith($recording)->spanOfChoice(),
             new InvalidValue('photoIds', 'NOT_OF_OUTING', 'One of them was not taken on this outing.'),
         );
 

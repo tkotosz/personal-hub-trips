@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Domain;
 use App\Domain\Activity;
 use App\Domain\HubId;
 use App\Domain\Recording;
+use App\Domain\Span;
 use App\Domain\TimeZone;
 use App\Domain\TrackPoint;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +28,24 @@ final class ActivityTest extends TestCase
         $short = Recording::of([new TrackPoint(new DateTimeImmutable('2026-05-01T21:00:00Z'), null, null)]);
         self::assertEquals(new DateTimeImmutable('2026-05-01T22:00:00Z'), $activity->endingWith($short)->endedAt);
         self::assertNull($activity->endingWith(null)->endedAt, 'nobody knows');
+    }
+
+    public function testPhotosMayBeChosenForItFromHalfAnHourBeforeUntilHalfAnHourAfterItEnded(): void
+    {
+        $activity = self::activity();
+        $untilItTook = new Span(
+            new DateTimeImmutable('2026-05-01T19:30:00Z'),
+            new DateTimeImmutable('2026-05-01T22:30:01Z'),
+        );
+
+        self::assertEquals($untilItTook, $activity->spanOfChoice(), 'nobody knows when it ended');
+        self::assertEquals($untilItTook, $activity->endingWith(Recording::of([]))->spanOfChoice());
+        self::assertEquals(new Span(
+            new DateTimeImmutable('2026-05-01T19:30:00Z'),
+            new DateTimeImmutable('2026-05-02T08:30:00Z'),
+        ), $activity->endingWith(
+            Recording::of([new TrackPoint(new DateTimeImmutable('2026-05-02T08:00:00Z'), null, null)]),
+        )->spanOfChoice(), 'with its pauses');
     }
 
     public function testWhileItsEndIsNotKnownItIsNotOverUnlessItBeganLongAgo(): void

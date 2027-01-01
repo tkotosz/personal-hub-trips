@@ -113,7 +113,7 @@ read it there, so it says less than a shared trip:
 - **A picture for links to the page** (`preview` of `publicTrip` and `publicTrail`): a JPEG of 1200 × 630, below 300 KB,
   cut out of the middle of the cover's large picture. The worker makes it when no copy has to be made, so the copies never
   wait for it, and again when the cover changes. Null until then, and while there is no large picture; one that can't be
-  made is tried again after ten minutes. It goes with the cover, at once.
+  made is tried again after ten minutes. It goes with the cover, at once. Other sites may show it, unlike the other pictures.
 - **Its address** (`/adventures/<slug>`) is made from its name and the year it began, or given by the owner. One it had
   before leads to it, also in `publicTrip` and `publicTrail`. An address is never given to another, not even when what
   it led to was removed.

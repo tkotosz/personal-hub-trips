@@ -33,6 +33,7 @@ final class SitePictureEndpointTest extends TestCase
         self::assertSame('public, max-age=300', $answer->getHeaderLine('cache-control'));
         self::assertFalse($answer->hasHeader('x-robots-tag'), 'searches may find it');
         self::assertSame('nosniff', $answer->getHeaderLine('x-content-type-options'));
+        self::assertSame('same-origin', $answer->getHeaderLine('cross-origin-resource-policy'));
     }
 
     public function testAPreview(): void
@@ -45,6 +46,11 @@ final class SitePictureEndpointTest extends TestCase
         self::assertSame([200, 'bytes'], [$answer->getStatusCode(), (string) $answer->getBody()]);
         self::assertSame('image/jpeg', $answer->getHeaderLine('content-type'));
         self::assertSame('public, max-age=300', $answer->getHeaderLine('cache-control'));
+        self::assertSame(
+            'cross-origin',
+            $answer->getHeaderLine('cross-origin-resource-policy'),
+            'other sites show it beside a link',
+        );
     }
 
     public function testNone(): void

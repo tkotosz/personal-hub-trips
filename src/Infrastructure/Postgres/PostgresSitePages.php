@@ -187,8 +187,10 @@ final readonly class PostgresSitePages implements SitePages
     public function rebuild(AdventureId $adventure, callable $make): void
     {
         $id = ['id' => $adventure->asString()];
-        // a copy that is put in place at the same time waits here until this change is kept, and is too old then
-        $page = $this->read('WHERE adventure = :id AND is_on = 1', $id, 'FOR UPDATE')[0] ?? null;
+        // whoever puts a copy in place at the same time waits here until this change is kept, and has one that is too
+        // old then; whoever puts the page on the site waits too, and reads what was changed
+        $this->database->rows('SELECT adventure FROM site_pages WHERE adventure = :id FOR UPDATE', $id);
+        $page = $this->read('WHERE adventure = :id AND is_on = 1', $id)[0] ?? null;
         $row = $page === null
             ? null
             : $this->database->rows('SELECT source FROM site_sources WHERE adventure = :id', $id)[0] ?? null;
@@ -258,7 +260,7 @@ final readonly class PostgresSitePages implements SitePages
      * @param array<string, string> $values
      * @return list<SitePage>
      */
-    private function read(string $which, array $values = [], string $lock = ''): array
+    private function read(string $which, array $values = []): array
     {
         return array_map(static function (Row $row): SitePage {
             $id = Uuid::fromTrusted($row->text('adventure'));
@@ -279,7 +281,7 @@ final readonly class PostgresSitePages implements SitePages
             );
         }, $this->database->rows(
             'SELECT adventure, trail, lake, slug, with_notes, picture_key, source_name, source_url, state, '
-            . Times::column('published_at') . " FROM site_pages $which $lock",
+            . Times::column('published_at') . " FROM site_pages $which",
             $values,
         ));
     }

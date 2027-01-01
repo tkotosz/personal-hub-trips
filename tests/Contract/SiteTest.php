@@ -594,6 +594,45 @@ final class SiteTest extends TestCase
         self::assertEquals($other, $this->renewals->next($noon, $noon, $noon->modify('1 minute')));
     }
 
+    /** @return iterable<string, array{AdventureKind}> */
+    public static function kinds(): iterable
+    {
+        foreach (AdventureKind::cases() as $kind) {
+            yield $kind->value => [$kind];
+        }
+    }
+
+    /** One it does not wait for would read it as it was before, and show what was just taken away. */
+    #[DataProvider('kinds')]
+    public function testOnePutOnTheSiteAgainWaitsForAChangeOfIt(AdventureKind $kind): void
+    {
+        $this->open(true);
+        $adventure = match ($kind) {
+            AdventureKind::Trip => $this->trip(),
+            AdventureKind::Trail => $this->trail(),
+            AdventureKind::Lake => $this->lake(),
+        };
+        $page = $this->keep($adventure, 'silver-coast');
+        $this->pages->takeOff($adventure);
+        $other = self::$schema?->another() ?? self::fail('There is no schema');
+        $other->exec("SET lock_timeout = '100ms'");
+        $second = new PostgresSitePages(new Database($other));
+        $isShown = false;
+
+        new Database(self::$schema->pdo)->atOnce(function () use ($adventure, $page, $second, &$isShown): void {
+            $this->pages->rebuild($adventure, static fn (): PublicCopy => self::copy('changed', '1'));
+            try {
+                $isShown = $second->keep($page, static fn (): PublicCopy => self::copy('before', '1'));
+            } catch (RuntimeException $exception) {
+                $cause = $exception->getPrevious();
+                self::assertSame('55P03', $cause?->getCode(), 'it gave up waiting for the lock');
+            }
+        });
+
+        self::assertFalse($isShown);
+        self::assertTrue($second->keep($page, static fn (): PublicCopy => self::copy('changed', '1')));
+    }
+
     public function testVisitorsReadOnlyWhatWasMadeForThem(): void
     {
         $this->open(true);

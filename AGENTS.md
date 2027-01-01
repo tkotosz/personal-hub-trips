@@ -54,6 +54,8 @@ when a release needs a new setting, container or event label, which then changes
 - **It keeps only what the owner decided.** What an activity or a photo is comes from its service each time; only the
   recordings are kept, as reading one means reading its whole file (`Recordings`). When what is kept of one changes, count
   `PostgresRecordings::FORMAT` up: a migration can't do it, as the older release still writes after it.
+- **The cover and the main photo of a day or an outing are separate choices**: none stands in for the other, in no read model
+  and no copy. `mainPhotoId` is null where the owner chose none; which one is large then, the pages decide.
 - A trip is changed only through `Trips::change()`, a trail through `Trails::change()`: it locks it, reads it and keeps the
   change. Never read one, change it and put it back: the app sends several changes at once.
 - **A plan is changed only through `TripPlans::changePlan()`**, under the lock of its trip; use cases go through

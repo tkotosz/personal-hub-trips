@@ -144,6 +144,7 @@ final readonly class TrailFields
             ], $outing->photos),
             'photoCount' => $outing->photoCount,
             'arePhotosChosen' => $outing->arePhotosChosen,
+            'mainPhotoId' => $outing->mainPhoto()?->photo->id->asString(),
             'tripId' => $outing->trip?->asString(),
         ];
     }

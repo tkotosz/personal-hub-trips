@@ -134,6 +134,8 @@ type PublicTripDay {
   summits: [PublicSummit!]! @listSize(assumedSize: 5)
   "Those the owner chose, in the order they were taken."
   photos: [PublicPhoto!]! @listSize(assumedSize: 20)
+  "The large one of the day: the `id` of one of its photos. Null while the owner chose none of them."
+  mainPhotoId: ID
 }
 
 type PublicActivity {
@@ -273,6 +275,8 @@ type PublicOuting {
   towns: [PublicTown!]! @listSize(assumedSize: 10)
   summits: [PublicSummit!]! @listSize(assumedSize: 5)
   photos: [PublicTrailPhoto!]! @listSize(assumedSize: 10)
+  "The large one of the outing: the `id` of one of its photos. Null while the owner chose none of them."
+  mainPhotoId: ID
 }
 
 type PublicTrailPhoto {

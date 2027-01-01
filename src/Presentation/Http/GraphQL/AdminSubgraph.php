@@ -14,6 +14,10 @@ use App\Application\ChangeTrail\ChangeTrail;
 use App\Application\ChangeTrail\Data\TrailChange;
 use App\Application\ChangeTrip\ChangeTrip;
 use App\Application\ChangeTrip\Data\TripChange;
+use App\Application\ChooseMainPhoto\ChooseMainPhoto;
+use App\Application\ChooseMainPhoto\Data\MainPhoto;
+use App\Application\ChooseOutingMainPhoto\ChooseOutingMainPhoto;
+use App\Application\ChooseOutingMainPhoto\Data\OutingMainPhoto;
 use App\Application\ChooseOutingPhotos\ChooseOutingPhotos;
 use App\Application\ChooseOutingPhotos\Data\OutingPhotos;
 use App\Application\ChoosePhotos\ChoosePhotos;
@@ -103,6 +107,8 @@ final class AdminSubgraph
                     => $this->changeDay(self::input($args)),
                 'Mutation.chooseTripPhotos' => fn (mixed $root, array $args): array
                     => $this->choosePhotos(self::input($args)),
+                'Mutation.chooseMainPhoto' => fn (mixed $root, array $args): array
+                    => $this->chooseMainPhoto(self::input($args)),
                 'Mutation.captionTripPhoto' => fn (mixed $root, array $args): array
                     => $this->caption(self::input($args)),
                 'Mutation.leaveOutTripActivity' => fn (mixed $root, array $args): array
@@ -126,6 +132,8 @@ final class AdminSubgraph
                     => $this->noteOuting(self::input($args)),
                 'Mutation.chooseTrailPhotos' => fn (mixed $root, array $args): array
                     => $this->chooseOutingPhotos(self::input($args)),
+                'Mutation.chooseOutingMainPhoto' => fn (mixed $root, array $args): array
+                    => $this->chooseOutingMainPhoto(self::input($args)),
                 'Mutation.removeTrail' => fn (mixed $root, array $args): array
                     => $this->removeTrail(self::text($args, 'id')),
                 'Mutation.showOnSite' => fn (mixed $root, array $args): array => $this->showOnSite(self::input($args)),
@@ -221,6 +229,19 @@ final class AdminSubgraph
             self::text($input, 'tripId'),
             self::text($input, 'day'),
             self::texts($input, 'photoIds'),
+        )), 'tripId');
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function chooseMainPhoto(array $input): array
+    {
+        return $this->changed($this->pipelines->run(ChooseMainPhoto::class, new MainPhoto(
+            self::text($input, 'tripId'),
+            self::text($input, 'day'),
+            self::textOrNull($input, 'photoId'),
         )), 'tripId');
     }
 
@@ -418,6 +439,19 @@ final class AdminSubgraph
             self::text($input, 'trailId'),
             self::text($input, 'activityId'),
             self::texts($input, 'photoIds'),
+        )), 'trailId');
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function chooseOutingMainPhoto(array $input): array
+    {
+        return $this->changedTrail($this->pipelines->run(ChooseOutingMainPhoto::class, new OutingMainPhoto(
+            self::text($input, 'trailId'),
+            self::text($input, 'activityId'),
+            self::textOrNull($input, 'photoId'),
         )), 'trailId');
     }
 

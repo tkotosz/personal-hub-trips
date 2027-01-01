@@ -47,7 +47,7 @@ final class GuestCopyTest extends TestCase
         'weather.wind.directionDegrees',
         'towns.name', 'towns.isFirst',
         'summits.name', 'summits.isPass', 'summits.elevationMeters', 'summits.latitude', 'summits.longitude',
-        'summits.isFirst',
+        'summits.isFirst', 'mainPhotoId',
     ];
 
     public function testTheFieldsGuestsGetAndNoOther(): void
@@ -86,6 +86,16 @@ final class GuestCopyTest extends TestCase
         $without = new Share($share->trip, $share->address, false, true, $share->sharedAt);
 
         self::assertSame([], GuestCopy::of(self::shown(), $without)->pictures);
+    }
+
+    public function testTheMainPhotoOfADayIsNamedAsThePhotoIs(): void
+    {
+        $days = GuestCopy::of(self::shown(), self::share())->content['days'];
+
+        self::assertIsArray($days);
+        self::assertIsArray($days[0]);
+        self::assertIsArray($days[0]['photos']);
+        self::assertSame(array_column($days[0]['photos'], 'id'), [$days[0]['mainPhotoId']]);
     }
 
     /**
@@ -149,6 +159,7 @@ final class GuestCopyTest extends TestCase
             [$photo],
             250,
             true,
+            $photo->photo->id,
         )], $photo);
     }
 

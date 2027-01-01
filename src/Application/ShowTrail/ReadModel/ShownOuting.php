@@ -6,6 +6,7 @@ namespace App\Application\ShowTrail\ReadModel;
 
 use App\Domain\Activity;
 use App\Domain\Day;
+use App\Domain\HubId;
 use App\Domain\Passage;
 use App\Domain\Uuid;
 use App\Domain\Words;
@@ -18,6 +19,7 @@ final readonly class ShownOuting
      * @param list<int> $stages the numbers of those it was on
      * @param list<TrailPhoto> $photos in the order they were taken
      * @param int $photoCount all that were taken on it
+     * @param ?HubId $main the one the owner chose as the large one, also while it is not among the photos
      * @param ?Uuid $trip the planned one it was done on
      */
     public function __construct(
@@ -29,7 +31,17 @@ final readonly class ShownOuting
         public array $photos,
         public int $photoCount,
         public bool $arePhotosChosen,
+        public ?HubId $main,
         public ?Uuid $trip = null,
     ) {
+    }
+
+    /** The large one, chosen by the owner. */
+    public function mainPhoto(): ?TrailPhoto
+    {
+        return array_find(
+            $this->photos,
+            fn (TrailPhoto $photo): bool => $this->main?->equals($photo->photo->id) === true,
+        );
     }
 }

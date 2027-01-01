@@ -105,6 +105,11 @@ final class SiteTest extends TestCase
         self::assertStringContainsString("trips_on_site 1\n", (string) $this->get('/metrics')->getBody());
 
         $this->admin("changeTrip(input: { id: \"$id\", coverPhotoId: \"secret-photo-0-0\" }) { userErrors { code } }");
+        self::assertNull($this->mainPhoto(), 'the cover is not the main photo of its day');
+        $main = $this->admin("chooseMainPhoto(input: { tripId: \"$id\", day: \"2026-05-01\","
+            . ' photoId: "secret-photo-0-1" }) { trip { days { mainPhotoId } } userErrors { code } }');
+        self::assertSame('secret-photo-0-1', $main->in('trip')->list('days')[0]->text('mainPhotoId'));
+        self::assertSame($other, $this->mainPhoto());
         self::assertFalse($this->hasPreview());
         // a round for the copy, one for the preview
         foreach ([1, 2] as $round) {
@@ -173,6 +178,15 @@ final class SiteTest extends TestCase
             static fn (Json $photo): string => $photo->text('id'),
             $trip->in('publicTrip')->list('days')[0]->list('photos'),
         );
+    }
+
+    /** Of the first day. */
+    private function mainPhoto(): ?string
+    {
+        $day = $this->visit('publicTrip(slug: "silver-coast-2026") { days { mainPhotoId } }')
+            ->in('publicTrip')->list('days')[0];
+
+        return $day->has('mainPhotoId') ? $day->text('mainPhotoId') : null;
     }
 
     private function hasPreview(): bool

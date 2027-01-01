@@ -6,6 +6,7 @@ namespace App\Application\ShowTrip\ReadModel;
 
 use App\Domain\Activity;
 use App\Domain\Day;
+use App\Domain\HubId;
 use App\Domain\Span;
 use App\Domain\SummitReached;
 use App\Domain\TownReached;
@@ -18,6 +19,7 @@ final readonly class ShownDay
      * @param list<ShownActivity> $activities
      * @param list<Activity> $leftOut activities of the day that are not part of the trip
      * @param list<ShownPhoto> $photos
+     * @param ?HubId $main the one the owner chose as the large one, also while it is not among the photos
      */
     public function __construct(
         public Day $day,
@@ -29,7 +31,17 @@ final readonly class ShownDay
         public array $photos,
         public int $photoCount,
         public bool $arePhotosChosen,
+        public ?HubId $main,
     ) {
+    }
+
+    /** The large one, chosen by the owner. */
+    public function mainPhoto(): ?ShownPhoto
+    {
+        return array_find(
+            $this->photos,
+            fn (ShownPhoto $photo): bool => $this->main?->equals($photo->photo->id) === true,
+        );
     }
 
     /** The one that went the farthest gives the day its name, sport and weather: a slow walk in the evening does not. */

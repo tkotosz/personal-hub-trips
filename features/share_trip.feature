@@ -60,6 +60,13 @@ Feature: Sharing a trip
       Then guests read "Two days of sun." and "Wind all day."
       And guests see no photos
 
+    Scenario: The main photo of a day
+      Given the owner makes the photo of "11:00" the main one of day 1
+      When the owner shares the trip
+      Then guests see the photo of "11:00" as the main one of the day
+      When the owner shares the trip without photos
+      Then guests see no main photo of the day
+
   Rule: Guests see a photo large when it is on the page, and no other file
 
     Scenario: A photo of the page, one that was taken off, and any other
@@ -80,6 +87,13 @@ Feature: Sharing a trip
       When the shared trips are renewed
       Then guests see the trip "Golden Coast" with "Coast road"
       And no shared trip has to be renewed
+
+    Scenario: After another main photo was chosen
+      Given the owner shares the trip
+      Then guests see no main photo of the day
+      When the owner makes the photo of "11:00" the main one of day 1
+      And the shared trips are renewed
+      Then guests see the photo of "11:00" as the main one of the day
 
     Scenario: After an hour, for what changed elsewhere
       Given the owner shares the trip

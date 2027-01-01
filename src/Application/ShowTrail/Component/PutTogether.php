@@ -70,6 +70,7 @@ final readonly class PutTogether
                 $this->photosOf($outing, $answer, $photos, $line),
                 $counted->photos[$outing->activity->id->asString()] ?? 0,
                 $answer->photos?->isChosen() === true,
+                $answer->mainPhoto,
                 PlannedOutings::of($counted->measured->planned, $outing->activity)?->id,
             );
         }

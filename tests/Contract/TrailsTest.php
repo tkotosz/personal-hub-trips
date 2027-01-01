@@ -86,6 +86,7 @@ final class TrailsTest extends TestCase
             ->told(Words::fromTrusted('From lake to gate'))
             ->coveredBy(HubId::fromTrusted('p1'))
             ->answered(TrailAnswer::of(HubId::fromTrusted('a1'), false))
+            ->answered(TrailAnswer::of(HubId::fromTrusted('a2'), true)->withMainPhoto(HubId::fromTrusted('p4')))
             ->answered(TrailAnswer::of(HubId::fromTrusted('a0'), true)));
 
         self::assertInstanceOf(Trail::class, $changed);
@@ -213,9 +214,12 @@ final class TrailsTest extends TestCase
             ->coveredBy(HubId::fromTrusted('p2'))
             ->answered(TrailAnswer::of(HubId::fromTrusted('a1'), true)
                 ->noted(Words::fromTrusted('Árvíztűrő "fog"'))
-                ->showing($chosen))
+                ->showing($chosen)
+                ->withMainPhoto(HubId::fromTrusted('p2')))
             ->answered(TrailAnswer::of(HubId::fromTrusted('a2'), false)
-                ->showing(PickedPhotos::suggested([HubId::fromTrusted('p3')], 250)))
+                ->showing(PickedPhotos::suggested([HubId::fromTrusted('p3')], 250))
+                // one that is not among them now
+                ->withMainPhoto(HubId::fromTrusted('p9')))
             ->answered(TrailAnswer::of(HubId::fromTrusted('a3'), true));
     }
 

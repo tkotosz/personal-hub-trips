@@ -94,6 +94,7 @@ final readonly class TripFields
             'photos' => array_map(self::photo(...), $day->photos),
             'photoCount' => $day->photoCount,
             'arePhotosChosen' => $day->arePhotosChosen,
+            'mainPhotoId' => $day->mainPhoto()?->photo->id->asString(),
         ];
     }
 

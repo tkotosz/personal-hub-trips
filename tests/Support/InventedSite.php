@@ -66,6 +66,7 @@ final readonly class InventedSite
         return new SitePage(AdventureId::of($adventure), $slug, $withNotes, self::later(), $key, $source);
     }
 
+    /** The second photo of each day is its main one. */
     public static function trip(int $days = 2, int $photos = 2): Trip
     {
         $period = Period::fromTrusted(self::day(0), self::day($days - 1));
@@ -77,6 +78,7 @@ final readonly class InventedSite
                 Words::none(),
                 Words::fromTrusted("Wind on day $number"),
                 $picked instanceof PickedPhotos ? $picked : throw new LogicException('Too many photos'),
+                self::photoIds($number, $photos)[1] ?? null,
             );
             foreach (self::photoIds($number, $photos) as $photo) {
                 $captions[$photo->asString()] = Words::fromTrusted('Low tide');
@@ -97,7 +99,7 @@ final readonly class InventedSite
         );
     }
 
-    /** Each outing does the stage of its number (`line()`). */
+    /** Each outing does the stage of its number (`line()`), and its second photo is its main one. */
     public static function trail(int $outings = 2, int $photos = 2): Trail
     {
         $answers = [
@@ -110,6 +112,7 @@ final readonly class InventedSite
                 true,
                 Words::fromTrusted("Fog on outing $number"),
                 $picked instanceof PickedPhotos ? $picked : throw new LogicException('Too many photos'),
+                self::photoIds($number, $photos)[1] ?? null,
             );
         }
 

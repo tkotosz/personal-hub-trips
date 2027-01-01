@@ -154,6 +154,12 @@ Feature: A trail on the owner's site
       Then visitors see 1 photo of outing 1
       And visitors can have 1 picture of the 2 there were
 
+    Scenario: The main photo of an outing
+      When the owner makes photo 2 the main one of "First walk"
+      Then visitors see photo 2 of outing 1 as its main one
+      When the owner chooses photos 1 and 1 of "First walk"
+      Then visitors see no photo of outing 1 as its main one
+
     Scenario: A note
       When the owner notes "" about "First walk"
       Then visitors read nothing about the outing 1

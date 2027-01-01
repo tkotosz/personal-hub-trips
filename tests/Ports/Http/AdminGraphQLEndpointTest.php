@@ -10,6 +10,8 @@ use App\Application\ChangeDay\ChangeDay;
 use App\Application\ChangeDay\Data\DayChange;
 use App\Application\ChangeTrip\ChangeTrip;
 use App\Application\ChangeTrip\Data\TripChange;
+use App\Application\ChooseMainPhoto\ChooseMainPhoto;
+use App\Application\ChooseMainPhoto\Data\MainPhoto;
 use App\Application\ChoosePhotos\ChoosePhotos;
 use App\Application\ChoosePhotos\Data\PhotosToShow;
 use App\Application\CreateTrip\CreateTrip;
@@ -77,6 +79,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     private const string PAGE = '{ trip(id: "x") { id name from to timeZone text cover { id } distanceMeters'
         . ' durationSeconds elevationGainMeters newTownCount newSummitCount days { number day startsAt endsAt title'
         . ' ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount arePhotosChosen'
+        . ' mainPhotoId'
         . ' activities { id sport name startedAt durationSeconds distanceMeters elevationGainMeters route heights }'
         . ' leftOut { id sport name distanceMeters }'
         . ' weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight'
@@ -148,6 +151,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'elevationGainMeters' => 400,
                 'photoCount' => 250,
                 'arePhotosChosen' => true,
+                'mainPhotoId' => 'p1',
                 'activities' => [[
                     'id' => 'a1',
                     'sport' => 'cycling',
@@ -205,6 +209,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'elevationGainMeters' => 0,
                 'photoCount' => 0,
                 'arePhotosChosen' => false,
+                'mainPhotoId' => null,
                 'activities' => [],
                 'leftOut' => [],
                 'weather' => null,
@@ -268,6 +273,20 @@ final class AdminGraphQLEndpointTest extends TestCase
             ['tripId' => 'x', 'day' => '2026-05-01', 'photoIds' => ['p1', 'p2']],
             ChoosePhotos::class,
             new PhotosToShow('x', '2026-05-01', ['p1', 'p2']),
+        ];
+        yield 'a main photo' => [
+            'chooseMainPhoto',
+            'ChooseMainPhotoInput',
+            ['tripId' => 'x', 'day' => '2026-05-01', 'photoId' => 'p1'],
+            ChooseMainPhoto::class,
+            new MainPhoto('x', '2026-05-01', 'p1'),
+        ];
+        yield 'no main photo' => [
+            'chooseMainPhoto',
+            'ChooseMainPhotoInput',
+            ['tripId' => 'x', 'day' => '2026-05-01', 'photoId' => null],
+            ChooseMainPhoto::class,
+            new MainPhoto('x', '2026-05-01', null),
         ];
         yield 'a caption' => [
             'captionTripPhoto',
@@ -448,8 +467,9 @@ final class AdminGraphQLEndpointTest extends TestCase
                 [self::photo()],
                 250,
                 true,
+                HubId::fromTrusted('p1'),
             ),
-            new ShownDay($second, $second->in($trip->zone), Words::none(), Words::none(), [], [], [], 0, false),
+            new ShownDay($second, $second->in($trip->zone), Words::none(), Words::none(), [], [], [], 0, false, null),
         ], self::photo(), $share);
     }
 

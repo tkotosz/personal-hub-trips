@@ -56,6 +56,7 @@ final readonly class GuestCopy
     private static function day(int $number, ShownDay $day, Share $share): array
     {
         $longest = $day->longest();
+        $main = $share->withPhotos ? $day->mainPhoto() : null;
 
         return [
             'number' => $number,
@@ -92,6 +93,7 @@ final readonly class GuestCopy
                 static fn (ShownPhoto $photo): array => self::photo($photo, $share),
                 $share->withPhotos ? $day->photos : [],
             ),
+            'mainPhotoId' => $main === null ? null : self::nameOf($main, $share),
         ];
     }
 

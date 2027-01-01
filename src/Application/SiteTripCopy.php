@@ -130,6 +130,7 @@ final readonly class SiteTripCopy
             ),
             0,
             true,
+            $decided->mainPhoto,
         );
     }
 
@@ -137,6 +138,7 @@ final readonly class SiteTripCopy
     private static function day(int $number, ShownDay $day, SitePage $page): array
     {
         $longest = $day->longest();
+        $main = $day->mainPhoto();
 
         return [
             'number' => $number,
@@ -162,6 +164,7 @@ final readonly class SiteTripCopy
                 static fn (ShownPhoto $photo): array => SiteParts::photo($photo, $page),
                 $day->photos,
             ),
+            'mainPhotoId' => $main === null ? null : $page->pictureOf($main->photo->id),
         ];
     }
 

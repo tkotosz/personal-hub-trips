@@ -143,6 +143,8 @@ type TripDay {
   photoCount: Int!
   "Whether the owner chose the photos. Until then the hub suggests some, again whenever new ones came."
   arePhotosChosen: Boolean!
+  "The large one of the day, chosen by the owner. Null while none is, or while it is not among its photos."
+  mainPhotoId: ID
 }
 
 type TripActivity {
@@ -418,6 +420,8 @@ type TrailOuting {
   photoCount: Int!
   "Whether the owner chose the photos. Until then the hub suggests some, again whenever new ones came."
   arePhotosChosen: Boolean!
+  "The large one of the outing, chosen by the owner. Null while none is, or while it is not among its photos."
+  mainPhotoId: ID
   "The planned trip it was done on. Null for none."
   tripId: ID
 }
@@ -895,8 +899,16 @@ input ChooseTrailPhotosInput {
   trailId: ID!
   "One of its outings."
   activityId: ID!
-  "All that are shown of it, taken on it; at most 50. None: it shows no photos."
+  "All that are shown of it, taken on it; at most 200. None: it shows no photos."
   photoIds: [ID!]!
+}
+
+input ChooseOutingMainPhotoInput {
+  trailId: ID!
+  "One of its outings."
+  activityId: ID!
+  "One of the photos shown of it. Null, or left out, takes the choice back."
+  photoId: ID
 }
 
 input CreateTripInput {
@@ -941,8 +953,16 @@ input ChooseTripPhotosInput {
   tripId: ID!
   "Such as 2026-05-01."
   day: String!
-  "All that are shown on it, taken on that day; at most 50. None: it shows no photos."
+  "All that are shown on it, taken on that day; at most 200. None: it shows no photos."
   photoIds: [ID!]!
+}
+
+input ChooseMainPhotoInput {
+  tripId: ID!
+  "Such as 2026-05-01."
+  day: String!
+  "One of the photos shown of that day. Null, or left out, takes the choice back."
+  photoId: ID
 }
 
 input CaptionTripPhotoInput {
@@ -1283,6 +1303,8 @@ type Mutation {
   changeTripDay(input: ChangeTripDayInput!): TripPayload!
   "Which photos of a day are on the page."
   chooseTripPhotos(input: ChooseTripPhotosInput!): TripPayload!
+  "The large photo of a day; the cover of the trip is a choice of its own. Photos the hub suggested stay a suggestion. Codes: NOT_FOUND, NOT_IN_TRIP, NOT_OF_DAY."
+  chooseMainPhoto(input: ChooseMainPhotoInput!): TripPayload!
   captionTripPhoto(input: CaptionTripPhotoInput!): TripPayload!
   "Takes an activity of the trip's days out of the trip, or puts it back. The activity itself does not change."
   leaveOutTripActivity(input: LeaveOutTripActivityInput!): TripPayload!
@@ -1302,6 +1324,8 @@ type Mutation {
   noteTrailOuting(input: NoteTrailOutingInput!): TrailPayload!
   "Which photos of an outing are on the page."
   chooseTrailPhotos(input: ChooseTrailPhotosInput!): TrailPayload!
+  "The large photo of an outing; the cover of the trail is a choice of its own. Photos the hub suggested stay a suggestion. Codes: NOT_FOUND, NOT_PART, NOT_OF_OUTING."
+  chooseOutingMainPhoto(input: ChooseOutingMainPhotoInput!): TrailPayload!
   "Removes a trail with all that was said about it. Activities, photos and the file stay where they are."
   removeTrail(id: ID!): RemoveTrailPayload!
   "Puts a trip or a trail on the owner's site, or changes how it is shown there. The suggested photos in `photos` are from then on the chosen ones. Codes: NOT_FOUND, INVALID_SLUG, SLUG_TAKEN, NOTHING_TO_SHOW, NO_SITE, SOURCE_NEEDED, INVALID_SOURCE."

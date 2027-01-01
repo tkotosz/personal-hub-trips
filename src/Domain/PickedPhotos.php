@@ -10,8 +10,8 @@ namespace App\Domain;
  */
 final readonly class PickedPhotos
 {
-    /** As many large pictures as the service photos makes at once. */
-    public const int MOST = 50;
+    /** More than a day needs: it only keeps a page from growing without end. */
+    public const int MOST = 200;
 
     /**
      * @param list<HubId> $photos

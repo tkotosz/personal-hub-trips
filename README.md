@@ -6,7 +6,7 @@ with its days, activities, places, weather and photos; and long **trails** done 
 far it is, what was done and what is ahead.
 
 - **A trip is a name and its days.** The owner may write a text about it, a title and a note for each day, and a
-  caption under a photo; choose the photos and the cover; and leave out an activity.
+  caption under a photo; choose the photos, the cover and the main photo of each day; and leave out an activity.
 - **What is kept** is only that. The activities and the photos are asked from the services `activities` and `photos`
   each time a trip is opened, so a new name or a new photo shows at once.
 - **A trail** is a name, a line from a GPX file, and the activities the owner said are part of it. How far it is, is
@@ -14,11 +14,11 @@ far it is, what was done and what is ahead.
 - **A plan** is what the owner prepares for a trip: as a whole, and day by day with its way, its times and its night. See
   "What is planned".
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `trips`, `trip(id)` (everything its page shows, in
-  one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `captionTripPhoto`,
+  one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `chooseMainPhoto`, `captionTripPhoto`,
   `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`; `trail(id)`, and `createTrail`, `changeTrail`,
-  `drawTrail`, `answerTrailActivity`, `noteTrailOuting`, `chooseTrailPhotos`, `removeTrail`; `adventures`, trips and trails
-  in one list; `showOnSite`, `takeOffSite` for both; `tripYear(year)` and `tripPlan(id)`, and `changeTripPlan`,
-  `saveTripPlanDay`, `drawTripPlanDay`, `choosePlanVersion`, `tickTripTodo`, `setDaysOffAllowance`.
+  `drawTrail`, `answerTrailActivity`, `noteTrailOuting`, `chooseTrailPhotos`, `chooseOutingMainPhoto`, `removeTrail`;
+  `adventures`, trips and trails in one list; `showOnSite`, `takeOffSite` for both; `tripYear(year)` and `tripPlan(id)`, and
+  `changeTripPlan`, `saveTripPlanDay`, `drawTripPlanDay`, `choosePlanVersion`, `tickTripTodo`, `setDaysOffAllowance`.
 - **For guests of a shared trip**, reached from outside: `GET /trip/<address>/data` (JSON) and
   `GET /trip/<address>/photos/<name>` (WebP). See "Sharing".
 - **For visitors of the owner's site**: public GraphQL at `/graphql/public` (`schema/public.graphql`), asked by the
@@ -42,6 +42,10 @@ far it is, what was done and what is ahead.
 - **Photos:** the hub suggests up to six a day, evenly from what was taken at least two minutes apart, without videos.
   It suggests again when a day has other photos than before, until the owner chooses. This happens when the trip is
   opened, as nobody tells this service that new photos came.
+- **The cover and the main photo of a day** are two choices, and one photo may be both. The cover stands at the top of the
+  page; until the owner chooses, it is one from the middle of the trip. The main photo is the large one of its day
+  (`mainPhotoId`); until the owner chooses it is null, and the page takes one itself. Neither choice makes the photos the hub
+  suggested the owner's: it goes on suggesting. A choice counts while its photo is on the page, and again when it is put back.
 - **Large pictures** are asked for when photos are suggested or chosen. The service photos makes them in the
   background.
 - **A photo without a position** is put where the activity was at that time. Outside an activity it is in the day, but
@@ -73,7 +77,7 @@ Changes to a trip wait for each other (a lock on its row), so two at once never 
   of the trail. Starting a little before a stage counts for how far the trail is, but not as an outing of the stage before.
 - **Nothing of this is kept** but the answers. Each time a page is opened, all activities are asked for in one question and compared with
   the line, which takes a tenth of a second for hundreds of them.
-- **Photos** of an outing are suggested and chosen as those of a day of a trip.
+- **Photos** of an outing are suggested and chosen as those of a day of a trip, its main photo too.
 
 ## What is planned
 

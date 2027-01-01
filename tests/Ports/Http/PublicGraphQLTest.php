@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Ports\Http;
+
+use App\Application\SiteTrailCopy;
+use App\Application\SiteTripCopy;
+use App\Domain\Period;
+use App\Domain\PickedPhotos;
+use App\Domain\SitePages;
+use App\Domain\Trail;
+use App\Domain\Trip;
+use App\Tests\Support\InventedSite;
+use App\Tests\Support\WholeSchema;
+use App\Tests\TestContainer;
+use PHPUnit\Framework\TestCase;
+use Turnout\Kernel;
+use Turnout\Testing\Requests;
+use Turnout\Testing\Responses;
+
+/** What visitors of the owner's site can ask, answered from copies made for them. */
+final class PublicGraphQLTest extends TestCase
+{
+    public function testTheCards(): void
+    {
+        $kernel = self::site(InventedSite::trip(), InventedSite::trail());
+
+        $cards = self::ask($kernel, '{ publicAdventures { slug kind state name from to dayCount distanceMeters'
+            . ' cover { small large width height } trail { doneStageCount next { number name } } } }');
+
+        self::assertIsArray($cards['publicAdventures']);
+        self::assertSame(['silver-way', 'silver-coast'], array_column($cards['publicAdventures'], 'slug'));
+        [$trail, $trip] = $cards['publicAdventures'];
+        self::assertIsArray($trail);
+        self::assertSame(['TRAIL_ON_FOOT', 'ONGOING', null], [$trail['kind'], $trail['state'], $trail['to']]);
+        self::assertSame(['doneStageCount' => 2, 'next' => ['number' => 3, 'name' => 'Gate 3']], $trail['trail']);
+        self::assertIsArray($trip);
+        self::assertSame(['TRIP', 'FINISHED', null], [$trip['kind'], $trip['state'], $trip['trail']]);
+        self::assertSame(['2026-05-01', '2026-05-02', 2], [$trip['from'], $trip['to'], $trip['dayCount']]);
+        self::assertIsArray($trip['cover']);
+        self::assertSame([400, 300], [$trip['cover']['width'], $trip['cover']['height']]);
+        self::assertIsString($trip['cover']['small']);
+        self::assertMatchesRegularExpression(
+            '~^https://example\.org/pictures/[0-9a-f]{32}/small$~D',
+            $trip['cover']['small'],
+        );
+        self::assertSame(str_replace('small', 'large', $trip['cover']['small']), $trip['cover']['large']);
+    }
+
+    public function testAnAddress(): void
+    {
+        $kernel = self::site(InventedSite::trip(), InventedSite::trail());
+
+        self::assertSame([
+            'trip' => ['slug' => 'silver-coast', 'kind' => 'TRIP'],
+            'trail' => ['slug' => 'silver-way', 'kind' => 'TRAIL_ON_FOOT'],
+            'other' => null,
+            'none' => null,
+        ], self::ask($kernel, '{ trip: publicAddress(slug: "silver-coast") { slug kind }'
+            . ' trail: publicAddress(slug: "silver-way") { slug kind }'
+            . ' other: publicAddress(slug: "golden-way") { slug } none: publicAddress(slug: "../etc") { slug } }'));
+    }
+
+    public function testAPageIsOfATripOrOfATrail(): void
+    {
+        $kernel = self::site(InventedSite::trip(), InventedSite::trail());
+
+        self::assertSame(
+            ['a' => ['name' => 'Silver Coast'], 'b' => null, 'c' => null, 'd' => ['name' => 'Silver Way']],
+            self::ask($kernel, '{ a: publicTrip(slug: "silver-coast") { name } b: publicTrip(slug: "silver-way")'
+                . ' { name } c: publicTrail(slug: "silver-coast") { name } d: publicTrail(slug: "silver-way")'
+                . ' { name } }'),
+        );
+    }
+
+    public function testNothingOfTheOwnersSideCanBeAsked(): void
+    {
+        $kernel = self::site(InventedSite::trip());
+
+        foreach (['{ trips { id } }', 'mutation { takeOffSite(id: "x") { site { slug } } }'] as $query) {
+            $answer = Responses::json($kernel->handle(Requests::json('/graphql/public', ['query' => $query])));
+            self::assertIsArray($answer);
+            self::assertArrayNotHasKey('data', $answer);
+        }
+        self::assertSame(400, $kernel->handle(Requests::json('/graphql/public', ['no' => 'query']))->getStatusCode());
+    }
+
+    public function testTheLargestAnswersThereCanBe(): void
+    {
+        [$days, $photos, $outings] = [Period::LONGEST, PickedPhotos::MOST, 60];
+        $kernel = self::site(
+            InventedSite::trip($days, $photos),
+            InventedSite::trail($outings, $photos),
+            days: $outings,
+            photos: $photos,
+        );
+        $schema = WholeSchema::ofPublic();
+
+        // everything the schema has: a field without a value where one has to be is an error
+        $trip = self::ask($kernel, '{ publicTrip(slug: "silver-coast") ' . $schema->selection('PublicTrip') . ' }');
+        self::assertIsArray($trip['publicTrip']);
+        self::assertIsArray($trip['publicTrip']['days']);
+        self::assertCount($days, $trip['publicTrip']['days']);
+        self::assertSame(array_fill(0, $days, $photos), array_map(
+            static fn (mixed $day): int => is_array($day) && is_array($day['photos']) ? count($day['photos']) : 0,
+            $trip['publicTrip']['days'],
+        ));
+
+        $trail = self::ask($kernel, '{ publicTrail(slug: "silver-way") ' . $schema->selection('PublicTrail') . ' }');
+        self::assertIsArray($trail['publicTrail']);
+        self::assertIsArray($trail['publicTrail']['outings']);
+        self::assertCount($outings, $trail['publicTrail']['outings']);
+
+        $all = self::ask($kernel, '{ publicAdventures ' . $schema->selection('PublicAdventure') . ' }');
+        self::assertIsArray($all['publicAdventures']);
+        self::assertCount(2, $all['publicAdventures']);
+    }
+
+    public function testEachPageCanBeAskedAsAWhole(): void
+    {
+        $schema = WholeSchema::ofPublic();
+
+        // the gateway for visitors refuses what costs more than 5000
+        self::assertSame(1624, $schema->costOf('PublicTrip'));
+        self::assertSame(3855, $schema->costOf('PublicTrail'));
+        $cards = $schema->sizeOf('Query', 'publicAdventures') * $schema->costOf('PublicAdventure');
+        self::assertSame(1380, $cards);
+        // these are numbers and words, which cost nothing
+        self::assertEqualsCanonicalizing([
+            'PublicTrailProgress.heights', 'PublicStageShare.doneShares', 'PublicActivity.route',
+            'PublicActivity.heights', 'PublicTrailStage.heights', 'PublicOuting.stages',
+        ], $schema->listsWithoutASize());
+    }
+
+    /** The service with these on the owner's site. */
+    private static function site(Trip $trip, ?Trail $trail = null, int $days = 2, int $photos = 2): Kernel
+    {
+        $kernel = TestContainer::kernel();
+        $pages = $kernel->container()->get(SitePages::class);
+        $source = InventedSite::source($days, $photos);
+        foreach (array_filter([$trip, $trail]) as $adventure) {
+            self::assertTrue($pages->keep(InventedSite::page($adventure)));
+            $page = array_last($pages->all());
+            self::assertNotNull($page);
+            $copy = $adventure instanceof Trip
+                ? SiteTripCopy::of($adventure, $page, $source, InventedSite::later())
+                : SiteTrailCopy::of(
+                    $adventure,
+                    InventedSite::line($days + 1),
+                    $page,
+                    $source,
+                    InventedSite::later(),
+                );
+            $pages->publish($page, $page->state, $source, $copy, InventedSite::later());
+        }
+
+        return $kernel;
+    }
+
+    /** @return array<array-key, mixed> the data: there are no errors */
+    private static function ask(Kernel $kernel, string $query): array
+    {
+        $answer = Responses::json($kernel->handle(Requests::json('/graphql/public', ['query' => $query])));
+        self::assertIsArray($answer);
+        self::assertSame(['data'], array_keys($answer));
+        self::assertIsArray($answer['data']);
+
+        return $answer['data'];
+    }
+}

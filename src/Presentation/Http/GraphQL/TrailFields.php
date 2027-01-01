@@ -43,6 +43,7 @@ final readonly class TrailFields
             'state' => $listed->state->value,
             'cover' => $listed->cover === null ? null : TripFields::pictures($listed->cover),
             'isShared' => $listed->isShared,
+            'isOnSite' => $listed->isOnSite,
         ];
     }
 

@@ -14,7 +14,7 @@ checkout on the local hub (there: `make dev service=trips`).
 checks and publishes `tkotosz/personal-hub-trips:X.Y.Z`, once; the tag is the only version. Its notes say
 when a release needs a new setting, container or event label, which then changes in personal-hub with the version.
 
-- Hub conventions as plain code: `src/Presentation/Http/GraphQL/` (the subgraph, resolvers
+- Hub conventions as plain code: `src/Presentation/Http/GraphQL/` (the two subgraphs, admin and public, resolvers
   running use cases; expected problems as `userErrors`, a `BrokenPipe` as a GraphQL error),
   `src/Presentation/Http/Operations/` (health, metrics), `src/Presentation/Cli/` (`db:migrate`, `shares:renew`),
   `config/services.php` (database, clock, logger, the runs kept, the spans).
@@ -25,10 +25,21 @@ when a release needs a new setting, container or event label, which then changes
   `Pipelines::run()`, so they are kept, logged and traced as requests are. The tests keep no runs
   (`TestContainer`: `Traces => null`). The volume is listed in `personal-hub.writable-volumes` there.
 - **What guests of a shared trip get** is named field by field in `GuestCopy`, and again in its test. Never give them a
-  read model as it is, an id of the hub, or an answer that depends on another service. Only the two endpoints in
-  `src/Presentation/Http/Shared/` are routed from outside, by their exact paths (personal-hub's `services/trips.yaml`).
-- Every change of a trip moves the state of its share on (`PostgresTrips::change()`), and a copy counts only for the
-  state it was made of.
+  read model as it is, an id of the hub, or an answer that depends on another service. Only the endpoints in
+  `src/Presentation/Http/Shared/` and `Site/` are routed from outside, by their exact paths (personal-hub's
+  `services/trips.yaml` and `services/site.yaml`).
+- **What visitors of the owner's site get** is named the same way in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`, and
+  again in `SiteCopiesTest`. `PostgresPublicPages` reads only `site_pages`, `site_slugs` and `site_pictures`
+  (a test drops the other tables). Whatever a copy says comes from the days and activities that are `isLongOver()`: a number
+  taken from anything else tells where the owner is now. A photo's place comes from `SiteSource::placeOf()`: it may be a
+  point on the way of an activity that was taken away.
+- **No trail is on the site without the one who made it named** (`TrailSource`): `showOnSite` refuses it, the table too, and
+  `SiteTrailCopy` makes no copy of one. It is kept with the page, also while that is off the site.
+- **What the owner takes away is gone from the site within that change**, without asking a service: `FindTrip::change()`
+  and `FindTrail::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip or a trail through these two, and
+  let a use case that takes something away ask no other service first.
+- Every change of a trip moves the state of its share on, and that of a trip or a trail the state of its page on the site
+  (`SiteState`, called by `PostgresTrips` and `PostgresTrails`). A copy counts only for the state it was made of.
 - The service publishes and consumes no events: no outbox, no broker connection, no event labels. A
   change that needs events takes them from the service template on purpose.
 - **It keeps only what the owner decided.** What an activity or a photo is comes from its service each time; only the
@@ -109,8 +120,8 @@ extension is missing: harmless here):
 - `vendor/bin/turnout map`: every route and console command, one block each: its stages with
   their file and line, the errors each stage gives, what answers them, and `⚡` on a stage that may
   throw. `turnout map <text>` shows only the routes and commands whose name, path or class holds
-  the text; `--no-files` leaves the files out. The GraphQL endpoint is one route: the use cases its
-  resolvers run are in `src/Presentation/Http/GraphQL/AdminSubgraph.php`.
+  the text; `--no-files` leaves the files out. Each GraphQL endpoint is one route: the use cases its
+  resolvers run are in `AdminSubgraph` and `PublicSubgraph` (`src/Presentation/Http/GraphQL/`).
 - `vendor/bin/turnout runs`: the runs kept in `var/traces/`, newest first, one line each: when,
   the label, the outcome (a value, which error, or broken) and the stage that broke. `--failed`
   shows the failed runs only.

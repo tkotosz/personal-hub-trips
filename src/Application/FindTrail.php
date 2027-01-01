@@ -13,7 +13,7 @@ use Turnout\Pipeline\DomainError;
 /** The trail an id is of, to read it or to change it. */
 final readonly class FindTrail
 {
-    public function __construct(private Trails $trails)
+    public function __construct(private Trails $trails, private SiteCopies $site)
     {
     }
 
@@ -25,6 +25,8 @@ final readonly class FindTrail
     }
 
     /**
+     * What the owner takes away is gone from their site with the change itself.
+     *
      * @template R of Trail|DomainError
      * @param callable(Trail): R $change
      * @return R|NoSuchTrail
@@ -33,6 +35,17 @@ final readonly class FindTrail
     {
         $id = Uuid::from($id);
 
-        return $id instanceof Uuid ? $this->trails->change($id, $change) : new NoSuchTrail();
+        if (!$id instanceof Uuid) {
+            return new NoSuchTrail();
+        }
+
+        return $this->trails->change($id, function (Trail $trail) use ($change): Trail|DomainError {
+            $changed = $change($trail);
+            if ($changed instanceof Trail) {
+                $this->site->follow($changed);
+            }
+
+            return $changed;
+        });
     }
 }

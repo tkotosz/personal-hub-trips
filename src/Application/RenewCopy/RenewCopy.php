@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\RenewCopy;
+
+use App\Application\PublishCopy;
+use App\Application\RenewCopy\Component\FindNext;
+use App\Application\RenewCopy\Data\NextCopy;
+use App\Application\RenewCopy\Error\NothingToRenew;
+use App\Application\ShowAdventure\ShowAdventure;
+use App\Application\ShowTrail\ReadModel\ShownTrail;
+use App\Application\ShowTrip\ReadModel\ShownTrip;
+use App\Domain\NoSuchTrail;
+use App\Domain\NoSuchTrip;
+use Turnout\Pipeline\BrokenPipe;
+use Turnout\Pipeline\Pipeline;
+
+/**
+ * The use case: what guests of a shared trip see, or visitors of the owner's site, is made anew: after a change of the
+ * owner's, and once an hour for what nobody tells this service: another name of an activity, a large picture that was
+ * made since, a day whose time to appear has come.
+ */
+final readonly class RenewCopy
+{
+    /** @return Pipeline<NextCopy, ShownTrip|ShownTrail, NothingToRenew|NoSuchTrip|NoSuchTrail|BrokenPipe> */
+    public function __invoke(): Pipeline
+    {
+        return Pipeline::for(NextCopy::class, 'Renew copy')
+            ->pipe(FindNext::class)
+            ->pipe(ShowAdventure::class)
+            ->tee(PublishCopy::class);
+    }
+}

@@ -16,6 +16,7 @@ use App\Domain\Day;
 use App\Domain\Photo;
 use App\Domain\Photos;
 use App\Domain\Shares;
+use App\Domain\SitePages;
 use App\Domain\Trail;
 use App\Domain\TrailLine;
 use App\Domain\TrailProgress;
@@ -30,6 +31,7 @@ final readonly class ListThem
         private Trips $trips,
         private Trails $trails,
         private Shares $shares,
+        private SitePages $pages,
         private Activities $activities,
         private Photos $photos,
         private ClockInterface $clock,
@@ -50,6 +52,7 @@ final readonly class ListThem
             [...$trips, ...$trails],
         ))));
         $shares = $this->shares->all();
+        $pages = $this->pages->all();
 
         $listed = array_map(
             fn (Trip $trip): ListedAdventure => new ListedAdventure(
@@ -61,13 +64,20 @@ final readonly class ListThem
                 $this->stateOf($trip),
                 self::cover($trip, $covers),
                 isset($shares[$trip->id->asString()]),
+                isset($pages[$trip->id->asString()]),
             ),
             $trips,
         );
         foreach ($trails as $trail) {
             $line = $this->trails->line($trail->id);
             if ($line !== null) {
-                $listed[] = self::trail($trail, $line, $activities, self::cover($trail, $covers));
+                $listed[] = self::trail(
+                    $trail,
+                    $line,
+                    $activities,
+                    self::cover($trail, $covers),
+                    isset($pages[$trail->id->asString()]),
+                );
             }
         }
         // one nothing was done of yet is something to come
@@ -89,8 +99,13 @@ final readonly class ListThem
     }
 
     /** @param list<Activity> $activities the first one first */
-    private static function trail(Trail $trail, TrailLine $line, array $activities, ?Photo $cover): ListedAdventure
-    {
+    private static function trail(
+        Trail $trail,
+        TrailLine $line,
+        array $activities,
+        ?Photo $cover,
+        bool $isOnSite,
+    ): ListedAdventure {
         $outings = array_values(array_filter(
             $activities,
             static fn (Activity $activity): bool => $trail->has($activity->id),
@@ -110,6 +125,7 @@ final readonly class ListThem
             $progress->state(),
             $cover,
             false,
+            $isOnSite,
         );
     }
 

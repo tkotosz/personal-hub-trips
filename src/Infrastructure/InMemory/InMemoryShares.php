@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\InMemory;
 
+use App\Domain\AdventureId;
 use App\Domain\Share;
 use App\Domain\ShareAddress;
 use App\Domain\SharedPage;
@@ -60,20 +61,28 @@ final class InMemoryShares implements Shares
         }
     }
 
-    public function nextToRenew(DateTimeImmutable $before, DateTimeImmutable $now): ?Share
+    /**
+     * Those to be made anew.
+     *
+     * @return array<string, array{AdventureId, ?DateTimeImmutable, DateTimeImmutable}> by id: which one, when it was
+     *     tried and since when it is shared
+     */
+    public function waiting(DateTimeImmutable $before): array
     {
-        $waiting = array_filter($this->shares, function (Share $share) use ($before): bool {
-            $copy = $this->copies[$share->trip->asString()] ?? null;
-
-            return $copy === null || $copy['state'] !== $share->state || $copy['at'] < $before;
-        });
-        uksort($waiting, fn (string $a, string $b): int => ($this->tried[$a] ?? null) <=> ($this->tried[$b] ?? null));
-        $next = array_values($waiting)[0] ?? null;
-        if ($next !== null) {
-            $this->tried[$next->trip->asString()] = $now;
+        $waiting = [];
+        foreach ($this->shares as $id => $share) {
+            $copy = $this->copies[$id] ?? null;
+            if ($copy === null || $copy['state'] !== $share->state || $copy['at'] < $before) {
+                $waiting[$id] = [AdventureId::trip($share->trip), $this->tried[$id] ?? null, $share->sharedAt];
+            }
         }
 
-        return $next;
+        return $waiting;
+    }
+
+    public function try(Uuid $trip, DateTimeImmutable $now): void
+    {
+        $this->tried[$trip->asString()] = $now;
     }
 
     public function contentAt(ShareAddress $address): ?string

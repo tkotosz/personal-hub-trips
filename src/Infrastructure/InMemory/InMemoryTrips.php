@@ -17,8 +17,10 @@ final class InMemoryTrips implements Trips
     /** @var array<string, Trip> by id */
     private array $trips = [];
 
-    public function __construct(private readonly InMemoryShares $shares = new InMemoryShares())
-    {
+    public function __construct(
+        private readonly InMemoryShares $shares = new InMemoryShares(),
+        private readonly InMemorySite $site = new InMemorySite(),
+    ) {
     }
 
     public function nextId(): Uuid
@@ -62,6 +64,7 @@ final class InMemoryTrips implements Trips
         if ($changed instanceof Trip) {
             $this->add($changed);
             $this->shares->tripChanged($id);
+            $this->site->changed($id);
         }
 
         return $changed;
@@ -71,5 +74,6 @@ final class InMemoryTrips implements Trips
     {
         unset($this->trips[$id->asString()]);
         $this->shares->end($id);
+        $this->site->removed($id);
     }
 }

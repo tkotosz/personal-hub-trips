@@ -60,6 +60,7 @@ final readonly class PostgresTrails implements Trails
             $changed = $change($trail);
             if ($changed instanceof Trail) {
                 $this->write($changed);
+                SiteState::moveOn($this->database, $id);
             }
 
             return $changed;
@@ -84,6 +85,7 @@ final readonly class PostgresTrails implements Trails
             . ' ON CONFLICT (trail) DO UPDATE SET line = EXCLUDED.line',
             ['id' => $id->asString(), 'line' => StoredLine::write($line)],
         );
+        SiteState::moveOn($this->database, $id);
     }
 
     public function remove(Uuid $id): void

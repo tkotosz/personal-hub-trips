@@ -10,9 +10,9 @@ use App\Application\OpenSharedPicture\OpenSharedPicture;
 use App\Application\OpenSharedTrip\Data\SharedContent;
 use App\Application\OpenSharedTrip\Data\SharedTripQuery;
 use App\Application\OpenSharedTrip\OpenSharedTrip;
-use App\Application\RenewShare\Data\NextShare;
-use App\Application\RenewShare\Error\NothingToRenew;
-use App\Application\RenewShare\RenewShare;
+use App\Application\RenewCopy\Data\NextCopy;
+use App\Application\RenewCopy\Error\NothingToRenew;
+use App\Application\RenewCopy\RenewCopy;
 use App\Application\ShareTrip\Data\TripToShare;
 use App\Application\ShareTrip\ShareTrip;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
@@ -110,7 +110,7 @@ final class SharingContext implements Context
     #[When('the shared trips are renewed')]
     public function theyAreRenewed(): void
     {
-        Assert::isInstanceOf($this->pipelines->run(RenewShare::class, new NextShare()), ShownTrip::class);
+        Assert::isInstanceOf($this->pipelines->run(RenewCopy::class, new NextCopy()), ShownTrip::class);
     }
 
     #[When('an hour has passed')]
@@ -122,7 +122,7 @@ final class SharingContext implements Context
     #[Then('no shared trip has to be renewed')]
     public function nothingToRenew(): void
     {
-        Assert::isInstanceOf($this->pipelines->run(RenewShare::class, new NextShare()), NothingToRenew::class);
+        Assert::isInstanceOf($this->pipelines->run(RenewCopy::class, new NextCopy()), NothingToRenew::class);
     }
 
     #[Then('/^the list says that it is (not )?shared$/')]

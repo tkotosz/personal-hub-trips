@@ -12,6 +12,7 @@ use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrail\ReadModel\TrailPhoto;
 use App\Domain\Activities;
 use App\Domain\Activity;
+use App\Domain\AlongTrail;
 use App\Domain\Day;
 use App\Domain\HubId;
 use App\Domain\Photo;
@@ -20,17 +21,19 @@ use App\Domain\Trail;
 use App\Domain\TrailAnswer;
 use App\Domain\TrailLine;
 use App\Domain\TrailProgress;
+use Psr\Clock\ClockInterface;
 
 /** The trail's outings with their places and photos, and how far it is with them. */
 final readonly class PutTogether
 {
-    /** A photo from farther away is of the outing, but at no place along the trail. */
-    private const float AT_THE_TRAIL_METERS = 1000.0;
+    /** When exactly an older one ended does not matter to anyone: its recording is not read for that. */
+    private const string RECENT = '-14 days';
 
     public function __construct(
         private Activities $activities,
         private ReadRecordings $recordings,
         private Photos $photos,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -47,6 +50,10 @@ final readonly class PutTogether
             static fn (OnTrail $outing): Activity => $outing->activity,
             $outings,
         ));
+        $recordings = $this->recordings->of(array_values(array_filter($activities, fn (Activity $activity): bool
+            => $activity->startedAt > $this->clock->now()->modify(self::RECENT))));
+        $activities = array_map(static fn (Activity $activity): Activity
+            => $activity->recordedUntil(($recordings[$activity->id->asString()] ?? null)?->end()), $activities);
         // what was said about activities that are gone is not on the page
         $there = $trail->onlyWith($activities);
         $photos = $this->photos->of($there->photos());
@@ -73,6 +80,8 @@ final readonly class PutTogether
             $counted->measured->asked,
             $counted->measured->declined,
             self::cover($there, $photos),
+            $counted->measured->site,
+            $counted->measured->siteSource,
         );
     }
 
@@ -91,16 +100,12 @@ final readonly class PutTogether
             ? $this->recordings->of([$outing->activity])
             : [];
 
-        // where the trail comes by a place twice, it was taken on the part that was walked then
-        $walked = $mine === [] ? [] : $outing->passage->pointsAbout($line);
+        $along = $mine === [] ? null : new AlongTrail($line, $outing->passage);
 
-        return array_map(static function (Photo $photo) use ($recordings, $outing, $walked, $line): TrailPhoto {
+        return array_map(static function (Photo $photo) use ($recordings, $along): TrailPhoto {
             $place = $photo->place($recordings);
 
-            return new TrailPhoto($photo, $place, $place === null ? null : (
-                $line->nearest($place, $walked, self::AT_THE_TRAIL_METERS)
-                    ?? $line->nearest($place, $outing->passage->points, self::AT_THE_TRAIL_METERS)
-            ));
+            return new TrailPhoto($photo, $place, $place === null ? null : $along?->pointAt($place));
         }, $mine);
     }
 

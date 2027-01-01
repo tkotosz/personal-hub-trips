@@ -36,20 +36,33 @@ use App\Application\ShareTrip\Data\TripToShare;
 use App\Application\ShareTrip\ShareTrip;
 use App\Application\ShowAdventures\Data\AdventuresQuery;
 use App\Application\ShowAdventures\ShowAdventures;
+use App\Application\ShowOnSite\Data\AdventureToShow;
+use App\Application\ShowOnSite\Data\NamedSource;
+use App\Application\ShowOnSite\ShowOnSite;
 use App\Application\ShowTrail\Data\TrailQuery;
+use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrail\ShowTrail;
 use App\Application\ShowTrip\Data\TripQuery;
+use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Application\ShowTrip\ShowTrip;
 use App\Application\ShowTrips\Data\TripsQuery;
 use App\Application\ShowTrips\ReadModel\ListedTrip;
 use App\Application\ShowTrips\ShowTrips;
 use App\Application\StopSharing\Data\TripToHide;
 use App\Application\StopSharing\StopSharing;
+use App\Application\SuggestSlug\Data\SlugQuery;
+use App\Application\SuggestSlug\SuggestSlug;
+use App\Application\TakeOffSite\Data\AdventureToHide;
+use App\Application\TakeOffSite\TakeOffSite;
 use App\Domain\InvalidValue;
+use App\Domain\NoSuchAdventure;
 use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
+use App\Domain\Site;
+use App\Domain\SitePage;
 use App\Domain\Trail;
 use App\Domain\TrailKind;
+use App\Domain\TrailSource;
 use App\Domain\Trip;
 use RuntimeException;
 use Tkotosz\GraphQLFederation\Subgraph;
@@ -67,8 +80,11 @@ final class AdminSubgraph
 {
     private ?Subgraph $subgraph = null;
 
-    public function __construct(private readonly Pipelines $pipelines, private readonly TripFields $fields)
-    {
+    public function __construct(
+        private readonly Pipelines $pipelines,
+        private readonly TripFields $fields,
+        private readonly Site $site,
+    ) {
     }
 
     public function subgraph(): Subgraph
@@ -109,6 +125,9 @@ final class AdminSubgraph
                     => $this->chooseOutingPhotos(self::input($args)),
                 'Mutation.removeTrail' => fn (mixed $root, array $args): array
                     => $this->removeTrail(self::text($args, 'id')),
+                'Mutation.showOnSite' => fn (mixed $root, array $args): array => $this->showOnSite(self::input($args)),
+                'Mutation.takeOffSite' => fn (mixed $root, array $args): array
+                    => $this->takeOffSite(self::text($args, 'id')),
             ],
         );
     }
@@ -138,7 +157,7 @@ final class AdminSubgraph
         return match (true) {
             $shown instanceof BrokenPipe => throw self::failure($shown),
             $shown instanceof NoSuchTrip => null,
-            default => $this->fields->trip($shown),
+            default => $this->tripWithSite($shown),
         };
     }
 
@@ -241,7 +260,7 @@ final class AdminSubgraph
         return match (true) {
             $shown instanceof BrokenPipe => throw self::failure($shown),
             $shown instanceof NoSuchTrip => ['trip' => null, 'userErrors' => [self::noSuchTrip(['input', 'tripId'])]],
-            default => ['trip' => $this->fields->trip($shown), 'userErrors' => []],
+            default => ['trip' => $this->tripWithSite($shown), 'userErrors' => []],
         };
     }
 
@@ -305,7 +324,11 @@ final class AdminSubgraph
         return match (true) {
             $shown instanceof BrokenPipe => throw self::failure($shown),
             $shown instanceof NoSuchTrail => null,
-            default => TrailFields::trail($shown),
+            default => [
+                ...TrailFields::trail($shown),
+                ...$this->siteOf($shown),
+                'siteSource' => self::source($shown->siteSource),
+            ],
         };
     }
 
@@ -421,6 +444,81 @@ final class AdminSubgraph
         };
     }
 
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function showOnSite(array $input): array
+    {
+        $source = $input['source'] ?? null;
+        $page = $this->pipelines->run(ShowOnSite::class, new AdventureToShow(
+            self::text($input, 'id'),
+            self::textOrNull($input, 'slug'),
+            ($input['withNotes'] ?? true) === true,
+            is_array($source) ? new NamedSource(self::text($source, 'name'), self::text($source, 'url')) : null,
+        ));
+
+        return match (true) {
+            $page instanceof BrokenPipe => throw self::failure($page),
+            $page instanceof NoSuchAdventure => [
+                'site' => null,
+                'userErrors' => [self::noSuchAdventure(['input', 'id'])],
+            ],
+            $page instanceof InvalidValue => ['site' => null, 'userErrors' => [self::invalid($page)]],
+            default => ['site' => $this->page($page), 'userErrors' => []],
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private function takeOffSite(string $id): array
+    {
+        $taken = $this->pipelines->run(TakeOffSite::class, new AdventureToHide($id));
+
+        return match (true) {
+            $taken instanceof BrokenPipe => throw self::failure($taken),
+            $taken instanceof NoSuchAdventure => ['site' => null, 'userErrors' => [self::noSuchAdventure(['id'])]],
+            default => ['site' => null, 'userErrors' => []],
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private function tripWithSite(ShownTrip $shown): array
+    {
+        return [...$this->fields->trip($shown), ...$this->siteOf($shown)];
+    }
+
+    /** @return array<string, mixed> */
+    private function siteOf(ShownTrip|ShownTrail $shown): array
+    {
+        return [
+            'site' => $shown->site === null ? null : $this->page($shown->site),
+            // called by GraphQL only when it is asked for
+            'siteSlug' => function () use ($shown): string {
+                $slug = $this->pipelines->run(SuggestSlug::class, new SlugQuery($shown));
+
+                return $slug instanceof BrokenPipe ? throw self::failure($slug) : $slug->asString();
+            },
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function page(SitePage $page): array
+    {
+        return [
+            'url' => $this->site->pageAt($page->slug),
+            'slug' => $page->slug->asString(),
+            'withNotes' => $page->withNotes,
+            'publishedAt' => TripFields::time($page->publishedAt),
+            'source' => self::source($page->source),
+        ];
+    }
+
+    /** @return ?array<string, mixed> */
+    private static function source(?TrailSource $source): ?array
+    {
+        return $source === null ? null : ['name' => $source->name->asString(), 'url' => $source->url()];
+    }
+
     /** @return array<string, mixed> */
     private static function invalid(InvalidValue $why): array
     {
@@ -443,6 +541,15 @@ final class AdminSubgraph
     private static function noSuchTrip(array $path): array
     {
         return ['path' => $path, 'code' => 'NOT_FOUND', 'message' => 'There is no such trip.'];
+    }
+
+    /**
+     * @param list<string> $path
+     * @return array<string, mixed>
+     */
+    private static function noSuchAdventure(array $path): array
+    {
+        return ['path' => $path, 'code' => 'NOT_FOUND', 'message' => 'There is no such trip or trail.'];
     }
 
     private static function failure(BrokenPipe $why): RuntimeException

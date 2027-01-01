@@ -65,6 +65,10 @@ type Trip {
   newSummitCount: Int!
   "Null while only the owner sees it."
   share: TripShare
+  "Null while it is not on the owner's site."
+  site: SitePage
+  "What its address on the site would be called: the one it has or had, else made from its name and year."
+  siteSlug: String!
 }
 
 "How a trip is shared: everyone with the address sees it, without a login."
@@ -75,6 +79,25 @@ type TripShare {
   "With the text about the trip and the notes of its days."
   withNotes: Boolean!
   sharedAt: DateTime!
+}
+
+"Where an adventure is on the owner's site."
+type SitePage {
+  "Such as https://example.org/adventures/lantern-way-2026."
+  url: String!
+  slug: String!
+  "With the text about it and the notes of its days or outings."
+  withNotes: Boolean!
+  publishedAt: DateTime!
+  "Who made the trail. Null on a trip."
+  source: TrailSource
+}
+
+"Who made a trail. Its page on the site names them and sends visitors there for files and rules."
+type TrailSource {
+  name: String!
+  "Their website, such as https://lanterns.example.org/."
+  url: String!
 }
 
 type TripDay {
@@ -270,6 +293,7 @@ type Adventure {
   cover: TripCover
   "Whether everyone with its address can see it. A trail can't be shared yet."
   isShared: Boolean!
+  isOnSite: Boolean!
 }
 
 type AdventureTrail {
@@ -311,6 +335,12 @@ type Trail {
   asked: [TrailCandidate!]!
   "Activities the owner said are not part of it."
   declined: [TripLeftOut!]!
+  "Null while it is not on the owner's site."
+  site: SitePage
+  "What its address on the site would be called: the one it has or had, else made from its name and year."
+  siteSlug: String!
+  "Who made it, as last named for the site. Null when never named."
+  siteSource: TrailSource
 }
 
 type TrailStage {
@@ -403,6 +433,12 @@ type TrailCandidate {
 type TrailPayload {
   "As it is now. Null when there is a user error: then nothing changed."
   trail: Trail
+  userErrors: [UserError!]!
+}
+
+type SitePagePayload {
+  "Null when it is not on the site, or there is a user error: then nothing changed."
+  site: SitePage
   userErrors: [UserError!]!
 }
 
@@ -519,6 +555,23 @@ input ShareTripInput {
   withNotes: Boolean! = true
 }
 
+input ShowOnSiteInput {
+  "Of a trip or a trail."
+  id: ID!
+  "Small letters, digits and single hyphens between them, at most 80. Left out: the one it has or had, else one made from its name."
+  slug: String
+  withNotes: Boolean! = true
+  "Who made the trail. Left out: the one it has or had on the site. A trail without one can't be put on; a trip has none, and it is ignored there."
+  source: TrailSourceInput
+}
+
+input TrailSourceInput {
+  "At most 120 characters."
+  name: String!
+  "An https address, at most 300 characters."
+  url: String!
+}
+
 input LeaveOutTripActivityInput {
   tripId: ID!
   activityId: ID!
@@ -564,4 +617,8 @@ type Mutation {
   chooseTrailPhotos(input: ChooseTrailPhotosInput!): TrailPayload!
   "Removes a trail with all that was said about it. Activities, photos and the file stay where they are."
   removeTrail(id: ID!): RemoveTrailPayload!
+  "Puts a trip or a trail on the owner's site, or changes how it is shown there. The photos its page shows now are from then on the chosen ones. Codes: NOT_FOUND, INVALID_SLUG, SLUG_TAKEN, NOTHING_TO_SHOW, NO_SITE, SOURCE_NEEDED, INVALID_SOURCE."
+  showOnSite(input: ShowOnSiteInput!): SitePagePayload!
+  "Takes it off the site at once, with its pictures. Its address stays kept for it."
+  takeOffSite(id: ID!): SitePagePayload!
 }

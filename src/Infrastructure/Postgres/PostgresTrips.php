@@ -64,6 +64,7 @@ final readonly class PostgresTrips implements Trips
                     'UPDATE trip_shares SET state = state + 1 WHERE trip = :id',
                     ['id' => $id->asString()],
                 );
+                SiteState::moveOn($this->database, $id);
             }
 
             return $changed;

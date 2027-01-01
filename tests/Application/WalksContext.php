@@ -154,6 +154,7 @@ final class WalksContext implements Context
             $place === null ? null : Position::fromTrusted(...$place),
             400,
             300,
+            thumbnail: base64_encode("small $id"),
         );
     }
 

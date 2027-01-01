@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Presentation\Cli\Renew;
 
-use App\Application\RenewShare\Data\NextShare;
-use App\Application\RenewShare\RenewShare;
+use App\Application\RenewCopy\Data\NextCopy;
+use App\Application\RenewCopy\RenewCopy;
 use Generator;
 use OpenTelemetry\Context\Context;
 use Psr\Log\LoggerInterface;
@@ -54,12 +54,12 @@ final readonly class RenewInRounds
         // on the root context: each round starts a trace of its own
         $scope = Context::getRoot()->activate();
         try {
-            $result = $this->pipelines->run(RenewShare::class, new NextShare());
+            $result = $this->pipelines->run(RenewCopy::class, new NextCopy());
         } finally {
             $scope->detach();
         }
         if ($result instanceof BrokenPipe) {
-            $this->logger->error('The copy of a shared trip could not be made: {message}', [
+            $this->logger->error('The copy of a trip or a trail for others could not be made: {message}', [
                 'message' => $result->exception->getMessage(),
                 'exception' => $result->exception,
             ]);

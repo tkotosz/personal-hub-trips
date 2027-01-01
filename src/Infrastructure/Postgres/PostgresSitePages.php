@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Postgres;
+
+use App\Domain\AdventureId;
+use App\Domain\Photo;
+use App\Domain\PublicCopy;
+use App\Domain\SitePage;
+use App\Domain\SitePages;
+use App\Domain\SiteSource;
+use App\Domain\Slug;
+use App\Domain\TrailSource;
+use App\Domain\Uuid;
+use App\Infrastructure\RandomKey;
+use DateTimeImmutable;
+use RuntimeException;
+
+use function Safe\json_encode;
+
+/**
+ * The owner's side of the tables `site_pages`, `site_slugs`, `site_pictures` and `site_sources`. `PostgresTrips` and
+ * `PostgresTrails` move the state on with every change.
+ */
+final readonly class PostgresSitePages implements SitePages
+{
+    private const string COPY = 'card = :card, content = :content, position = :position';
+
+    public function __construct(private Database $database)
+    {
+    }
+
+    public function nextKey(): string
+    {
+        return RandomKey::next();
+    }
+
+    public function all(): array
+    {
+        $pages = [];
+        foreach ($this->read('WHERE is_on = 1') as $page) {
+            $pages[$page->adventure->asString()] = $page;
+        }
+
+        return $pages;
+    }
+
+    public function of(AdventureId $adventure): ?SitePage
+    {
+        return $this->read('WHERE adventure = :id AND is_on = 1', ['id' => $adventure->asString()])[0] ?? null;
+    }
+
+    public function slugOf(AdventureId $adventure): ?Slug
+    {
+        return $this->read('WHERE adventure = :id', ['id' => $adventure->asString()])[0]->slug ?? null;
+    }
+
+    public function sourceOf(AdventureId $adventure): ?TrailSource
+    {
+        return $this->read('WHERE adventure = :id', ['id' => $adventure->asString()])[0]->source ?? null;
+    }
+
+    public function isFree(Slug $slug, AdventureId $for): bool
+    {
+        $row = $this->database->rows(
+            'SELECT adventure FROM site_slugs WHERE slug = :slug',
+            ['slug' => $slug->asString()],
+        )[0] ?? null;
+
+        return $row === null || $row->textOrNull('adventure') === $for->asString();
+    }
+
+    public function keep(SitePage $page): bool
+    {
+        return $this->database->atOnce(function () use ($page): bool {
+            $id = $page->adventure->asString();
+            // whoever gives the same one to another waits here until this one is kept
+            $this->database->run(
+                'INSERT INTO site_slugs (slug, adventure) VALUES (:slug, :id) ON CONFLICT (slug) DO NOTHING',
+                ['slug' => $page->slug->asString(), 'id' => $id],
+            );
+            if (!$this->isFree($page->slug, $page->adventure)) {
+                return false;
+            }
+            $this->database->run(
+                'INSERT INTO site_pages (adventure, trip, trail, is_on, slug, with_notes, published_at, picture_key,'
+                . ' source_name, source_url, state) VALUES (:id, :trip, :trail, 1, :slug, :with_notes, :published_at,'
+                . ' :picture_key, :source_name, :source_url, 1)'
+                . ' ON CONFLICT (adventure) DO UPDATE SET is_on = 1, slug = EXCLUDED.slug,'
+                . ' with_notes = EXCLUDED.with_notes, published_at = EXCLUDED.published_at,'
+                . ' picture_key = EXCLUDED.picture_key, source_name = EXCLUDED.source_name,'
+                . ' source_url = EXCLUDED.source_url, state = site_pages.state + 1, copied_state = NULL,'
+                . ' tried_at = NULL',
+                [
+                    'id' => $id,
+                    'trip' => $page->adventure->isTrail ? null : $id,
+                    'trail' => $page->adventure->isTrail ? $id : null,
+                    'slug' => $page->slug->asString(),
+                    'with_notes' => (int) $page->withNotes,
+                    'published_at' => Times::write($page->publishedAt),
+                    'picture_key' => $page->key,
+                    'source_name' => $page->source?->name->asString(),
+                    'source_url' => $page->source?->url(),
+                ],
+            );
+
+            return true;
+        });
+    }
+
+    public function takeOff(AdventureId $adventure): void
+    {
+        $this->database->atOnce(function () use ($adventure): void {
+            $id = ['id' => $adventure->asString()];
+            $this->database->run(
+                "UPDATE site_pages SET is_on = 0, state = state + 1, picture_key = '', card = NULL, content = NULL,"
+                . ' position = NULL, copied_state = NULL, copied_at = NULL, tried_at = NULL WHERE adventure = :id',
+                $id,
+            );
+            $this->database->run('DELETE FROM site_pictures WHERE adventure = :id', $id);
+            $this->database->run('DELETE FROM site_sources WHERE adventure = :id', $id);
+        });
+    }
+
+    public function publish(
+        SitePage $page,
+        ?int $askedIn,
+        SiteSource $source,
+        ?PublicCopy $copy,
+        DateTimeImmutable $now,
+    ): void {
+        $this->database->atOnce(function () use ($page, $askedIn, $source, $copy, $now): void {
+            // the state moves on: a page read before no longer counts, another copy of it is not put in place
+            $placed = $this->database->rows(
+                'UPDATE site_pages SET ' . self::COPY . ', state = state + 1, copied_at = :now,'
+                . ' copied_state = CASE WHEN state = CAST(:asked_in AS integer) THEN state + 1 END'
+                . ' WHERE adventure = :id AND is_on = 1 AND state = :state RETURNING adventure',
+                [
+                    ...self::copy($copy),
+                    'now' => Times::write($now),
+                    'asked_in' => $askedIn,
+                    'id' => $page->adventure->asString(),
+                    'state' => $page->state,
+                ],
+            );
+            if ($placed === []) {
+                return;
+            }
+            $pictures = $copy->pictures ?? [];
+            $this->onlyPictures($page, $pictures);
+            foreach ($pictures as $name => $photo) {
+                $this->database->run(
+                    'INSERT INTO site_pictures (name, adventure, thumbnail, file)'
+                    . ' VALUES (:name, :id, :thumbnail, :file) ON CONFLICT (name) DO UPDATE'
+                    . ' SET thumbnail = EXCLUDED.thumbnail, file = EXCLUDED.file'
+                    . ' WHERE (site_pictures.thumbnail, site_pictures.file)'
+                    . ' IS DISTINCT FROM (EXCLUDED.thumbnail, EXCLUDED.file)',
+                    [
+                        'name' => $name,
+                        'id' => $page->adventure->asString(),
+                        'thumbnail' => $photo->thumbnail ?? '',
+                        'file' => $photo->largeFile,
+                    ],
+                );
+            }
+            $photos = [];
+            foreach ($pictures as $photo) {
+                $photos[$photo->id->asString()] = $photo;
+            }
+            $this->database->run(
+                'INSERT INTO site_sources (adventure, source) VALUES (:id, :source)'
+                . ' ON CONFLICT (adventure) DO UPDATE SET source = EXCLUDED.source',
+                ['id' => $page->adventure->asString(), 'source' => StoredSource::write($source->with($photos))],
+            );
+        });
+    }
+
+    public function rebuild(AdventureId $adventure, callable $make): void
+    {
+        $id = ['id' => $adventure->asString()];
+        // a copy that is put in place at the same time waits here until this change is kept, and is too old then
+        $page = $this->read('WHERE adventure = :id AND is_on = 1', $id, 'FOR UPDATE')[0] ?? null;
+        $row = $page === null
+            ? null
+            : $this->database->rows('SELECT source FROM site_sources WHERE adventure = :id', $id)[0] ?? null;
+        if ($page === null || $row === null) {
+            return;
+        }
+        $names = [];
+        foreach ($this->database->rows('SELECT name FROM site_pictures WHERE adventure = :id', $id) as $picture) {
+            $names[$picture->text('name')] = true;
+        }
+        $source = StoredSource::read($row->text('source'));
+        // one that was taken away since comes back when the photos are asked again
+        $copy = $make($page, $source->with(array_filter(
+            $source->photos,
+            static fn (Photo $photo): bool => isset($names[$page->pictureOf($photo->id)]),
+        )));
+        $this->database->run(
+            'UPDATE site_pages SET ' . self::COPY . ' WHERE adventure = :id',
+            [...self::copy($copy), ...$id],
+        );
+        $this->onlyPictures($page, $copy->pictures ?? []);
+    }
+
+    /** @return array{card: ?string, content: ?string, position: ?string} */
+    private static function copy(?PublicCopy $copy): array
+    {
+        return [
+            'card' => $copy === null ? null : json_encode($copy->card),
+            'content' => $copy === null ? null : json_encode($copy->content),
+            'position' => $copy?->position,
+        ];
+    }
+
+    /** @param array<string, Photo> $pictures the others are gone */
+    private function onlyPictures(SitePage $page, array $pictures): void
+    {
+        $this->database->run(
+            'DELETE FROM site_pictures WHERE adventure = :id'
+            . ' AND name NOT IN (SELECT json_array_elements_text(CAST(:names AS json)))',
+            ['id' => $page->adventure->asString(), 'names' => json_encode(array_keys($pictures))],
+        );
+    }
+
+    /**
+     * @param array<string, string> $values
+     * @return list<SitePage>
+     */
+    private function read(string $which, array $values = [], string $lock = ''): array
+    {
+        return array_map(static function (Row $row): SitePage {
+            $id = Uuid::fromTrusted($row->text('adventure'));
+            $source = $row->textOrNull('source_name');
+
+            return new SitePage(
+                $row->textOrNull('trail') === null ? AdventureId::trip($id) : AdventureId::trail($id),
+                Slug::fromTrusted($row->text('slug')),
+                $row->numberOrNull('with_notes') === 1,
+                Times::read($row->text('published_at')) ?? throw new RuntimeException('A page has no time'),
+                $row->text('picture_key'),
+                $source === null ? null : TrailSource::fromTrusted($source, $row->text('source_url')),
+                $row->numberOrNull('state') ?? throw new RuntimeException('A page has no state'),
+            );
+        }, $this->database->rows(
+            'SELECT adventure, trail, slug, with_notes, picture_key, source_name, source_url, state, '
+            . Times::column('published_at') . " FROM site_pages $which $lock",
+            $values,
+        ));
+    }
+}

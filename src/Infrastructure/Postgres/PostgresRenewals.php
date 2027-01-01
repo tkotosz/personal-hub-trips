@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Postgres;
+
+use App\Domain\AdventureId;
+use App\Domain\Renewals;
+use App\Domain\Uuid;
+use DateTimeImmutable;
+
+/** The shares in `trip_shares` and the pages in `site_pages`, in one queue. */
+final readonly class PostgresRenewals implements Renewals
+{
+    private const string IS_DUE = '(copied_state IS DISTINCT FROM state OR copied_at < :before)';
+
+    public function __construct(private Database $database)
+    {
+    }
+
+    public function next(DateTimeImmutable $before, DateTimeImmutable $now): ?AdventureId
+    {
+        $row = $this->database->rows(
+            'SELECT id, is_trail FROM (SELECT trip AS id, 0 AS is_trail, tried_at, shared_at AS since FROM trip_shares'
+            . ' WHERE ' . self::IS_DUE
+            . ' UNION ALL SELECT adventure, CASE WHEN trail IS NULL THEN 0 ELSE 1 END, tried_at, published_at'
+            . ' FROM site_pages WHERE is_on = 1 AND ' . self::IS_DUE
+            . ') AS waiting ORDER BY tried_at NULLS FIRST, since LIMIT 1',
+            ['before' => Times::write($before)],
+        )[0] ?? null;
+        if ($row === null) {
+            return null;
+        }
+        $id = Uuid::fromTrusted($row->text('id'));
+        $tried = ['now' => Times::write($now), 'id' => $id->asString()];
+        // one that is shared and on the site has both of its copies made
+        $this->database->run('UPDATE trip_shares SET tried_at = :now WHERE trip = :id', $tried);
+        $this->database->run('UPDATE site_pages SET tried_at = :now WHERE adventure = :id', $tried);
+
+        return $row->numberOrNull('is_trail') === 1 ? AdventureId::trail($id) : AdventureId::trip($id);
+    }
+}

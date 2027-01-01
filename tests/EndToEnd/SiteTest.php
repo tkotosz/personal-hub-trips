@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\EndToEnd;
+
+use App\Domain\Photo;
+use App\Domain\PublicPages;
+use App\Domain\Renewals;
+use App\Domain\Shares;
+use App\Domain\SitePages;
+use App\Domain\Trails;
+use App\Domain\Trips;
+use App\Infrastructure\InMemory\InMemoryActivities;
+use App\Infrastructure\InMemory\InMemoryFiles;
+use App\Infrastructure\InMemory\InMemoryPhotos;
+use App\Infrastructure\Json;
+use App\Infrastructure\Postgres\PostgresPublicPages;
+use App\Infrastructure\Postgres\PostgresRenewals;
+use App\Infrastructure\Postgres\PostgresShares;
+use App\Infrastructure\Postgres\PostgresSitePages;
+use App\Infrastructure\Postgres\PostgresTrails;
+use App\Infrastructure\Postgres\PostgresTrips;
+use App\Tests\Support\InventedSite;
+use App\Tests\Support\InventedTrail;
+use App\Tests\Support\PostgresSchema;
+use App\Tests\TestContainer;
+use PDO;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use Safe\DateTimeImmutable;
+use Turnout\Kernel;
+use Turnout\Testing\Requests;
+use Turnout\Testing\Responses;
+
+/** The owner's site from the owner's side to the visitors', through HTTP and on PostgreSQL. */
+final class SiteTest extends TestCase
+{
+    private static ?PostgresSchema $schema = null;
+    private Kernel $kernel;
+
+    protected function setUp(): void
+    {
+        self::$schema = PostgresSchema::create();
+        $this->kernel = TestContainer::kernel([
+            PDO::class => self::$schema->pdo,
+            Trips::class => PostgresTrips::class,
+            Trails::class => PostgresTrails::class,
+            Shares::class => PostgresShares::class,
+            SitePages::class => PostgresSitePages::class,
+            PublicPages::class => PostgresPublicPages::class,
+            Renewals::class => PostgresRenewals::class,
+        ]);
+        $source = InventedSite::source(1);
+        $container = $this->kernel->container();
+        $container->get(InMemoryActivities::class)->activities = array_slice($source->activities, 0, 1);
+        $container->get(InMemoryPhotos::class)->photos = array_map(static fn (Photo $photo): Photo => new Photo(
+            $photo->id,
+            // far enough apart to be suggested both
+            new DateTimeImmutable($photo->isVideo ? '2026-05-01T09:00:00Z' : '2026-05-01T08:00:00Z'),
+            false,
+            $photo->position,
+            $photo->width,
+            $photo->height,
+            $photo->largeFile,
+            $photo->thumbnail,
+        ), $source->photos);
+        $container->get(InMemoryFiles::class)->files = [
+            'secret-file-0-0' => 'large',
+            'trail.gpx' => InventedTrail::gpx([['1', 'Gate, Mill', 10.0], ['2', 'Mill, Lake', 10.0]]),
+            'other.gpx' => InventedTrail::gpx([['1', 'Gate, Lake', 20.0]]),
+        ];
+    }
+
+    protected function tearDown(): void
+    {
+        self::$schema?->drop();
+        self::$schema = null;
+    }
+
+    public function testATrip(): void
+    {
+        $id = $this->admin('createTrip(input: { name: "Silver Coast", from: "2026-05-01", to: "2026-05-02",'
+            . ' timeZone: "Europe/London" }) { trip { id } }')->in('trip')->text('id');
+        self::assertSame(404, $this->get('/pictures/none/small')->getStatusCode());
+
+        $this->ask('/graphql/admin', "{ trip(id: \"$id\") { days { photos { id } } } }");
+        $put = $this->admin("showOnSite(input: { id: \"$id\" }) { site { url } userErrors { code } }");
+        self::assertSame('https://example.org/adventures/silver-coast-2026', $put->in('site')->text('url'));
+        [$one, $other] = $this->photos();
+        $small = $this->get("/pictures/$one/small");
+        self::assertSame(['small 0 0', 'public, max-age=300'], [
+            (string) $small->getBody(),
+            $small->getHeaderLine('cache-control'),
+        ]);
+        self::assertSame('large', (string) $this->get("/pictures/$one/large")->getBody());
+        self::assertSame(404, $this->get("/pictures/$other/large")->getStatusCode(), 'its file is gone');
+        self::assertSame(200, $this->get("/pictures/$other/small")->getStatusCode());
+        self::assertStringContainsString("trips_on_site 1\n", (string) $this->get('/metrics')->getBody());
+
+        $this->kernel->container()->get(InMemoryPhotos::class)->isReachable = false;
+        $this->admin("chooseTripPhotos(input: { tripId: \"$id\", day: \"2026-05-01\","
+            . ' photoIds: ["secret-photo-0-1"] }) { userErrors { code } }');
+        self::assertSame([$other], $this->photos());
+        self::assertSame(404, $this->get("/pictures/$one/small")->getStatusCode());
+
+        $this->admin("takeOffSite(id: \"$id\") { userErrors { code } }");
+        self::assertFalse($this->visit('publicTrip(slug: "silver-coast-2026") { name }')->has('publicTrip'));
+        self::assertSame(404, $this->get("/pictures/$other/small")->getStatusCode());
+        self::assertStringContainsString("trips_on_site 0\n", (string) $this->get('/metrics')->getBody());
+    }
+
+    public function testATrail(): void
+    {
+        $id = $this->admin('createTrail(input: { name: "Silver Way", kind: ON_FOOT, timeZone: "Europe/London",'
+            . ' fileId: "trail.gpx" }) { trail { id } }')->in('trail')->text('id');
+        $this->admin("answerTrailActivity(input: { trailId: \"$id\", activityId: \"secret-activity-0\","
+            . ' isPart: true }) { userErrors { code } }');
+
+        $this->admin("showOnSite(input: { id: \"$id\", slug: \"the-way\", source: { name: \"Lantern Club\","
+            . ' url: "https://lanterns.example.org/" } }) { userErrors { code } }');
+        self::assertSame('Lantern Club', $this->visit('publicTrail(slug: "the-way") { source { name url } }')
+            ->in('publicTrail')->in('source')->text('name'));
+        self::assertSame(['ONGOING', 2.0], $this->trail());
+
+        $this->kernel->container()->get(InMemoryActivities::class)->isReachable = false;
+        $this->admin("drawTrail(input: { trailId: \"$id\", fileId: \"other.gpx\" }) { userErrors { code } }");
+        self::assertSame(['ONGOING', 1.0], $this->trail());
+        $this->admin("answerTrailActivity(input: { trailId: \"$id\", activityId: \"secret-activity-0\","
+            . ' isPart: false }) { userErrors { code } }');
+        self::assertSame(['PLANNED', 1.0], $this->trail());
+
+        $this->admin("removeTrail(id: \"$id\") { removedId }");
+        self::assertSame([], $this->visit('publicAdventures { slug }')->list('publicAdventures'));
+    }
+
+    /** @return list<string> the names of those of the first day */
+    private function photos(): array
+    {
+        $trip = $this->visit('publicTrip(slug: "silver-coast-2026") { days { photos { id picture { small } } } }');
+
+        return array_map(
+            static fn (Json $photo): string => $photo->text('id'),
+            $trip->in('publicTrip')->list('days')[0]->list('photos'),
+        );
+    }
+
+    /** @return array{string, float} its state and how many stages it has */
+    private function trail(): array
+    {
+        $trail = $this->visit('publicTrail(slug: "the-way") { state stages { number } }')->in('publicTrail');
+
+        return [$trail->text('state'), (float) count($trail->list('stages'))];
+    }
+
+    private function admin(string $mutation): Json
+    {
+        $data = $this->ask('/graphql/admin', "mutation { $mutation }");
+        $name = explode('(', $mutation)[0];
+        $answer = $data->in($name);
+        self::assertSame([], $answer->has('userErrors') ? $answer->list('userErrors') : []);
+
+        return $answer;
+    }
+
+    private function visit(string $query): Json
+    {
+        return $this->ask('/graphql/public', "{ $query }");
+    }
+
+    private function ask(string $path, string $query): Json
+    {
+        $answer = Json::object(Responses::json($this->kernel->handle(Requests::json($path, ['query' => $query]))));
+        self::assertFalse($answer->has('errors'));
+
+        return $answer->in('data');
+    }
+
+    private function get(string $path): ResponseInterface
+    {
+        return $this->kernel->handle(Requests::get($path));
+    }
+}

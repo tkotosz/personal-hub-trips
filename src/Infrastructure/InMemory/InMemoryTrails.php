@@ -20,6 +20,10 @@ final class InMemoryTrails implements Trails
     /** @var array<string, TrailLine> by the trail's id */
     private array $lines = [];
 
+    public function __construct(private readonly InMemorySite $site = new InMemorySite())
+    {
+    }
+
     public function nextId(): Uuid
     {
         return RandomUuid::next();
@@ -54,6 +58,7 @@ final class InMemoryTrails implements Trails
         $changed = $change($trail);
         if ($changed instanceof Trail) {
             $this->trails[$id->asString()] = $changed;
+            $this->site->changed($id);
         }
 
         return $changed;
@@ -68,11 +73,13 @@ final class InMemoryTrails implements Trails
     {
         if (isset($this->trails[$id->asString()])) {
             $this->lines[$id->asString()] = $line;
+            $this->site->changed($id);
         }
     }
 
     public function remove(Uuid $id): void
     {
         unset($this->trails[$id->asString()], $this->lines[$id->asString()]);
+        $this->site->removed($id);
     }
 }

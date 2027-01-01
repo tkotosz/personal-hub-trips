@@ -10,6 +10,7 @@ use App\Domain\HubId;
 use App\Domain\Photo;
 use App\Domain\Position;
 use App\Domain\Recording;
+use App\Domain\Recordings;
 use App\Domain\Sky;
 use App\Domain\SummitReached;
 use App\Domain\TownReached;
@@ -71,9 +72,14 @@ final class HubContext implements Context
         $this->replace($warm, self::weather((float) $high));
     }
 
-    #[Given('/^"([^"]+)" went from (\d+), (\d+) to (\d+), (\d+)$/')]
-    public function itWent(string $name, int $latitude, int $longitude, int $toLatitude, int $toLongitude): void
-    {
+    #[Given('/^"([^"]+)" went from ([\d.]+), ([\d.]+) to ([\d.]+), ([\d.]+)$/')]
+    public function itWent(
+        string $name,
+        float $latitude,
+        float $longitude,
+        float $toLatitude,
+        float $toLongitude,
+    ): void {
         $activity = $this->activity($name);
         $this->activities->recordings[$activity->id->asString()] = Recording::of([
             new TrackPoint($activity->startedAt, Position::fromTrusted($latitude, $longitude), 100.0),
@@ -83,6 +89,16 @@ final class HubContext implements Context
                 300.0,
             ),
         ]);
+    }
+
+    #[Given('/^"([^"]+)" was recorded until "([^"]+)"$/')]
+    public function itWasRecordedUntil(string $name, string $end, Recordings $recordings): void
+    {
+        $activity = $this->activity($name);
+        $recordings->keep($activity, Recording::of([
+            new TrackPoint($activity->startedAt, Position::fromTrusted(10.0, 20.0), 100.0),
+            new TrackPoint(new DateTimeImmutable($end), Position::fromTrusted(10.0, 20.0), 100.0),
+        ]));
     }
 
     #[Given('recordings cannot be read')]
@@ -146,7 +162,15 @@ final class HubContext implements Context
         [$hour, $minute] = explode(':', $time);
         $takenAt = $midnight->modify(sprintf('+%d minutes', 60 * (int) $hour + (int) $minute + $minutes));
         $id = 'photo-' . (count($this->photos->photos) + 1);
-        $this->photos->photos[$id] = new Photo(HubId::fromTrusted($id), $takenAt, $isVideo, $position, 400, 300);
+        $this->photos->photos[$id] = new Photo(
+            HubId::fromTrusted($id),
+            $takenAt,
+            $isVideo,
+            $position,
+            400,
+            300,
+            thumbnail: base64_encode("small $id"),
+        );
     }
 
     private function activity(string $name): Activity

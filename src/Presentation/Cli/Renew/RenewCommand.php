@@ -13,12 +13,12 @@ use Turnout\Pipeline\Answer;
 use Turnout\Pipeline\Pipeline;
 
 /**
- * `shares:renew`: what the `-worker` container runs: the copies guests see are made anew after the owner's changes, and
- * once an hour, until stopped (Ctrl+C, or SIGTERM).
+ * `shares:renew`: what the `-worker` container runs: the copies guests of shared trips and visitors of the owner's site
+ * see are made anew after the owner's changes, and once an hour, until stopped (Ctrl+C, or SIGTERM).
  *
  * @implements AnswersQuestions<RenewInput>
  */
-#[Command('shares:renew', 'Keeps what guests of shared trips see in step with the trips, until stopped')]
+#[Command('shares:renew', 'Keeps what guests and visitors of the owner\'s site see in step with it, until stopped')]
 final readonly class RenewCommand implements AnswersQuestions
 {
     /** @return Pipeline<RenewInput, Outcome, never> */

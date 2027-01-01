@@ -7,6 +7,7 @@ namespace App\Infrastructure\InMemory;
 use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\Recording;
+use App\Domain\SourceUnavailable;
 use App\Domain\Span;
 
 /** Activities a test makes up. */
@@ -16,12 +17,14 @@ final class InMemoryActivities implements Activities
     public array $activities = [];
     /** @var array<string, Recording> by the activity's id */
     public array $recordings = [];
+    public bool $isReachable = true;
     public bool $areRecordingsReadable = true;
     /** @var list<string> the ids whose recordings were read */
     public array $read = [];
 
     public function in(Span $span): array
     {
+        $this->reach();
         $started = array_values(array_filter(
             $this->activities,
             static fn (Activity $activity): bool => $span->holds($activity->startedAt),
@@ -33,6 +36,7 @@ final class InMemoryActivities implements Activities
 
     public function all(): array
     {
+        $this->reach();
         $all = array_map(
             static fn (Activity $activity): Activity => $activity->reaching([], []),
             $this->activities,
@@ -62,5 +66,12 @@ final class InMemoryActivities implements Activities
         }
 
         return $recordings;
+    }
+
+    private function reach(): void
+    {
+        if (!$this->isReachable) {
+            throw new SourceUnavailable('Out of reach');
+        }
     }
 }

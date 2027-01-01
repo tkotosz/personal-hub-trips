@@ -23,23 +23,44 @@ final readonly class Photo
     ) {
     }
 
+    public function placedAt(?Position $place): self
+    {
+        return new self(
+            $this->id,
+            $this->takenAt,
+            $this->isVideo,
+            $place,
+            $this->width,
+            $this->height,
+            $this->largeFile,
+            $this->thumbnail,
+        );
+    }
+
     /**
      * Where it belongs on a map: where it was taken, or, when it does not say, where the activity was then.
      *
-     * @param array<Recording> $recordings
+     * @param array<Recording> $recordings by the activity's id
      */
     public function place(array $recordings): ?Position
     {
-        if ($this->position !== null) {
-            return $this->position;
-        }
-        foreach ($recordings as $recording) {
-            $place = $recording->at($this->takenAt);
-            if ($place !== null) {
-                return $place;
-            }
-        }
+        $by = $this->placedBy($recordings);
 
-        return null;
+        return $by === null ? $this->position : $recordings[$by->asString()]->at($this->takenAt);
+    }
+
+    /**
+     * The activity whose recording says where it was taken; null when it says so itself, or none does.
+     *
+     * @param array<Recording> $recordings by the activity's id
+     */
+    public function placedBy(array $recordings): ?HubId
+    {
+        $id = $this->position !== null ? null : array_find_key(
+            $recordings,
+            fn (Recording $recording): bool => $recording->at($this->takenAt) !== null,
+        );
+
+        return $id === null ? null : HubId::fromTrusted((string) $id);
     }
 }

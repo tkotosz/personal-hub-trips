@@ -34,6 +34,29 @@ final readonly class PickedPhotos
             : new InvalidValue('photoIds', 'TOO_MANY', sprintf('At most %d photos are shown.', self::MOST));
     }
 
+    /** The same ones, as the owner's choice from now on; a suggestion of none stays one, for when photos come. */
+    public function settled(): self
+    {
+        return $this->photos === [] ? $this : new self($this->photos, null);
+    }
+
+    /**
+     * The owner's choice of fewer of these, in the same order.
+     *
+     * @param list<string> $ids
+     * @return ?self null when it is not only that: another photo is among them, or none was taken away
+     */
+    public function fewer(array $ids): ?self
+    {
+        $left = array_values(array_filter(
+            $this->photos,
+            static fn (HubId $photo): bool => in_array($photo->asString(), $ids, true),
+        ));
+        $isOnlyThat = count($left) === count(array_unique($ids)) && count($left) < count($this->photos);
+
+        return $isOnlyThat ? new self($left, null) : null;
+    }
+
     /** @param list<HubId> $photos */
     public static function suggested(array $photos, int $from): self
     {

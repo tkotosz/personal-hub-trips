@@ -1,0 +1,293 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", import: ["@key", "@shareable", "@listSize"])
+
+"A trip is some days in a row; a trail a long way done in many outings, on foot or by bike."
+enum PublicAdventureKind {
+  TRIP
+  TRAIL_ON_FOOT
+  TRAIL_BY_BIKE
+}
+
+enum PublicAdventureState {
+  "A trail nothing was done of yet."
+  PLANNED
+  ONGOING
+  FINISHED
+}
+
+"Addresses of one picture. WebP."
+type PublicPicture {
+  "Its longer side at most 400 pixels."
+  small: String!
+  "Its longer side at most 1600 pixels. Null until it is made."
+  large: String
+  "In pixels, as shown."
+  width: Int
+  height: Int
+}
+
+"In degrees."
+type PublicPosition {
+  latitude: Float!
+  longitude: Float!
+}
+
+"An adventure in the list of them, with what a card and a map of all need."
+type PublicAdventure {
+  "Its name in addresses, such as lantern-way-2026: the last part of /adventures/<slug>."
+  slug: String!
+  kind: PublicAdventureKind!
+  state: PublicAdventureState!
+  name: String!
+  text: String
+  "Its first day, such as 2026-05-01. Null for a trail nothing was done of yet."
+  from: String
+  "Its last day. Null while it goes on."
+  to: String
+  "Days of a trip, days with an outing of a trail."
+  dayCount: Int!
+  "Of a trip what was done, of a trail all of it."
+  distanceMeters: Float!
+  "What was done: the same as distanceMeters for a trip."
+  doneMeters: Float!
+  "What was climbed."
+  elevationGainMeters: Float!
+  cover: PublicPicture
+  "What was done, simplified: lines in Google's encoded polyline format (5 decimals, latitude first)."
+  done: [String!]! @listSize(assumedSize: 60)
+  "Of a trail what is still ahead, simplified. Empty for a trip."
+  ahead: [String!]! @listSize(assumedSize: 60)
+  "Null for a trip."
+  trail: PublicTrailProgress
+}
+
+"How far a trail is, in short."
+type PublicTrailProgress {
+  "How long those who made it say it is."
+  officialMeters: Int
+  doneStageCount: Int!
+  stampCount: Int!
+  passedStampCount: Int!
+  stages: [PublicStageShare!]! @listSize(assumedSize: 40)
+  "Meters above sea level at 240 places, the same distance apart, from its start to its end."
+  heights: [Int!]!
+  "The next one to do. Null for a finished one."
+  next: PublicNextStage
+  "Null while nothing was done of it."
+  lastOuting: PublicLastOuting
+}
+
+type PublicStageShare {
+  number: Int!
+  distanceMeters: Float!
+  isDone: Boolean!
+  "What was done of it, from 0 to 1 along the stage: where each part begins and ends, one after the other (0, 0.4, 0.7, 0.8 are two parts)."
+  doneShares: [Float!]!
+}
+
+type PublicNextStage {
+  number: Int!
+  name: String!
+  distanceMeters: Float!
+  climbMeters: Int!
+}
+
+type PublicLastOuting {
+  name: String!
+  day: String!
+  picture: PublicPicture
+}
+
+type PublicTrip {
+  slug: String!
+  state: PublicAdventureState!
+  name: String!
+  text: String
+  from: String!
+  "Null while it goes on: then only days that are over are here."
+  to: String
+  cover: PublicPhoto
+  distanceMeters: Float!
+  "Elapsed time of its activities."
+  durationSeconds: Int!
+  elevationGainMeters: Float!
+  newTownCount: Int!
+  newSummitCount: Int!
+  days: [PublicTripDay!]! @listSize(assumedSize: 20)
+}
+
+type PublicTripDay {
+  number: Int!
+  "Such as 2026-05-01."
+  day: String!
+  title: String
+  note: String
+  "Of its longest activity (Garmin's activity type key)."
+  sport: String
+  distanceMeters: Float!
+  durationSeconds: Int!
+  elevationGainMeters: Float!
+  activities: [PublicActivity!]! @listSize(assumedSize: 4)
+  weather: PublicWeather
+  towns: [PublicTown!]! @listSize(assumedSize: 10)
+  summits: [PublicSummit!]! @listSize(assumedSize: 5)
+  "Those the owner chose, in the order they were taken."
+  photos: [PublicPhoto!]! @listSize(assumedSize: 20)
+}
+
+type PublicActivity {
+  sport: String!
+  name: String!
+  distanceMeters: Float!
+  durationSeconds: Int!
+  "Lines in Google's encoded polyline format (5 decimals, latitude first)."
+  route: [String!]!
+  "Meters above sea level at 100 places, the same distance apart. Empty when they are not known."
+  heights: [Int!]!
+}
+
+"The data is from Open-Meteo (CC BY 4.0): whoever shows it names it."
+type PublicWeather {
+  temperatureCelsius: Float!
+  lowestCelsius: Float!
+  highestCelsius: Float!
+  sky: PublicSky!
+  daylight: Boolean!
+  windMetersPerSecond: Float!
+  gustsMetersPerSecond: Float!
+  "Where it came from: 0 is north, 90 east."
+  windDirectionDegrees: Int!
+}
+
+enum PublicSky {
+  CLEAR
+  MOSTLY_CLEAR
+  PARTLY_CLOUDY
+  OVERCAST
+  FOG
+  DRIZZLE
+  RAIN
+  HEAVY_RAIN
+  SHOWERS
+  FREEZING_RAIN
+  SNOW
+  HEAVY_SNOW
+  THUNDERSTORM
+  UNKNOWN
+}
+
+"The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'."
+type PublicTown {
+  name: String!
+  isFirst: Boolean!
+}
+
+"The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'."
+type PublicSummit {
+  name: String!
+  isPass: Boolean!
+  elevationMeters: Int
+  latitude: Float!
+  longitude: Float!
+  isFirst: Boolean!
+}
+
+type PublicPhoto {
+  "Of this photo on this page only."
+  id: ID!
+  isVideo: Boolean!
+  caption: String
+  position: PublicPosition
+  picture: PublicPicture!
+}
+
+type PublicTrail {
+  slug: String!
+  kind: PublicAdventureKind!
+  state: PublicAdventureState!
+  name: String!
+  text: String
+  "Who made the trail: files and rules are on their website."
+  source: PublicTrailSource!
+  distanceMeters: Float!
+  officialMeters: Int
+  doneMeters: Float!
+  cover: PublicPhoto
+  stages: [PublicTrailStage!]! @listSize(assumedSize: 40)
+  stamps: [PublicStamp!]! @listSize(assumedSize: 250)
+  "The first one first."
+  outings: [PublicOuting!]! @listSize(assumedSize: 60)
+}
+
+type PublicTrailSource {
+  name: String!
+  url: String!
+}
+
+type PublicTrailStage {
+  number: Int!
+  name: String!
+  distanceMeters: Float!
+  climbMeters: Int!
+  isDone: Boolean!
+  "From one point of the stage to another, both in it, counted from 0."
+  doneParts: [PublicStagePart!]! @listSize(assumedSize: 5)
+  "A line in Google's encoded polyline format (5 decimals, latitude first): points the same distance apart, about 100 meters."
+  route: String!
+  "Meters above sea level at each of these points."
+  heights: [Int!]!
+}
+
+type PublicStagePart {
+  from: Int!
+  to: Int!
+}
+
+"A stamping point of the trail."
+type PublicStamp {
+  name: String!
+  latitude: Float!
+  longitude: Float!
+  stage: Int!
+  alongMeters: Float!
+  "The first day an outing came by, such as 2026-05-01. Null while it is ahead."
+  passedOn: String
+}
+
+type PublicOuting {
+  "Its place among the outings, from 1: a name for it on this page."
+  number: Int!
+  day: String!
+  name: String!
+  sport: String!
+  distanceMeters: Float!
+  durationSeconds: Int!
+  elevationGainMeters: Float
+  note: String
+  "The numbers of the stages it was about."
+  stages: [Int!]!
+  onTrailMeters: Float!
+  towns: [PublicTown!]! @listSize(assumedSize: 10)
+  summits: [PublicSummit!]! @listSize(assumedSize: 5)
+  photos: [PublicTrailPhoto!]! @listSize(assumedSize: 10)
+}
+
+type PublicTrailPhoto {
+  photo: PublicPhoto!
+  stage: Int
+  alongMeters: Float
+}
+
+"What an address leads to: the one it has now, when the adventure was given another."
+type PublicAddress {
+  slug: String!
+  kind: PublicAdventureKind!
+}
+
+type Query {
+  "Those the owner put on their site: under way first, then the latest first."
+  publicAdventures: [PublicAdventure!]! @listSize(assumedSize: 30)
+  "Null when nothing is, or was, at this address."
+  publicAddress(slug: String!): PublicAddress
+  publicTrip(slug: String!): PublicTrip
+  publicTrail(slug: String!): PublicTrail
+}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ShowTrip\ReadModel;
 
+use App\Domain\HubId;
 use App\Domain\Photo;
 use App\Domain\Position;
 use App\Domain\Words;
@@ -15,6 +16,8 @@ final readonly class ShownPhoto
         public Words $caption,
         /** Null when it is not known where it was taken. */
         public ?Position $place,
+        /** The activity whose recording says where; null when the photo says so itself. */
+        public ?HubId $placedBy = null,
     ) {
     }
 }

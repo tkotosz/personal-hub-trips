@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application;
+
+use App\Application\ShowTrip\ReadModel\ShownActivity;
+use App\Application\ShowTrip\ReadModel\ShownDay;
+use App\Application\ShowTrip\ReadModel\ShownPhoto;
+use App\Application\ShowTrip\ReadModel\ShownTrip;
+use App\Domain\Activity;
+use App\Domain\AdventureState;
+use App\Domain\Day;
+use App\Domain\EncodedLine;
+use App\Domain\Photo;
+use App\Domain\PublicCopy;
+use App\Domain\SitePage;
+use App\Domain\SiteSource;
+use App\Domain\Trip;
+use App\Domain\Weather;
+use DateTimeImmutable;
+
+/**
+ * What visitors of the owner's site get of a trip. Every field is named here and in `SiteParts`, so nothing new reaches
+ * them by itself. Never in it: ids of the hub, clock times, activities left out, photos the owner did not choose, and
+ * anything of a day that was not over for 24 hours yet, or had an activity that was not.
+ */
+final readonly class SiteTripCopy
+{
+    /** @return ?PublicCopy null while none of its days may be seen */
+    public static function of(Trip $trip, SitePage $page, SiteSource $source, DateTimeImmutable $now): ?PublicCopy
+    {
+        $days = self::days($trip, $source, $now);
+        if ($days === []) {
+            return null;
+        }
+        $shown = new ShownTrip($trip, $days, null);
+        $photos = array_merge(...array_map(static fn (ShownDay $day): array => $day->photos, $days));
+        $cover = SiteParts::cover($trip->cover, $photos);
+        $isOver = count($days) === count($trip->period->days);
+        $state = $isOver ? AdventureState::Finished : AdventureState::Ongoing;
+        $common = [
+            'state' => $state->value,
+            'name' => $trip->name->asString(),
+            'text' => $page->withNotes ? $trip->text->orNull() : null,
+            'from' => $trip->period->first()->asString(),
+            'to' => $isOver ? $trip->period->last()->asString() : null,
+            'distanceMeters' => $shown->distanceMeters(),
+            'elevationGainMeters' => $shown->elevationGainMeters(),
+        ];
+
+        return new PublicCopy(
+            [
+                'kind' => 'TRIP',
+                ...$common,
+                'dayCount' => count($days),
+                'doneMeters' => $shown->distanceMeters(),
+                'cover' => $cover === null ? null : SiteParts::picture($cover->photo, $page),
+                'done' => SiteParts::lines(self::routes($days)),
+                'ahead' => [],
+                'trail' => null,
+            ],
+            [
+                ...$common,
+                'cover' => $cover === null ? null : SiteParts::photo($cover, $page),
+                'durationSeconds' => $shown->durationSeconds(),
+                'newTownCount' => $shown->newTowns(),
+                'newSummitCount' => $shown->newSummits(),
+                'days' => array_map(
+                    static fn (int $index, ShownDay $day): array => self::day($index + 1, $day, $page),
+                    array_keys($days),
+                    $days,
+                ),
+            ],
+            SitePosition::of($state, $days[count($days) - 1]->day),
+            SiteParts::pictures($photos, $page),
+        );
+    }
+
+    /** @return list<ShownDay> up to the first one that may not be seen yet */
+    private static function days(Trip $trip, SiteSource $source, DateTimeImmutable $now): array
+    {
+        $days = $seen = [];
+        foreach ($trip->period->days as $day) {
+            $span = $day->in($trip->zone);
+            $activities = array_values(array_filter($source->activities, static fn (Activity $activity): bool
+                => $span->holds($activity->startedAt)
+                    && !$activity->isVirtual()
+                    && !$activity->id->isIn($trip->leftOut)));
+            $areOver = array_all($activities, static fn (Activity $activity): bool
+                => $activity->isLongOver($trip->zone, $now));
+            if (!$day->isLongOver($trip->zone, $now) || !$areOver) {
+                break;
+            }
+            $seen = [...$seen, ...$activities];
+            $days[] = self::shown($day, $activities, $seen, $trip, $source);
+        }
+
+        return $days;
+    }
+
+    /**
+     * A day as the owner decided about it, with what the services said.
+     *
+     * @param list<Activity> $activities its own
+     * @param list<Activity> $seen those and the ones of the days before: a photo after midnight may be of one of them
+     */
+    private static function shown(Day $day, array $activities, array $seen, Trip $trip, SiteSource $source): ShownDay
+    {
+        $decided = $trip->day($day);
+
+        return new ShownDay(
+            $day,
+            $day->in($trip->zone),
+            $decided->title,
+            $decided->note,
+            array_map(
+                static fn (Activity $activity): ShownActivity => new ShownActivity(
+                    $activity,
+                    $source->heights[$activity->id->asString()] ?? [],
+                ),
+                $activities,
+            ),
+            [],
+            array_map(
+                static fn (Photo $photo): ShownPhoto
+                    => new ShownPhoto($photo, $trip->caption($photo->id), $source->placeOf($photo, $seen)),
+                SiteParts::chosen($decided->photos, $source),
+            ),
+            0,
+            true,
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private static function day(int $number, ShownDay $day, SitePage $page): array
+    {
+        $longest = $day->longest();
+
+        return [
+            'number' => $number,
+            'day' => $day->day->asString(),
+            'title' => $day->title(),
+            'note' => $page->withNotes ? $day->note->orNull() : null,
+            'sport' => $longest?->sport,
+            'distanceMeters' => $day->distanceMeters(),
+            'durationSeconds' => $day->durationSeconds(),
+            'elevationGainMeters' => $day->elevationGainMeters(),
+            'activities' => array_map(static fn (ShownActivity $shown): array => [
+                'sport' => $shown->activity->sport,
+                'name' => $shown->activity->name,
+                'distanceMeters' => $shown->activity->distanceMeters,
+                'durationSeconds' => $shown->activity->durationSeconds,
+                'route' => $shown->activity->route,
+                'heights' => $shown->heights,
+            ], $day->activities),
+            'weather' => $longest?->weather === null ? null : self::weather($longest->weather),
+            'towns' => array_map(SiteParts::town(...), $day->towns()),
+            'summits' => array_map(SiteParts::summit(...), $day->summits()),
+            'photos' => array_map(
+                static fn (ShownPhoto $photo): array => SiteParts::photo($photo, $page),
+                $day->photos,
+            ),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function weather(Weather $weather): array
+    {
+        return [
+            'temperatureCelsius' => $weather->temperatureCelsius,
+            'lowestCelsius' => $weather->lowestCelsius,
+            'highestCelsius' => $weather->highestCelsius,
+            'sky' => $weather->sky->value,
+            'daylight' => $weather->daylight,
+            'windMetersPerSecond' => $weather->windMetersPerSecond,
+            'gustsMetersPerSecond' => $weather->gustsMetersPerSecond,
+            'windDirectionDegrees' => $weather->windDirectionDegrees,
+        ];
+    }
+
+    /**
+     * @param list<ShownDay> $days
+     * @return list<list<array{float, float}>> of all its activities
+     */
+    private static function routes(array $days): array
+    {
+        $lines = [];
+        foreach ($days as $day) {
+            foreach ($day->activities as $shown) {
+                $lines = [...$lines, ...array_map(EncodedLine::read(...), $shown->activity->route)];
+            }
+        }
+
+        return $lines;
+    }
+}

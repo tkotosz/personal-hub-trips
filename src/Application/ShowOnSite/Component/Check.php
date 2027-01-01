@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\ShowOnSite\Component;
+
+use App\Application\FindAdventure;
+use App\Application\ShowOnSite\Data\AdventureToShow;
+use App\Application\ShowOnSite\Data\Checked;
+use App\Application\ShowOnSite\Data\NamedSource;
+use App\Domain\AdventureId;
+use App\Domain\InvalidValue;
+use App\Domain\NoSuchAdventure;
+use App\Domain\Site;
+use App\Domain\SitePages;
+use App\Domain\Slug;
+use App\Domain\TrailSource;
+use App\Domain\Trip;
+use Psr\Clock\ClockInterface;
+
+/** Before any service is asked: whether it can be on the site, at this address, and who made the trail. */
+final readonly class Check
+{
+    public function __construct(
+        private Site $site,
+        private FindAdventure $find,
+        private SitePages $pages,
+        private ClockInterface $clock,
+    ) {
+    }
+
+    public function __invoke(AdventureToShow $command): Checked|InvalidValue|NoSuchAdventure
+    {
+        if (!$this->site->isThere()) {
+            return new InvalidValue('id', 'NO_SITE', 'This hub has no public site: SITE_BASE_URL is not set.');
+        }
+        $adventure = $this->find->by($command->id);
+        if ($adventure instanceof NoSuchAdventure) {
+            return $adventure;
+        }
+        $slug = $command->slug === null ? null : Slug::from($command->slug);
+        if ($slug instanceof InvalidValue) {
+            return $slug;
+        }
+        $id = AdventureId::of($adventure);
+        $source = $id->isTrail ? $this->sourceOf($id, $command->source) : null;
+        if ($source instanceof InvalidValue) {
+            return $source;
+        }
+        // of a trail its way is there also while nothing was done of it
+        $first = $adventure instanceof Trip ? $adventure->period->first() : null;
+        if ($first?->isLongOver($adventure->zone, $this->clock->now()) === false) {
+            return PutOn::nothing();
+        }
+
+        return $slug === null || $this->pages->isFree($slug, $id)
+            ? new Checked($id, $slug, $command->withNotes, $source)
+            : PutOn::taken();
+    }
+
+    private function sourceOf(AdventureId $trail, ?NamedSource $named): TrailSource|InvalidValue
+    {
+        return $named === null
+            ? $this->pages->sourceOf($trail) ?? new InvalidValue(
+                'source',
+                'SOURCE_NEEDED',
+                'A trail is on the site only with the one who made it named: their name and their website.',
+            )
+            : TrailSource::from($named->name, $named->url);
+    }
+}

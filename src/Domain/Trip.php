@@ -90,6 +90,18 @@ final readonly class Trip
         return $this->with(days: [...$this->days, $day->day->asString() => $day]);
     }
 
+    /** The photos its page shows now are the owner's choice from now on; those of a day it no longer has are not. */
+    public function withPhotosSettled(): self
+    {
+        $trip = $this;
+        foreach ($this->period->days as $day) {
+            $decided = $this->day($day);
+            $trip = $decided->photos === null ? $trip : $trip->withDay($decided->showing($decided->photos->settled()));
+        }
+
+        return $trip;
+    }
+
     public function captioned(HubId $photo, Words $caption): self
     {
         $captions = $this->captions;

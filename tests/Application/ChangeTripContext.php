@@ -12,6 +12,7 @@ use App\Application\LeaveOutActivity\Data\ActivityToLeaveOut;
 use App\Application\LeaveOutActivity\LeaveOutActivity;
 use App\Application\RemoveTrip\Data\TripToRemove;
 use App\Application\RemoveTrip\RemoveTrip;
+use App\Domain\Trip;
 use App\Infrastructure\InMemory\InMemoryActivities;
 use Behat\Behat\Context\Context;
 use Behat\Step\Then;
@@ -123,7 +124,10 @@ final class ChangeTripContext implements Context
 
     private function change(TripChange $change): void
     {
-        $this->last->value = $this->pipelines->run(ChangeTrip::class, $change);
+        $changed = $this->pipelines->run(ChangeTrip::class, $change);
+        $this->last->value = $changed;
+        // its days may be others now
+        $this->open->trip = $changed instanceof Trip ? $changed : $this->open->trip;
     }
 
     private function changeDay(DayChange $change): void

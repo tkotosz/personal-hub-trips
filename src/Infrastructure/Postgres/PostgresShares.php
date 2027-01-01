@@ -81,23 +81,6 @@ final readonly class PostgresShares implements Shares
         );
     }
 
-    public function nextToRenew(DateTimeImmutable $before, DateTimeImmutable $now): ?Share
-    {
-        $share = $this->read(
-            'WHERE copied_state IS DISTINCT FROM state OR copied_at < :before'
-            . ' ORDER BY tried_at NULLS FIRST, shared_at LIMIT 1',
-            ['before' => Times::write($before)],
-        )[0] ?? null;
-        if ($share !== null) {
-            $this->database->run(
-                'UPDATE trip_shares SET tried_at = :now WHERE trip = :trip',
-                ['now' => Times::write($now), 'trip' => $share->trip->asString()],
-            );
-        }
-
-        return $share;
-    }
-
     public function contentAt(ShareAddress $address): ?string
     {
         return $this->rowAt('content', $address)?->textOrNull('content');

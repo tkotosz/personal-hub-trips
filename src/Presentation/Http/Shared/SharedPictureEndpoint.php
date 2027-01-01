@@ -17,7 +17,7 @@ use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\NotAccepted;
 use Turnout\Pipeline\Pipeline;
 
-/** GET /trip/{address}/photos/{name}: a photo of a shared trip, large. The other route that is reached from outside. */
+/** GET /trip/{address}/photos/{name}: a photo of a shared trip, large. It is reached from outside. */
 final readonly class SharedPictureEndpoint
 {
     public function __construct(private Respond $respond, private GuestAnswer $answer)

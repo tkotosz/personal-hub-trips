@@ -7,15 +7,21 @@ namespace App\Tests;
 use App\Domain\Activities;
 use App\Domain\Files;
 use App\Domain\Photos;
+use App\Domain\PublicPages;
 use App\Domain\Recordings;
+use App\Domain\Renewals;
 use App\Domain\Shares;
+use App\Domain\Site;
+use App\Domain\SitePages;
 use App\Domain\Trails;
 use App\Domain\Trips;
 use App\Infrastructure\InMemory\InMemoryActivities;
 use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Infrastructure\InMemory\InMemoryRecordings;
+use App\Infrastructure\InMemory\InMemoryRenewals;
 use App\Infrastructure\InMemory\InMemoryShares;
+use App\Infrastructure\InMemory\InMemorySite;
 use App\Infrastructure\InMemory\InMemoryTrails;
 use App\Infrastructure\InMemory\InMemoryTrips;
 use App\Tests\Support\TestClock;
@@ -52,13 +58,18 @@ final class TestContainer
         $activities = new InMemoryActivities();
         $photos = new InMemoryPhotos();
         $shares = new InMemoryShares();
+        $site = new InMemorySite();
         $files = new InMemoryFiles();
         $clock = new TestClock();
 
         return Kernel::boot(dirname(__DIR__), [
-            Trips::class => new InMemoryTrips($shares),
-            Trails::class => new InMemoryTrails(),
+            Trips::class => new InMemoryTrips($shares, $site),
+            Trails::class => new InMemoryTrails($site),
             Shares::class => $shares,
+            SitePages::class => $site,
+            PublicPages::class => $site,
+            Renewals::class => new InMemoryRenewals($shares, $site),
+            Site::class => new Site('https://example.org'),
             InMemoryFiles::class => $files,
             Files::class => $files,
             Recordings::class => new InMemoryRecordings(),
@@ -84,6 +95,7 @@ final class TestContainer
         $pdo->exec('CREATE TABLE trips (id TEXT)');
         $pdo->exec('CREATE TABLE trails (id TEXT)');
         $pdo->exec('CREATE TABLE trip_shares (trip TEXT)');
+        $pdo->exec('CREATE TABLE site_pages (is_on INTEGER)');
         $pdo->exec('CREATE TABLE recordings (activity TEXT)');
 
         return $pdo;

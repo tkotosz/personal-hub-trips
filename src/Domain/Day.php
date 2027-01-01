@@ -12,6 +12,9 @@ use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 /** A day of the calendar. */
 final readonly class Day
 {
+    /** How long after the end of something the owner's site may say it. */
+    public const int SECONDS_LATER = 86_400;
+
     private function __construct(private string $day)
     {
     }
@@ -59,6 +62,12 @@ final readonly class Day
         $noon = new SafeDateTimeImmutable("$this->day 12:00", new DateTimeZone('UTC'));
 
         return new self($noon->modify('+1 day')->format('Y-m-d'));
+    }
+
+    /** Whether it was over for 24 hours, by the clocks there: until then the owner's site says nothing of it. */
+    public function isLongOver(TimeZone $zone, DateTimeImmutable $now): bool
+    {
+        return $now->getTimestamp() - $this->in($zone)->to->getTimestamp() >= self::SECONDS_LATER;
     }
 
     /** From its midnight to the next one, by the clocks there: 23 or 25 hours when they change. */

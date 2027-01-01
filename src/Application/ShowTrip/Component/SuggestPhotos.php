@@ -48,6 +48,8 @@ final readonly class SuggestPhotos
             return $trip;
         });
 
-        return $trip instanceof Trip ? new CountedTrip($trip, $counted->photos, $counted->share) : $trip;
+        return $trip instanceof Trip
+            ? new CountedTrip($trip, $counted->photos, $counted->share, $counted->site)
+            : $trip;
     }
 }

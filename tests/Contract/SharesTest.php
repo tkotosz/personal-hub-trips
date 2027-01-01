@@ -120,39 +120,6 @@ final class SharesTest extends TestCase
         self::assertNull($shares->contentAt($new->address));
     }
 
-    /** @param Closure(): array{Shares, Trips} $stores */
-    #[DataProvider('stores')]
-    public function testWhatIsToBeRenewed(Closure $stores): void
-    {
-        [$shares, $trips] = $stores();
-        $noon = new DateTimeImmutable(self::NOON);
-        $next = static fn (int $hours): string => $shares->nextToRenew(
-            $noon->modify(($hours - 1) . ' hours'),
-            $noon->modify("$hours hours"),
-        )?->trip->asString() ?? '';
-        self::assertSame('', $next(0));
-        [$one, $two] = [self::trip($trips), self::trip($trips)];
-        $share = self::share($shares, $one);
-        $shares->publish($share, self::page('one'), $noon);
-        self::assertSame('', $next(1), 'an hour old is not older than an hour');
-
-        $trips->change($one->id, static fn (Trip $trip): Trip => $trip->told(Words::fromTrusted('Sun')));
-        self::assertSame($one->id->asString(), $next(1), 'the trip changed');
-        self::share($shares, $two);
-        self::assertSame($two->id->asString(), $next(1), 'one never tried goes before one tried again');
-        self::assertSame($one->id->asString(), $next(2), 'one that could not be renewed holds up no other');
-        self::assertSame($two->id->asString(), $next(3));
-
-        self::assertNotNull($shares->contentAt($share->address), 'the old copy is seen until the new one is there');
-        foreach ([$one, $two] as $trip) {
-            $now = $shares->of($trip->id);
-            self::assertNotNull($now);
-            $shares->publish($now, self::page('new'), $noon);
-        }
-        self::assertSame('', $next(1));
-        self::assertNotSame('', $next(2), 'more than an hour old');
-    }
-
     public function testAnAddressCanNotBeGuessed(): void
     {
         $shares = new InMemoryShares();

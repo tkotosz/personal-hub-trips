@@ -46,30 +46,53 @@ final class DrawnWayTest extends TestCase
 
     public function testALineOverTheSeaIsAFerry(): void
     {
-        $sea = array_map(
-            static fn (array $point): array => [$point[0], $point[1], 0.0],
-            self::points(3.1, 5.0, 0.1),
-        );
-
-        $way = self::way([...self::points(0.0, 3.0), ...$sea, ...self::points(5.1, 6.1)]);
+        $way = self::way([
+            ...self::points(0.0, 3.0, 0.02),
+            ...self::points(3.1, 5.0, 0.1, 0.0),
+            ...self::points(5.1, 6.1, 0.02),
+        ]);
 
         // the steps down to the water and up again are on land
         self::assertEqualsWithDelta(3000 + 1000 + 200, $way->meters, 2);
     }
 
-    public function testARoadAlongTheSeaIsNone(): void
+    public function testAShortRoadAtTheHeightOfTheSeaIsNone(): void
     {
-        $road = array_map(
-            static fn (array $point, int $i): array => [$point[0], $point[1], in_array($i, [4, 5], true) ? 0.0 : 50.0],
-            self::points(0.0, 1.0, 0.1),
-            range(0, 10),
-        );
-        $track = array_map(
-            static fn (array $point): array => [$point[0], $point[1], 0.0],
-            self::points(1.05, 2.0, 0.05),
-        );
+        $way = self::way([
+            ...self::points(0.0, 1.0, 0.02),
+            ...self::points(1.1, 2.0, 0.1, 0.0),
+            ...self::points(2.1, 3.0, 0.02),
+        ]);
 
-        self::assertEqualsWithDelta(2000, self::way([...$road, ...$track])->meters, 2);
+        self::assertEqualsWithDelta(3000, $way->meters, 2);
+    }
+
+    /** @return iterable<string, array{list<array{float, float, float}>, float}> */
+    public static function flatLand(): iterable
+    {
+        $points = [];
+        for ($i = 0, $km = 0.0; $km < 70.0; $i++, $km += 0.03 + 0.016 * ($i % 6)) {
+            $points[] = [...InventedTrail::at($km), (float) ($i % 13 === 0)];
+        }
+
+        yield 'a point every 80 meters, all at the height of the sea' => [self::points(0.0, 20.0, 0.08, 0.0), 20_000];
+        yield 'points at all distances, a few of them a meter higher' => [$points, 70_000];
+        yield 'some of it at the height of the sea' => [
+            [...self::points(0.0, 10.0, 0.08), ...self::points(10.08, 20.0, 0.08, 0.0)],
+            20_000,
+        ];
+    }
+
+    /** @param list<array{float, float, float}> $points */
+    #[DataProvider('flatLand')]
+    public function testARideOnFlatLandByTheSeaIsNoFerry(array $points, float $meters): void
+    {
+        self::assertEqualsWithDelta($meters, self::way($points)->meters, 100);
+    }
+
+    public function testAFileWithFewPointsHasNoFerryBetweenEachTwo(): void
+    {
+        self::assertEqualsWithDelta(33_000, self::way(self::points(0.0, 33.0, 1.1))->meters, 10);
     }
 
     public function testSmallRisesAreNone(): void
@@ -119,11 +142,11 @@ final class DrawnWayTest extends TestCase
         return $way;
     }
 
-    /** @return list<array{float, float, float}> at a height of 50 meters */
-    private static function points(float $from, float $to, float $step = 0.5): array
+    /** @return list<array{float, float, float}> */
+    private static function points(float $from, float $to, float $step = 0.5, float $height = 50.0): array
     {
         return array_map(
-            static fn (int $i): array => [...InventedTrail::at($from + $i * $step), 50.0],
+            static fn (int $i): array => [...InventedTrail::at($from + $i * $step), $height],
             range(0, (int) round(($to - $from) / $step)),
         );
     }

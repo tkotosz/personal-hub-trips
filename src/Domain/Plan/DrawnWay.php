@@ -13,10 +13,17 @@ final readonly class DrawnWay
 {
     public const int MOST_POINTS = 600;
 
-    /** Of a ride, two points in a row are never farther apart. */
-    private const float JUMP_METERS = 1000.0;
-    /** What draws a route over the sea gives it a point about every 100 meters, each at height 0. */
+    /** A ferry is longer than that. */
+    private const float FERRY_METERS = 1000.0;
+    /** Without points on its way, it is a step that is so many times as long as most of the others, or this long. */
+    private const float TIMES_AS_LONG = 5.0;
+    private const float LONGEST_STEP_METERS = 10_000.0;
+    /**
+     * What draws a route over the sea gives it a point about every 100 meters, each at height 0. So has a road on flat
+     * land, but there the points are no closer elsewhere.
+     */
     private const array AT_SEA_METERS = [60.0, 101.0];
+    private const float TIMES_AS_LONG_AT_SEA = 1.5;
     /** A rise that is lower is none: heights go up and down a little on flat ground. */
     private const float RISE_METERS = 5.0;
     /** Farther up or down than any place on earth. */
@@ -83,21 +90,36 @@ final readonly class DrawnWay
      */
     private static function ferries(array $way): array
     {
-        $isJump = $isAtSea = [];
+        $steps = $onLand = [];
         for ($i = 0, $last = count($way) - 1; $i < $last; $i++) {
-            $meters = $way[$i][0]->metersTo($way[$i + 1][0]);
-            $isJump[] = $meters > self::JUMP_METERS;
-            $isAtSea[] = $meters > self::AT_SEA_METERS[0] && $meters < self::AT_SEA_METERS[1]
+            $steps[$i] = $way[$i][0]->metersTo($way[$i + 1][0]);
+            $isAtSea = $steps[$i] > self::AT_SEA_METERS[0] && $steps[$i] < self::AT_SEA_METERS[1]
                 && $way[$i][1] === 0.0 && $way[$i + 1][1] === 0.0;
+            if (!$isAtSea) {
+                $onLand[$i] = $steps[$i];
+            }
+        }
+        $sorted = $onLand;
+        sort($sorted);
+        // the one in the middle; without any, nothing says what is a ferry
+        $usual = $sorted[intdiv(count($sorted), 2)] ?? INF;
+        $jump = max(self::FERRY_METERS, min(self::TIMES_AS_LONG * $usual, self::LONGEST_STEP_METERS));
+
+        $isFerry = [];
+        [$from, $atSea] = [0, 0.0];
+        foreach ($steps as $i => $meters) {
+            $isFerry[$i] = $meters > $jump;
+            if (isset($onLand[$i]) || $meters < self::TIMES_AS_LONG_AT_SEA * $usual) {
+                [$from, $atSea] = [$i + 1, 0.0];
+                continue;
+            }
+            $atSea += $meters;
+            for (; $atSea > self::FERRY_METERS && $from <= $i; $from++) {
+                $isFerry[$from] = true;
+            }
         }
 
-        return array_map(
-            // one such step alone can be a road along the sea
-            static fn (bool $isJump, int $i): bool => $isJump
-                || ($isAtSea[$i] && (($isAtSea[$i - 1] ?? false) || ($isAtSea[$i + 1] ?? false))),
-            $isJump,
-            array_keys($isJump),
-        );
+        return array_values($isFerry);
     }
 
     /**

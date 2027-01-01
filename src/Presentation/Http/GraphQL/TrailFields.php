@@ -13,6 +13,7 @@ use App\Application\ShowTrip\ReadModel\ShownActivity;
 use App\Application\ShowTrip\ReadModel\ShownPhoto;
 use App\Domain\Day;
 use App\Domain\EncodedLine;
+use App\Domain\Plan\PlannedTrip;
 use App\Domain\StageProgress;
 use App\Domain\TrailLine;
 use App\Domain\TrailStamp;
@@ -44,6 +45,7 @@ final readonly class TrailFields
             'cover' => $listed->cover === null ? null : TripFields::pictures($listed->cover),
             'isShared' => $listed->isShared,
             'isOnSite' => $listed->isOnSite,
+            'isPlanned' => $listed->isPlanned,
         ];
     }
 
@@ -77,6 +79,13 @@ final readonly class TrailFields
                 static fn (ShownOuting $outing): array => self::outing($outing, $line),
                 $shown->outings,
             ),
+            'planned' => array_map(static fn (PlannedTrip $trip): array => [
+                'tripId' => $trip->id->asString(),
+                'name' => $trip->name->asString(),
+                'from' => $trip->period->first()->asString(),
+                'to' => $trip->period->last()->asString(),
+                'stages' => $trip->head->fields['stages'] ?? [],
+            ], $shown->planned),
             'asked' => array_map(static fn (OnTrail $asked): array => [
                 'id' => $asked->activity->id->asString(),
                 'sport' => $asked->activity->sport,
@@ -135,6 +144,7 @@ final readonly class TrailFields
             ], $outing->photos),
             'photoCount' => $outing->photoCount,
             'arePhotosChosen' => $outing->arePhotosChosen,
+            'tripId' => $outing->trip?->asString(),
         ];
     }
 }

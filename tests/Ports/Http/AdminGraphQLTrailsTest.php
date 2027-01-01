@@ -37,7 +37,10 @@ use App\Domain\InvalidValue;
 use App\Domain\Name;
 use App\Domain\NoSuchTrail;
 use App\Domain\Passage;
+use App\Domain\Period;
 use App\Domain\Photo;
+use App\Domain\Plan\PlanHead;
+use App\Domain\Plan\PlannedTrip;
 use App\Domain\Position;
 use App\Domain\SummitReached;
 use App\Domain\TimeZone;
@@ -76,7 +79,7 @@ final class AdminGraphQLTrailsTest extends TestCase
         . ' stamps { name latitude longitude stage alongMeters stampedOn }'
         . ' outings { activity { id name startedAt route heights } day note stages onTrailMeters towns { name }'
         . ' summits { name } photos { photo { id caption position { latitude longitude } } stage alongMeters }'
-        . ' photoCount arePhotosChosen }'
+        . ' photoCount arePhotosChosen tripId } planned { tripId name from to stages }'
         . ' asked { id sport name day startedAt distanceMeters route share onTrailMeters stages isLikely }'
         . ' declined { id sport name startedAt distanceMeters } } }';
 
@@ -92,6 +95,7 @@ final class AdminGraphQLTrailsTest extends TestCase
             self::photo(),
             true,
             true,
+            true,
         );
         $trail = new ListedAdventure(
             Uuid::fromTrusted(self::ID),
@@ -101,6 +105,7 @@ final class AdminGraphQLTrailsTest extends TestCase
             null,
             AdventureState::Planned,
             null,
+            false,
             false,
             false,
         );
@@ -116,6 +121,7 @@ final class AdminGraphQLTrailsTest extends TestCase
                 'cover' => ['id' => 'p1', 'thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
                 'isShared' => true,
                 'isOnSite' => true,
+                'isPlanned' => true,
             ],
             [
                 'id' => self::ID,
@@ -133,10 +139,11 @@ final class AdminGraphQLTrailsTest extends TestCase
                 'cover' => null,
                 'isShared' => false,
                 'isOnSite' => false,
+                'isPlanned' => false,
             ],
         ]]], self::ask(
             '{ adventures { id name trail { kind distanceMeters doneMeters stageCount doneStageCount } from to state'
-            . ' cover { id thumbnail large { id } } isShared isOnSite } }',
+            . ' cover { id thumbnail large { id } } isShared isOnSite isPlanned } }',
             [ShowAdventures::class => StandIn::giving(new ListedAdventures([$trip, $trail]))],
         ));
     }
@@ -231,6 +238,14 @@ final class AdminGraphQLTrailsTest extends TestCase
                 ],
                 'photoCount' => 9,
                 'arePhotosChosen' => true,
+                'tripId' => '0198c2a0-0000-4000-8000-000000000009',
+            ]],
+            'planned' => [[
+                'tripId' => '0198c2a0-0000-4000-8000-000000000008',
+                'name' => 'Autumn walk',
+                'from' => '2026-09-10',
+                'to' => '2026-09-11',
+                'stages' => [6, 7],
             ]],
             'asked' => [[
                 'id' => 'a2',
@@ -451,10 +466,19 @@ final class AdminGraphQLTrailsTest extends TestCase
                 [new TrailPhoto(self::photo(), $place, 3), new TrailPhoto(self::photo(), null, null)],
                 9,
                 true,
+                Uuid::fromTrusted('0198c2a0-0000-4000-8000-000000000009'),
             )],
             [new OnTrail(self::activity('a2'), self::passage())],
             [self::activity('a3')],
             self::photo(),
+            planned: [new PlannedTrip(
+                Uuid::fromTrusted('0198c2a0-0000-4000-8000-000000000008'),
+                Name::fromTrusted('Autumn walk'),
+                Period::fromTrusted(Day::fromTrusted('2026-09-10'), Day::fromTrusted('2026-09-11')),
+                TimeZone::fromTrusted('Europe/London'),
+                PlanHead::fromStore(['stages' => [6, 7]]),
+                [],
+            )],
         );
     }
 

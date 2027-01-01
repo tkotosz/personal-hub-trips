@@ -8,6 +8,7 @@ use App\Application\ShowTrail\Data\OnTrail;
 use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\Photo;
+use App\Domain\Plan\PlannedTrip;
 use App\Domain\SitePage;
 use App\Domain\Trail;
 use App\Domain\TrailLine;
@@ -23,6 +24,7 @@ final readonly class ShownTrail
      * @param list<Activity> $declined those the owner said no to
      * @param ?SitePage $site as it was before the trail was read; null when it is not on the owner's site
      * @param ?TrailSource $siteSource who made it, as last named for the site; null when never named
+     * @param list<PlannedTrip> $planned the outings that are planned on it and not over yet, the next one first
      */
     public function __construct(
         public Trail $trail,
@@ -34,6 +36,7 @@ final readonly class ShownTrail
         public ?Photo $cover,
         public ?SitePage $site = null,
         public ?TrailSource $siteSource = null,
+        public array $planned = [],
     ) {
     }
 

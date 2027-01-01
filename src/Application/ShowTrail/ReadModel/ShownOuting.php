@@ -7,6 +7,7 @@ namespace App\Application\ShowTrail\ReadModel;
 use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\Passage;
+use App\Domain\Uuid;
 use App\Domain\Words;
 
 /** An activity that is part of a trail, as the trail's page shows it. */
@@ -17,6 +18,7 @@ final readonly class ShownOuting
      * @param list<int> $stages the numbers of those it was on
      * @param list<TrailPhoto> $photos in the order they were taken
      * @param int $photoCount all that were taken on it
+     * @param ?Uuid $trip the planned one it was done on
      */
     public function __construct(
         public Activity $activity,
@@ -27,6 +29,7 @@ final readonly class ShownOuting
         public array $photos,
         public int $photoCount,
         public bool $arePhotosChosen,
+        public ?Uuid $trip = null,
     ) {
     }
 }

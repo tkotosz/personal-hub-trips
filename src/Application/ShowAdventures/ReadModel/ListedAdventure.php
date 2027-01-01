@@ -27,6 +27,7 @@ final readonly class ListedAdventure
         public ?Photo $cover,
         public bool $isShared,
         public bool $isOnSite,
+        public bool $isPlanned,
     ) {
     }
 }

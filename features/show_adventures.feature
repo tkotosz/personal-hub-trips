@@ -20,6 +20,15 @@ Feature: The list of adventures
       | Summer       | 2026-06-10 | 2026-06-15 | ongoing  |
       | Silver Coast | 2026-05-01 | 2026-05-03 | finished |
 
+  Scenario: Which of them have a plan
+    Given the trip "Silver Coast" from 2026-05-01 to 2026-05-03 in "Europe/London"
+    And the trip "Autumn" from 2026-09-01 to 2026-09-03 in "Europe/London"
+    And this is planned for the trip:
+      | sleep | "Tent" |
+    When the owner opens the list of adventures
+    Then "Autumn" has a plan
+    And "Silver Coast" has no plan
+
   Scenario: Trails by what was done of them
     Given the trip "Silver Coast" from 2026-05-01 to 2026-05-03 in "Europe/London"
     And the trail "Silver Way" on foot, with the stages:

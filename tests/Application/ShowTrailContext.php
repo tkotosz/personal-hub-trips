@@ -9,11 +9,14 @@ use App\Application\ShowTrail\ReadModel\ShownOuting;
 use App\Application\ShowTrail\ReadModel\TrailPhoto;
 use App\Domain\Activity;
 use App\Domain\NoSuchTrail;
+use App\Domain\Plan\PlannedTrip;
 use App\Domain\StageProgress;
 use App\Domain\SummitReached;
 use App\Domain\TownReached;
 use App\Domain\TrailStamp;
+use App\Domain\Trips;
 use Behat\Behat\Context\Context;
+use Behat\Gherkin\Node\TableNode;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -112,6 +115,31 @@ final class ShowTrailContext implements Context
             static fn (ShownOuting $outing): string => $outing->activity->name,
             $this->open->page()->outings,
         )), $names);
+    }
+
+    #[Then('these outings are planned:')]
+    public function theseArePlanned(TableNode $expected): void
+    {
+        Assert::same(array_map(static fn (PlannedTrip $trip): array => [
+            'name' => $trip->name->asString(),
+            'from' => $trip->period->first()->asString(),
+            'to' => $trip->period->last()->asString(),
+            'stages' => implode(', ', $trip->head->fields['stages'] ?? []),
+        ], $this->open->page()->planned), $expected->getHash());
+    }
+
+    #[Then('no outings are planned')]
+    public function noneArePlanned(): void
+    {
+        Assert::same($this->open->page()->planned, []);
+    }
+
+    #[Then('/^"([^"]+)" was done on the trip "([^"]+)"$/')]
+    public function itWasDoneOnTheTrip(string $name, string $trip, Trips $trips): void
+    {
+        $id = $this->open->outing($name)->trip;
+        Assert::notNull($id);
+        Assert::same($trips->of($id)?->name->asString(), $trip);
     }
 
     #[Then('there are no outings')]

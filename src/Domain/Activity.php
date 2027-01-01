@@ -11,6 +11,8 @@ final readonly class Activity
 {
     /** One that began before is over, also while nobody can say when it ended. */
     private const string LONG_AGO = '-14 days';
+    /** The owner takes photos of it also while they get ready, and once they have arrived. */
+    private const string AROUND = '30 minutes';
 
     /**
      * @param list<string> $route encoded lines (`EncodedLine`)
@@ -52,10 +54,21 @@ final readonly class Activity
         return $this->startedAt <= $now->modify(self::LONG_AGO);
     }
 
-    /** From its start to its end. */
+    /** From its start, as long as it took without its pauses. */
     public function span(): Span
     {
         return new Span($this->startedAt, $this->startedAt->modify('+' . ($this->durationSeconds + 1) . ' seconds'));
+    }
+
+    /** When a photo was taken that the owner may choose for it: until it ended, where that is known, and around it. */
+    public function spanOfChoice(): Span
+    {
+        $span = $this->span();
+
+        return new Span(
+            $span->from->modify('-' . self::AROUND),
+            max($span->to, $this->endedAt ?? $span->to)->modify('+' . self::AROUND),
+        );
     }
 
     /**

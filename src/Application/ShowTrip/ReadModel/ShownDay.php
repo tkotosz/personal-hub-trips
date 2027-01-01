@@ -106,6 +106,25 @@ final readonly class ShownDay
         return ShownActivity::lossOf($this->activities);
     }
 
+    /**
+     * How far along the day's way a photo was taken, all its activities one after the other, in whole meters.
+     *
+     * @return ?float null where nobody knows, also when it was on the way of an activity that is not shown
+     */
+    public function alongMeters(ShownPhoto $photo): ?float
+    {
+        $before = 0.0;
+        foreach ($this->activities as $shown) {
+            $meters = $shown->activity->distanceMeters;
+            if ($photo->onWay?->activity->equals($shown->activity->id) === true) {
+                return round($before + $photo->onWay->share * $meters);
+            }
+            $before += $meters;
+        }
+
+        return null;
+    }
+
     /** @return list<TownReached> each once, in the order they were reached first */
     public function towns(): array
     {

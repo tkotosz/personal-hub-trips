@@ -66,7 +66,7 @@ type Trip {
   cover: TripPhoto
   days: [TripDay!]!
   distanceMeters: Float!
-  "Elapsed time of its activities."
+  "How long its activities took, without their pauses."
   durationSeconds: Int!
   elevationGainMeters: Float!
   "How far down it went, all its days together. Null while it is not known of one that has a climb."
@@ -135,7 +135,7 @@ type TripDay {
   sport: String
   "All its activities together."
   distanceMeters: Float!
-  "Elapsed time of its activities."
+  "How long its activities took, without their pauses."
   durationSeconds: Int!
   elevationGainMeters: Float!
   "How far down it went, all its activities together. Null while it is not known of one that has a climb, and for a day without any."
@@ -163,7 +163,9 @@ type TripActivity {
   sport: String!
   name: String!
   startedAt: DateTime!
-  "Elapsed time."
+  "When its recording ended, with all pauses. Null while the recording can't be read."
+  endedAt: DateTime
+  "How long it took, without its pauses."
   durationSeconds: Int!
   distanceMeters: Float!
   elevationGainMeters: Float
@@ -171,7 +173,7 @@ type TripActivity {
   elevationLossMeters: Float
   "Lines in Google's encoded polyline format (5 decimals, latitude first). Empty without positions."
   route: [String!]!
-  "Meters above sea level at 100 places, the same distance apart, from its start to its end. Empty when they are not known."
+  "Meters above sea level at places the same distance apart, from its start to its end: 496 of them on a trip of one day, else 100. Empty when they are not known."
   heights: [Int!]!
 }
 
@@ -253,6 +255,11 @@ type TripPhoto {
   caption: String
   "Where it was taken or, when it does not say, where the activity was then. Null when neither is known."
   position: TripPosition
+  """
+  On a trip of one day: how far along that day's way it was taken, in meters, all its activities one after the other. Null where
+  nobody knows, on a longer trip and on a trail.
+  """
+  alongMeters: Float
   "In pixels, as shown (turned upright)."
   width: Int
   height: Int

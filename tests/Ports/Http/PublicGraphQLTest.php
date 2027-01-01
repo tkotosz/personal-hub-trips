@@ -121,6 +121,38 @@ final class PublicGraphQLTest extends TestCase
         self::assertSame(['publicTrip' => [...$loss(null), 'days' => [$loss(null)]]], self::ask($kernel, $query));
     }
 
+    public function testATripOfOneDayTellsItsTimes(): void
+    {
+        $kernel = self::site(InventedSite::trip(1));
+        $query = '{ publicAdventures { heights } publicTrip(slug: "silver-coast") { timeZone cover { takenAt }'
+            . ' days { activities { startedAt endedAt } photos { takenAt alongMeters } } } }';
+        $told = static fn (?array $heights, ?string $zone, array $activity, array $photos): array => [
+            'publicAdventures' => [['heights' => $heights]],
+            'publicTrip' => [
+                'timeZone' => $zone,
+                'cover' => ['takenAt' => null],
+                'days' => [['activities' => [$activity], 'photos' => $photos]],
+            ],
+        ];
+        self::assertEquals($told(
+            array_fill(0, 100, 120),
+            'Europe/London',
+            ['startedAt' => '2026-05-01T07:15Z', 'endedAt' => '2026-05-01T09:15Z'],
+            [
+                ['takenAt' => '2026-05-01T07:15Z', 'alongMeters' => 3000.0],
+                ['takenAt' => '2026-05-01T07:16Z', 'alongMeters' => 3000.0],
+            ],
+        ), self::ask($kernel, $query));
+
+        self::publishOlder($kernel, ['cover' => [[]], 'days' => [['activities' => [[]], 'photos' => [[]]]]]);
+        self::assertSame($told(
+            null,
+            null,
+            ['startedAt' => null, 'endedAt' => null],
+            [['takenAt' => null, 'alongMeters' => null]],
+        ), self::ask($kernel, $query));
+    }
+
     public function testWhichVideosCanBePlayed(): void
     {
         $kernel = self::site(InventedSite::trip());
@@ -240,7 +272,7 @@ final class PublicGraphQLTest extends TestCase
         // these are numbers and words, which cost nothing
         self::assertEqualsCanonicalizing([
             'PublicTrailProgress.heights', 'PublicStageShare.doneShares', 'PublicActivity.route',
-            'PublicActivity.heights', 'PublicTrailStage.heights', 'PublicOuting.stages',
+            'PublicActivity.heights', 'PublicTrailStage.heights', 'PublicOuting.stages', 'PublicAdventure.heights',
         ], $schema->listsWithoutASize());
     }
 

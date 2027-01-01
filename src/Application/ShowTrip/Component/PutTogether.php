@@ -49,6 +49,7 @@ final readonly class PutTogether
                 $trip->caption($photo->id),
                 $photo->place($recordings),
                 $photo->placedBy($recordings),
+                $trip->isOneDay() ? $photo->onWay($recordings) : null,
             );
         }
 
@@ -80,6 +81,7 @@ final readonly class PutTogether
     ): ShownDay {
         $span = $day->in($asked->trip->zone);
         $decided = $asked->trip->day($day);
+        $heights = static fn (Activity $activity): array => $recordings[$activity->id->asString()]->heights ?? [];
 
         return new ShownDay(
             $day,
@@ -89,7 +91,7 @@ final readonly class PutTogether
             array_map(
                 static fn (Activity $activity): ShownActivity => new ShownActivity(
                     $activity,
-                    $recordings[$activity->id->asString()]->heights ?? [],
+                    $asked->trip->isOneDay() ? $heights($activity) : Recording::hundredOf($heights($activity)),
                 ),
                 // an activity is part of the day it started
                 self::startedIn($part, $span->holds(...)),

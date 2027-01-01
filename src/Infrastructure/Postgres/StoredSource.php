@@ -6,6 +6,7 @@ namespace App\Infrastructure\Postgres;
 
 use App\Domain\Activity;
 use App\Domain\HubId;
+use App\Domain\OnWay;
 use App\Domain\Photo;
 use App\Domain\Position;
 use App\Domain\SiteSource;
@@ -50,6 +51,7 @@ final readonly class StoredSource
                 'isVideo' => $photo->isVideo,
                 'position' => $photo->position === null ? null : get_object_vars($photo->position),
                 'placedBy' => ($source->placedBy[$photo->id->asString()] ?? null)?->asString(),
+                'onWay' => self::onWay($source->onWay[$photo->id->asString()] ?? null),
                 'width' => $photo->width,
                 'height' => $photo->height,
                 'file' => $photo->largeFile,
@@ -61,7 +63,7 @@ final readonly class StoredSource
     public static function read(string $json): SiteSource
     {
         $source = Json::object(json_decode($json, true));
-        $activities = $heights = $photos = $placedBy = [];
+        $activities = $heights = $photos = $placedBy = $onWay = [];
         foreach ($source->list('activities') as $activity) {
             $activities[] = self::activity($activity);
             $heights[$activity->text('id')] = self::heights($activity);
@@ -71,9 +73,21 @@ final readonly class StoredSource
             if ($photo->has('placedBy')) {
                 $placedBy[$photo->text('id')] = HubId::fromTrusted($photo->text('placedBy'));
             }
+            if ($photo->has('onWay')) {
+                $onWay[$photo->text('id')] = new OnWay(
+                    HubId::fromTrusted($photo->in('onWay')->text('activity')),
+                    $photo->in('onWay')->number('share'),
+                );
+            }
         }
 
-        return new SiteSource($activities, $heights, $photos, $placedBy);
+        return new SiteSource($activities, $heights, $photos, $placedBy, $onWay);
+    }
+
+    /** @return ?array{activity: string, share: float} */
+    private static function onWay(?OnWay $onWay): ?array
+    {
+        return $onWay === null ? null : ['activity' => $onWay->activity->asString(), 'share' => $onWay->share];
     }
 
     private static function activity(Json $activity): Activity

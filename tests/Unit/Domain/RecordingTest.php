@@ -23,9 +23,56 @@ final class RecordingTest extends TestCase
             self::point('12:00', 3.0, 0.0),
         ])->heights;
 
-        self::assertCount(Recording::HEIGHTS, $heights);
-        self::assertSame([100, 200, 300, 0], [$heights[0], $heights[33], $heights[66], $heights[99]]);
+        self::assertCount(496, $heights);
+        self::assertSame([100, 200, 300, 0], [$heights[0], $heights[165], $heights[330], $heights[495]]);
         self::assertSame(300, max($heights));
+    }
+
+    public function testAHundredOfTheHeightsAreTheSameDistanceApartToo(): void
+    {
+        $hundred = Recording::hundredOf(range(0, 495));
+
+        self::assertSame(range(0, 495, 5), $hundred);
+        self::assertCount(100, $hundred);
+        self::assertSame($hundred, Recording::hundredOf($hundred), 'what was kept before there were more');
+        self::assertSame([], Recording::hundredOf([]));
+    }
+
+    public function testHowMuchOfTheWayWasDoneAtATime(): void
+    {
+        // out and back, with an hour at the far end
+        $recording = Recording::of([
+            self::point('09:00', 1.0, null),
+            self::point('10:00', 2.0, null),
+            self::point('11:00', 2.0, null),
+            self::point('12:00', 1.0, null),
+        ]);
+        $share = static fn (string $time, ?float $latitude = null): ?float => $recording->shareAt(
+            self::time($time),
+            $latitude === null ? null : Position::fromTrusted($latitude, 20.0),
+        );
+
+        self::assertSame([0.0, 0.25, 0.5, 0.5, 0.75, 1.0], array_map(
+            $share,
+            ['09:00', '09:30', '10:00', '10:40', '11:30', '12:00'],
+        ));
+        self::assertSame(0.75, $share('11:30', 1.5), 'it came by there twice');
+        self::assertSame(0.75, $share('11:30', 50.0), 'the time decides');
+        self::assertSame([null, null], [$share('08:59'), $share('12:01')]);
+        // 222 and 334 meters away
+        self::assertSame([0.0, 1.0], [$share('08:59', 1.002), $share('12:01', 1.002)]);
+        self::assertSame([null, null], [$share('08:59', 1.003), $share('12:01', 1.003)]);
+    }
+
+    public function testWithoutAWayNothingIsAlongIt(): void
+    {
+        $here = Position::fromTrusted(1.0, 20.0);
+
+        self::assertNull(Recording::of([])->shareAt(self::time('09:00'), $here));
+        self::assertNull(Recording::of([
+            self::point('09:00', 1.0, null),
+            self::point('10:00', 1.0, null),
+        ])->shareAt(self::time('09:30'), $here));
     }
 
     public function testWithoutHeightsOrWithoutAWayThereAreNone(): void
@@ -72,8 +119,9 @@ final class RecordingTest extends TestCase
         $places = Recording::of($points)->places;
 
         self::assertCount(500, $places);
-        self::assertSame([$start->getTimestamp(), 0.0, 20.0], $places[0]);
-        self::assertSame([$start->getTimestamp() + 999 * 60, 9.99, 20.0], $places[499]);
+        self::assertSame([$start->getTimestamp(), 0.0, 20.0, 0], $places[0]);
+        // all of the way counts, also that between the places left out: 111.195 km a degree
+        self::assertSame([$start->getTimestamp() + 999 * 60, 9.99, 20.0, 1110837], $places[499]);
     }
 
     public function testItEndsWithTheLastThingRecordedAlsoWhereItIsNotKnownWhere(): void

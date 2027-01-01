@@ -209,6 +209,67 @@ Feature: The page of a trip
       And the photo of "13:00" is not on the map
       And the photo of "10:30" is on the map at 50, 7
 
+  Rule: A trip of one day also tells where along its way a photo was taken
+
+    Background:
+      Given the trip "Up the Hill" from 2026-05-01 to 2026-05-01 in "Europe/London"
+      And these activities:
+        | id   | name       | sport   | started              | minutes | km |
+        | ride | Coast road | cycling | 2026-05-01T08:00:00Z | 120     | 40 |
+        | walk | Hill walk  | hiking  | 2026-05-01T10:30:00Z | 60      | 6  |
+      And "Coast road" went from 10, 20 to 12, 24
+      And "Hill walk" went from 12, 24 to 12.1, 24
+
+    Scenario: The activities of the day are one way
+      Given a photo without a position on 2026-05-01 at 10:00
+      And a photo on 2026-05-01 at 11:40, taken at 12, 24
+      When the owner opens the trip
+      Then the photo of "10:00" was taken after 20 km
+      And the photo of "11:40" was taken after 41 km
+
+    Scenario: The watch was stopped
+      Given a photo on 2026-05-01 at 08:50, taken at 10, 20
+      And a photo on 2026-05-01 at 11:15, taken at 12, 24
+      And a photo on 2026-05-01 at 15:00, taken at 50, 7
+      And a photo without a position on 2026-05-01 at 15:30
+      When the owner opens the trip
+      Then the photo of "08:50" was taken after 0 km
+      And the photo of "11:15" was taken after 40 km
+      And nobody knows how far along the photo of "15:00" was taken
+      And nobody knows how far along the photo of "15:30" was taken
+
+    Scenario: The activity is not part of the trip
+      Given a photo on 2026-05-01 at 10:00, taken at 11, 22
+      When the owner leaves out "Coast road"
+      And the owner opens the trip
+      Then nobody knows how far along the photo of "10:00" was taken
+
+    Scenario: The trip gets a second day
+      Given a photo without a position on 2026-05-01 at 10:00
+      When the owner opens the trip
+      Then "Coast road" is shown with more heights
+      When the owner lets the trip end on 2026-05-02
+      And the owner opens the trip
+      Then nobody knows how far along the photo of "10:00" was taken
+      And "Coast road" is shown with its heights
+
+  Rule: An activity ended when its recording did
+
+    Background:
+      Given these activities:
+        | id   | name       | sport   | started              | minutes | km |
+        | ride | Coast road | cycling | 2026-05-01T09:00:00Z | 120     | 40 |
+      And the recording of "Coast road" goes until "2026-05-01T14:30:00Z"
+
+    Scenario: With its breaks
+      When the owner opens the trip
+      Then "Coast road" ended at "2026-05-01T14:30:00Z"
+
+    Scenario: The recording cannot be read now
+      Given recordings cannot be read
+      When the owner opens the trip
+      Then nobody knows when "Coast road" ended
+
   Rule: What is gone is left out
 
     Scenario: A chosen photo that no longer exists

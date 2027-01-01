@@ -34,7 +34,9 @@ when a release needs a new setting, container or event label, which then changes
   and again in `SiteCopiesTest`. `PostgresPublicPages` reads only `site_pages`, `site_slugs`, `site_pictures`,
   `site_previews` and `site_plans` (a test drops the other tables). Whatever a copy says comes from the days and activities that are
   `isLongOver()`: a number taken from anything else tells where the owner is now. An end that is not known (`Activity::$endedAt`
-  is null) is never taken for an early one. A photo's place comes from
+  is null) is never taken for an early one. Clock times, and how far along the way a photo was taken, are only in the copy
+  of a trip of one day (`Trip::isOneDay()`, never "one day in the copy": a longer trip under way has one too); that of a
+  longer one has no such key. A photo's place comes from
   `SiteSource::placeOf()`: it may be a point on the way of an activity that was taken away.
 - **No trail is on the site without the one who made it named** (`TrailSource`): `showOnSite` refuses it, the table too, and
   `SiteTrailCopy` makes no copy of one. It is kept with the page, also while that is off the site.

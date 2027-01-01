@@ -246,6 +246,39 @@ Feature: A trip on the owner's site
       And the owner puts the trip on the site
       Then visitors see the days "1 Dune walk, 2 Way home" and 20 km
 
+  Rule: Only a trip of one day tells the times of a clock
+
+    Background:
+      Given "Coast road" was recorded until "2026-12-10T14:30:20Z"
+      And the trip "Up the Hill" from 2026-12-10 to 2026-12-10 in "Europe/London"
+      And the owner opened the trip
+
+    Scenario: Once its day has been over for 24 hours
+      Given it is "2026-12-11T23:59:59Z"
+      When the owner puts the trip on the site
+      Then it is refused: "id" is NOTHING_TO_SHOW
+      And visitors find nothing
+      Given it is "2026-12-12T00:00:00Z"
+      When the owner puts the trip on the site
+      Then for visitors the trip is over since 2026-12-10
+      And visitors read that "Coast road" went from "2026-12-10T09:00Z" to "2026-12-10T14:30Z"
+      And visitors read that the photos were taken at "2026-12-10T10:00Z, 2026-12-10T11:00Z"
+
+    Scenario: It gets a second day while other services are down
+      Given the owner puts the trip on the site
+      And the other services are out of reach
+      When the owner lets the trip end on 2026-12-11
+      Then visitors see 2 photos of day 1
+      And visitors read no times
+
+    Scenario: One of two days is over
+      Given the owner lets the trip end on 2026-12-11
+      And it is "2026-12-12T00:00:00Z"
+      When the owner puts the trip on the site
+      Then for visitors the trip goes on
+      And visitors see 2 photos of day 1
+      And visitors read no times
+
   Rule: What the owner takes away is gone at once, also while other services are down
 
     Background:

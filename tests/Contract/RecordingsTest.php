@@ -46,7 +46,7 @@ final class RecordingsTest extends TestCase
         $recordings = $store();
         $recording = Recording::fromStore(
             [100, -3, 250],
-            [[1777626000, 10.5, 20.0], [1777626060, 11.0, -20.12345]],
+            [[1777626000, 10.5, 20.0, 0], [1777626060, 11.0, -20.12345, 55600]],
             new DateTimeImmutable('2026-05-01T12:30:00Z'),
         );
         $empty = Recording::fromStore([], [], null);
@@ -75,8 +75,9 @@ final class RecordingsTest extends TestCase
         $insert = $pdo->prepare('INSERT INTO recordings (activity, version, heights, places) VALUES (?, ?, ?, ?)');
         $insert->execute(['a1', self::activity('a1', 600)->version(), '[]', '[]']);
         $insert->execute(['a2', self::activity('a2', 600)->version(), '[5]', '[[1777626000, 10.5, 20]]']);
+        $insert->execute(['a3', '2: ' . self::activity('a3', 600)->version(), '[5]', '[[1777626000, 10.5, 20]]']);
         $recordings = new PostgresRecordings(new Database($pdo));
-        $activities = [self::activity('a1', 600), self::activity('a2', 600)];
+        $activities = array_map(static fn (string $id): Activity => self::activity($id, 600), ['a1', 'a2', 'a3']);
 
         self::assertSame([], $recordings->of($activities));
 

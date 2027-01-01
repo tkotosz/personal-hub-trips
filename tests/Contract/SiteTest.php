@@ -11,6 +11,7 @@ use App\Domain\Day;
 use App\Domain\DrawnStage;
 use App\Domain\HubId;
 use App\Domain\Name;
+use App\Domain\OnWay;
 use App\Domain\Period;
 use App\Domain\Photo;
 use App\Domain\Position;
@@ -300,6 +301,7 @@ final class SiteTest extends TestCase
         self::assertEquals($source->activities, $asked->activities);
         self::assertSame($source->heights, $asked->heights);
         self::assertEquals($source->placedBy, $asked->placedBy);
+        self::assertEquals($source->onWay, $asked->onWay);
         self::assertEquals(self::withoutThumbnails($source->photos), self::withoutThumbnails($asked->photos));
         self::assertSame('{"content":"without a photo"}', $this->content('silver-coast'));
         self::assertNotNull($this->public->picture($stays));
@@ -772,6 +774,7 @@ final class SiteTest extends TestCase
             ['a1' => [100, 250, 120], 'a2' => []],
             ['p1' => self::photo('p1'), 'p2' => self::photo('p2', isFull: false)],
             ['p1' => HubId::fromTrusted('a1')],
+            ['p1' => new OnWay(HubId::fromTrusted('a1'), 0.375)],
         );
     }
 

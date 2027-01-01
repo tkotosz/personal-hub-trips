@@ -58,6 +58,11 @@ type PublicAdventure {
   ahead: [String!]! @listSize(assumedSize: 60)
   "Null for a trip."
   trail: PublicTrailProgress
+  """
+  Of a trip of one day: meters above sea level at 100 places the same distance apart, from its start to its end. Null for
+  all others, and where they are not known.
+  """
+  heights: [Int!]
 }
 
 "How far a trail is, in short."
@@ -105,11 +110,13 @@ type PublicTrip {
   from: String!
   "Null while it goes on: then only days that are over are here."
   to: String
+  "Of a trip of one day: the one its times are in, such as Europe/London. Null for a longer one, which tells no times."
+  timeZone: String
   cover: PublicPhoto
   "A picture of its cover for link previews: a JPEG of 1200 × 630, below 300 KB. Null while there is no cover, or it is not made yet."
   preview: String
   distanceMeters: Float!
-  "Elapsed time of its activities."
+  "How long its activities took, without their pauses."
   durationSeconds: Int!
   elevationGainMeters: Float!
   "How far down it went. Null where it is not known."
@@ -145,11 +152,16 @@ type PublicTripDay {
 type PublicActivity {
   sport: String!
   name: String!
+  "On a trip of one day, to the minute, such as 2026-05-01T07:15Z. Null on a longer one."
+  startedAt: String
+  "When it ended, with all pauses. On a trip of one day, to the minute. Null on a longer one, and where it is not known."
+  endedAt: String
   distanceMeters: Float!
+  "How long it took, without its pauses."
   durationSeconds: Int!
   "Lines in Google's encoded polyline format (5 decimals, latitude first)."
   route: [String!]!
-  "Meters above sea level at 100 places, the same distance apart. Empty when they are not known."
+  "Meters above sea level at places the same distance apart: 496 of them on a trip of one day, else 100. Empty when they are not known."
   heights: [Int!]!
 }
 
@@ -205,6 +217,10 @@ type PublicPhoto {
   isVideo: Boolean!
   "Whether a video can be played: an MP4 at the address of its picture, with /clip in place of /small. False until it is made, and for a photo."
   hasClip: Boolean!
+  "On a trip of one day, to the minute. Null on a longer one and on a trail."
+  takenAt: String
+  "On a trip of one day: how far along that day's way it was taken, in meters. Null where nobody knows, on a longer trip and on a trail."
+  alongMeters: Float
   caption: String
   position: PublicPosition
   picture: PublicPicture!

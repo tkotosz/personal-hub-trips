@@ -60,10 +60,16 @@ far it is, what was done and what is ahead.
 - **Clips** of the videos among them are asked for in the same step. See "Videos".
 - **A photo without a position** is put where the activity was at that time. Outside an activity it is in the day, but
   not on the map. One that no longer exists is left out.
-- **The heights** of an activity (100 places, the same distance apart), its places by time and when it ended are read from
-  its recording once and kept, until the activity has another recording, or a release keeps something else of
+- **The heights** of an activity (496 places, the same distance apart; a trip of more than one day shows each fifth of them,
+  100), its places by time, how far along each is, and when it ended are read from its recording once and kept, until the activity has another recording, or a release keeps something else of
   it (`PostgresRecordings::FORMAT`). While a recording cannot be read, nothing is kept, and the trip is shown without its
   heights.
+- **A trip of one day** (`Trip::isOneDay()`, nothing the owner chooses) tells more: all 496 heights, and how far along the
+  day's way each photo was taken (`alongMeters`), its activities one after the other. The time of the photo decides, also
+  for one that says itself where it was: on the way out and back the same place comes twice. One from before the start or
+  after the end is there when it was taken within 300 meters of it: people stop the watch at the top, and then take the
+  photo. Of two activities that know it, the one it was taken during counts, else the nearer one in time. Kept is a share
+  of the activity's distance, as the line of a recording is a little shorter than the way.
 
 Changes to a trip wait for each other (a lock on its row), so two at once never undo each other.
 
@@ -159,7 +165,8 @@ shared yet.
   picture made since).
 - **What is in the copy** is named field by field in `src/Application/GuestCopy.php`, and `GuestCopyTest` lists the same
   fields: a new one reaches guests only on purpose. No ids of the hub, nothing left out, no photo that is not on the
-  page. Photos and notes can be kept out of it.
+  page. Photos and notes can be kept out of it. Of a trip of one day a guest also gets when each activity ended and how far
+  along the way each photo was taken; in the copy of a longer one these fields are not there.
 - **Photos** have a name of their own at each address. Only those in the copy can be had.
 - **When sharing ends** the address and the copy are deleted. That address, one that never was and a photo that is not on the
   page get the same 404. Shared again, a trip gets another address.
@@ -188,11 +195,15 @@ read it there, so it says less than a shared trip:
   visitors to them for files and rules. Kept with the page, also while it is off the site, so it is asked for once
   (`siteSource`); another one is on the page at once. A trip has none.
 - **Visitors get a copy**, named field by field in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`
-  (`src/Application/`), and once more in `SiteCopiesTest`. Never in it: ids of the hub, clock times, activities left out,
+  (`src/Application/`), and once more in `SiteCopiesTest`. Never in it: ids of the hub, activities left out,
   asked about or declined, virtual rides, what the temperature felt like, the country of a town. The weather is rounded (whole
   degrees and meters per second, one of eight directions): the exact values would say at which hours the owner was out.
   `/graphql/public` and the pictures read only the tables `site_pages`, `site_slugs`, `site_pictures`, `site_previews` and
   `site_plans`.
+- **Only a trip of one day tells the times of a clock**: when each activity began and ended and each photo was taken, in UTC
+  and to the minute, its time zone, and how far along the way each photo was. Its card has the heights of the day. Never a
+  longer trip, also not while only its first day may be seen, and never a trail: `SiteCopiesTest` lists these fields apart.
+  A trip that gets a second day loses them with that change.
 - **What the owner takes away is gone with that change**, also while other services are down: the copy is made anew
   within it, from the trip or trail as it is now and what the services said the last time (`site_sources`, which no
   visitor's question reads). A photo that got its place from an activity taken away has no place any more. What was added

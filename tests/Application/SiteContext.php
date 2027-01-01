@@ -323,6 +323,40 @@ final class SiteContext implements Context
         ), $count);
     }
 
+    #[Then('/^visitors read that "([^"]+)" went from "([^"]+)" to "([^"]+)"$/')]
+    public function visitorsReadWhen(string $name, string $from, string $to): void
+    {
+        $activity = array_find(
+            $this->day(1)->list('activities'),
+            static fn (Json $activity): bool => $activity->text('name') === $name,
+        );
+        Assert::same([$activity?->text('startedAt'), $activity?->text('endedAt')], [$from, $to]);
+        Assert::same($this->page()->text('timeZone'), $this->trip->trip()->zone->asString());
+    }
+
+    #[Then('/^visitors read that the photos were taken at "([^"]+)"$/')]
+    public function visitorsReadWhenTheyWereTaken(string $times): void
+    {
+        Assert::same(implode(', ', array_map(
+            static fn (Json $photo): string => $photo->text('takenAt'),
+            $this->day(1)->list('photos'),
+        )), $times);
+    }
+
+    #[Then('visitors read no times')]
+    public function visitorsReadNoTimes(): void
+    {
+        Assert::false($this->page()->has('timeZone'));
+        foreach ($this->page()->list('days') as $day) {
+            foreach ([...$day->list('activities'), ...$day->list('photos')] as $told) {
+                Assert::same(
+                    [$told->has('startedAt'), $told->has('endedAt'), $told->has('takenAt'), $told->has('alongMeters')],
+                    [false, false, false, false],
+                );
+            }
+        }
+    }
+
     #[Then('/^visitors (cannot|can) have the photo of "([^"]+)" large$/')]
     public function visitorsCanHaveItLarge(string $can, string $time): void
     {

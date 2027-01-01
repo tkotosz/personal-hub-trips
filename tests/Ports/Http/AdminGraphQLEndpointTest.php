@@ -40,6 +40,7 @@ use App\Domain\HubId;
 use App\Domain\InvalidValue;
 use App\Domain\Name;
 use App\Domain\NoSuchTrip;
+use App\Domain\OnWay;
 use App\Domain\Period;
 use App\Domain\Photo;
 use App\Domain\Photos;
@@ -76,13 +77,13 @@ final class AdminGraphQLEndpointTest extends TestCase
 {
     private const string ID = '0198c2a0-0000-4000-8000-000000000001';
 
-    private const string PHOTO = '{ id takenAt isVideo caption position { latitude longitude } width height'
+    private const string PHOTO = '{ id takenAt isVideo caption position { latitude longitude } alongMeters width height'
         . ' thumbnailPath large { id } clip { id } }';
     private const string PAGE = '{ trip(id: "x") { id name from to timeZone text cover { id } distanceMeters'
         . ' durationSeconds elevationGainMeters elevationLossMeters newTownCount newSummitCount'
         . ' days { number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds'
         . ' elevationGainMeters elevationLossMeters photoCount arePhotosChosen mainPhotoId'
-        . ' activities { id sport name startedAt durationSeconds distanceMeters elevationGainMeters'
+        . ' activities { id sport name startedAt endedAt durationSeconds distanceMeters elevationGainMeters'
         . ' elevationLossMeters route heights }'
         . ' leftOut { id sport name distanceMeters }'
         . ' weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight'
@@ -162,6 +163,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                     'sport' => 'cycling',
                     'name' => 'Coast road',
                     'startedAt' => '2026-05-01T09:00:00.000Z',
+                    'endedAt' => '2026-05-01T12:30:00.000Z',
                     'durationSeconds' => 7200,
                     'distanceMeters' => 60500.5,
                     'elevationGainMeters' => 400,
@@ -196,6 +198,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                     'isVideo' => true,
                     'caption' => 'Low tide',
                     'position' => ['latitude' => 10, 'longitude' => 20],
+                    'alongMeters' => 15125,
                     'width' => 400,
                     'height' => 300,
                     'thumbnailPath' => '/thumbnails/t1.webp',
@@ -513,6 +516,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             new Weather(14.0, 10.5, 16.5, 12.0, Sky::HeavyRain, true, 4.0, 9.5, 270),
             [new TownReached('relation/1', 'Northtown', 'XW', true)],
             [new SummitReached('node/1', 'Blue Hill', false, 400, Position::fromTrusted(10.5, 20.5), false)],
+            new DateTimeImmutable('2026-05-01T12:30:00Z'),
         );
     }
 
@@ -534,6 +538,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             ),
             Words::fromTrusted('Low tide'),
             Position::fromTrusted(10.0, 20.0),
+            onWay: new OnWay(HubId::fromTrusted('a1'), 0.25),
         );
     }
 

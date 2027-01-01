@@ -12,10 +12,12 @@ use App\Domain\DrawnStamp;
 use App\Domain\EncodedLine;
 use App\Domain\HubId;
 use App\Domain\Name;
+use App\Domain\OnWay;
 use App\Domain\Period;
 use App\Domain\Photo;
 use App\Domain\PickedPhotos;
 use App\Domain\Position;
+use App\Domain\Recording;
 use App\Domain\SitePage;
 use App\Domain\SiteSource;
 use App\Domain\Sky;
@@ -150,10 +152,10 @@ final readonly class InventedSite
     /** What the services say: an activity a day, on the stage of its number (`line()`), and what is not of it. */
     public static function source(int $days = 2, int $photos = 2): SiteSource
     {
-        $activities = $heights = $taken = [];
+        $activities = $heights = $taken = $onWay = [];
         for ($number = 0; $number < $days; $number++) {
             $activities[] = self::activity("secret-activity-$number", "Walk $number", 'hiking', $number);
-            $heights["secret-activity-$number"] = array_fill(0, 100, 120);
+            $heights["secret-activity-$number"] = array_fill(0, Recording::HEIGHTS, 120);
             foreach (self::photoIds($number, $photos) as $i => $id) {
                 $taken[$id->asString()] = new Photo(
                     $id,
@@ -166,13 +168,14 @@ final readonly class InventedSite
                     base64_encode("small $number $i"),
                     $i === 1 ? "secret-clip-$number-$i" : null,
                 );
+                $onWay[$id->asString()] = new OnWay(HubId::fromTrusted("secret-activity-$number"), 0.3);
             }
         }
         foreach (['left-out' => 'hiking', 'virtual' => 'virtual_ride', 'declined' => 'hiking'] as $what => $sport) {
             $activities[] = self::activity("secret-$what", "secret $what", $sport, 0);
         }
 
-        return new SiteSource($activities, $heights, $taken);
+        return new SiteSource($activities, $heights, $taken, onWay: $onWay);
     }
 
     public static function day(int $number): Day

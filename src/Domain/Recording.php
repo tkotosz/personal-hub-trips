@@ -12,12 +12,16 @@ use DateTimeImmutable;
  */
 final readonly class Recording
 {
-    public const int HEIGHTS = 100;
+    /** Each fifth of them is one of a hundred (`hundredOf()`). */
+    public const int HEIGHTS = 496;
     private const int PLACES = 500;
+    /** People stop the watch where they arrive, and then take the photo. */
+    private const float NEAR_METERS = 300.0;
 
     /**
      * @param list<int> $heights in meters, the same distance apart from the start to the end; none when unknown
-     * @param list<array{int, float, float}> $places the time (seconds since 1970), latitude and longitude
+     * @param list<array{int, float, float, int}> $places the time (seconds since 1970), latitude, longitude, and the
+     *     meters from the start
      * @param ?DateTimeImmutable $end of the last thing recorded, also where it was not known; null when nothing was
      */
     private function __construct(public array $heights, public array $places, public ?DateTimeImmutable $end)
@@ -26,7 +30,7 @@ final readonly class Recording
 
     /**
      * @param list<int> $heights
-     * @param list<array{int, float, float}> $places
+     * @param list<array{int, float, float, int}> $places
      */
     public static function fromStore(array $heights, array $places, ?DateTimeImmutable $end): self
     {
@@ -49,6 +53,7 @@ final readonly class Recording
                     $point->time->getTimestamp(),
                     round($point->position->latitude, 5),
                     round($point->position->longitude, 5),
+                    (int) round($meters),
                 ];
             }
             if ($point->elevationMeters !== null) {
@@ -59,24 +64,88 @@ final readonly class Recording
         return new self(self::evenly($climbed), self::fewer($places), $end);
     }
 
+    /**
+     * As many as the page of a longer trip has.
+     *
+     * @param list<int> $heights
+     * @return list<int> as they are when there are not `HEIGHTS` of them: some were kept before there were more
+     */
+    public static function hundredOf(array $heights): array
+    {
+        return count($heights) !== self::HEIGHTS ? $heights : array_values(array_filter(
+            $heights,
+            static fn (int $number): bool => $number % 5 === 0,
+            ARRAY_FILTER_USE_KEY,
+        ));
+    }
+
     /** Where it was at a time; null before its start and after its end. */
     public function at(DateTimeImmutable $time): ?Position
     {
-        $second = $time->getTimestamp();
-        $before = null;
-        foreach ($this->places as [$then, $latitude, $longitude]) {
-            if ($then >= $second) {
-                if ($before === null) {
-                    return $then === $second ? Position::fromTrusted($latitude, $longitude) : null;
-                }
-                $share = ($second - $before[0]) / max(1, $then - $before[0]);
+        $around = $this->around($time->getTimestamp());
+        if ($around === null) {
+            return null;
+        }
+        [$before, $after, $share] = $around;
 
-                return Position::fromTrusted(
-                    $before[1] + $share * ($latitude - $before[1]),
-                    $before[2] + $share * ($longitude - $before[2]),
-                );
+        return Position::fromTrusted(
+            $before[1] + $share * ($after[1] - $before[1]),
+            $before[2] + $share * ($after[2] - $before[2]),
+        );
+    }
+
+    /**
+     * How much of its way was done when something was there, from 0 to 1. The time decides, also for what says itself
+     * where it was: on a way out and back the same place comes twice. Before its start and after its end, what was near
+     * them counts as there.
+     *
+     * @return ?float null where nobody knows
+     */
+    public function shareAt(DateTimeImmutable $time, ?Position $position): ?float
+    {
+        [$first, $last] = [array_first($this->places), array_last($this->places)];
+        if ($first === null || $last === null || $last[3] === 0) {
+            return null;
+        }
+        $second = $time->getTimestamp();
+        $around = $this->around($second);
+        if ($around !== null) {
+            [$before, $after, $share] = $around;
+
+            return ($before[3] + $share * ($after[3] - $before[3])) / $last[3];
+        }
+        $isBefore = $second < $first[0];
+        [, $latitude, $longitude] = $isBefore ? $first : $last;
+        $away = $position?->metersTo(Position::fromTrusted($latitude, $longitude));
+
+        return $away === null || $away > self::NEAR_METERS ? null : ($isBefore ? 0.0 : 1.0);
+    }
+
+    /** How long before its start or after its end a time is, in seconds; 0 during it. */
+    public function secondsFrom(DateTimeImmutable $time): int
+    {
+        $second = $time->getTimestamp();
+        [$first, $last] = [array_first($this->places)[0] ?? $second, array_last($this->places)[0] ?? $second];
+
+        return max(0, $first - $second, $second - $last);
+    }
+
+    /**
+     * @return ?array{array{int, float, float, int}, array{int, float, float, int}, float} the places before and after a
+     *     time, and how much of the time between them had passed; null before the first and after the last one
+     */
+    private function around(int $second): ?array
+    {
+        $before = null;
+        foreach ($this->places as $place) {
+            if ($place[0] >= $second) {
+                $before ??= $place[0] === $second ? $place : null;
+
+                return $before === null
+                    ? null
+                    : [$before, $place, ($second - $before[0]) / max(1, $place[0] - $before[0])];
             }
-            $before = [$then, $latitude, $longitude];
+            $before = $place;
         }
 
         return null;
@@ -109,8 +178,8 @@ final readonly class Recording
     }
 
     /**
-     * @param list<array{int, float, float}> $places
-     * @return list<array{int, float, float}>
+     * @param list<array{int, float, float, int}> $places
+     * @return list<array{int, float, float, int}>
      */
     private static function fewer(array $places): array
     {

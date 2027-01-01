@@ -198,13 +198,19 @@ final class ShowTripContext implements Context
     #[Then(':name is shown with its heights')]
     public function withHeights(string $name): void
     {
-        Assert::count($this->heights($name), Recording::HEIGHTS);
+        Assert::count($this->shown($name)->heights, 100);
+    }
+
+    #[Then(':name is shown with more heights')]
+    public function withMoreHeights(string $name): void
+    {
+        Assert::count($this->shown($name)->heights, Recording::HEIGHTS);
     }
 
     #[Then(':name is shown without its heights')]
     public function withoutHeights(string $name): void
     {
-        Assert::same($this->heights($name), []);
+        Assert::same($this->shown($name)->heights, []);
     }
 
     #[Then('its recording was read once')]
@@ -213,8 +219,31 @@ final class ShowTripContext implements Context
         Assert::count($activities->read, 1);
     }
 
-    /** @return list<int> */
-    private function heights(string $name): array
+    #[Then('/^"([^"]+)" ended at "([^"]+)"$/')]
+    public function itEndedAt(string $name, string $time): void
+    {
+        Assert::eq($this->shown($name)->activity->endedAt, new DateTimeImmutable($time));
+    }
+
+    #[Then('nobody knows when :name ended')]
+    public function nobodyKnowsItsEnd(string $name): void
+    {
+        Assert::null($this->shown($name)->activity->endedAt);
+    }
+
+    #[Then('/^the photo of "([^"]+)" was taken after ([\d.]+) km$/')]
+    public function thePhotoWasTakenAfter(string $time, float $km): void
+    {
+        Assert::same($this->open->shownDay(1)->alongMeters($this->open->photoOf($time)), 1000 * $km);
+    }
+
+    #[Then('nobody knows how far along the photo of :time was taken')]
+    public function thePhotoIsNotAlong(string $time): void
+    {
+        Assert::null($this->open->shownDay(1)->alongMeters($this->open->photoOf($time)));
+    }
+
+    private function shown(string $name): ShownActivity
     {
         $shown = array_find(
             $this->open->shownDay(1)->activities,
@@ -222,6 +251,6 @@ final class ShowTripContext implements Context
         );
         Assert::notNull($shown);
 
-        return $shown->heights;
+        return $shown;
     }
 }

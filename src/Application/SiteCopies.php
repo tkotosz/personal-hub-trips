@@ -106,7 +106,7 @@ final readonly class SiteCopies
 
     private static function sourceOf(ShownTrip|ShownTrail $shown): SiteSource
     {
-        $activities = $heights = $photos = $placedBy = [];
+        $activities = $heights = $photos = $placedBy = $onWay = [];
         if ($shown instanceof ShownTrip) {
             foreach ($shown->days as $day) {
                 foreach ($day->activities as $activity) {
@@ -116,6 +116,7 @@ final readonly class SiteCopies
                 $photos = [...$photos, ...$day->photos];
                 foreach ($day->photos as $photo) {
                     $placedBy[$photo->photo->id->asString()] = $photo->placedBy;
+                    $onWay[$photo->photo->id->asString()] = $photo->onWay;
                 }
             }
         } else {
@@ -129,7 +130,13 @@ final readonly class SiteCopies
             }
         }
 
-        return new SiteSource($activities, $heights, self::placed($photos), array_filter($placedBy));
+        return new SiteSource(
+            $activities,
+            $heights,
+            self::placed($photos),
+            array_filter($placedBy),
+            array_filter($onWay),
+        );
     }
 
     /**

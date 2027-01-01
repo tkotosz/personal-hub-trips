@@ -27,7 +27,9 @@ final class PlanDrive
     public static function read(Given $given): array
     {
         $line = $given->string('line') ?? '';
-        PlanRoute::pointsOf($given, $line);
+        if (PlanRoute::pointsOf($given, $line) === 1) {
+            $given->wrong('line', 'INVALID', 'The line of a drive has at least 2 points, or is empty.');
+        }
 
         return [
             'name' => $given->lineOf('name'),

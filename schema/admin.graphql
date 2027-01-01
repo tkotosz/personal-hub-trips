@@ -1340,7 +1340,7 @@ input PlanDriveInput {
   "At most 4320."
   minutes: Int
   distanceMeters: Float
-  "At most 600 points. Left out it is empty, also when there was one."
+  "At least 2 and at most 600 points, or empty. Left out it is empty, also when there was one."
   line: String
 }
 
@@ -1422,7 +1422,7 @@ type Mutation {
   showOnSite(input: ShowOnSiteInput!): SitePagePayload!
   "Takes it off the site at once, with its pictures. Its address stays kept for it."
   takeOffSite(id: ID!): SitePagePayload!
-  "Changes the plan of a trip as a whole, or begins it. Codes, here and below: NOT_FOUND, MISSING, INVALID, INVALID_LINK, NO_HTML, TOO_LONG, TOO_MANY, TOO_LARGE, TWICE, NOT_AS_MANY, CHANGED and those of a GPX file; `path` leads to the mistake."
+  "Changes the plan of a trip as a whole, or begins it. Codes, here and below: NOT_FOUND, MISSING, INVALID, INVALID_LINK, NO_HTML, TOO_LONG, TOO_MANY, TOO_FEW, TOO_LARGE, TWICE, NOT_AS_MANY, CHANGED and those of a GPX file; `path` leads to the mistake."
   changeTripPlan(input: ChangeTripPlanInput!): TripPlanPayload!
   "The whole day. `version` is the one that was read: another one gives the code CHANGED. A route without `line` keeps the line, heights and distances of the one that is there; a sight without `picture` keeps the one of that name."
   saveTripPlanDay(input: SaveTripPlanDayInput!): TripPlanPayload!

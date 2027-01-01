@@ -167,6 +167,51 @@ Feature: The laps around a lake on the owner's site
       When the owner puts "Mirror Lake" on the site
       Then it is refused: "id" is NOTHING_TO_SHOW
 
+  Rule: Of a longer ride only the part around the lake is on the site
+
+    The rest of it says where the owner set out from.
+
+    Background:
+      Given these rides:
+        | id  | name      | started              | minutes | km | goes                                  |
+        | far | From home | 2026-07-01T07:00:00Z | 150     | 43 | around the lake, from a door far away |
+      And the lake file "mirror.gpx"
+      And the file of another lake "elsewhere.gpx"
+      And "Spring lap" is not the fastest, because "The gate was closed"
+      And "Fog lap" is not the fastest, because "Nobody saw the way"
+
+    Scenario: A lap the owner said something about, and another outline
+      Given the owner opens the lake "Mirror Lake"
+      And "From home" is not the fastest, because "A gap"
+      When the owner puts "Mirror Lake" on the site
+      Then visitors see "From home" only near the lake
+      When the owner draws "Mirror Lake" from "elsewhere.gpx"
+      Then visitors see the laps "Spring lap, Fog lap" around it, 25 km in all
+      And visitors read nothing of "From home", "2026-07-01" or "A gap"
+      When the owner opens the lake "Mirror Lake"
+      Then the owner sees that "From home" is not on the site
+      When the owner draws "Mirror Lake" from "mirror.gpx"
+      Then visitors see "From home" only near the lake
+
+    Scenario: A lap that was added by hand, and another length of the lake
+      Given the owner adds a lap of "From home"
+      When the owner puts "Mirror Lake" on the site
+      Then visitors see "From home" only near the lake
+      When the owner says the way around "Mirror Lake" is 40 km long
+      Then visitors see the laps "Spring lap, Fog lap" around it, 25 km in all
+      When the owner says "Not a lap" of "From home"
+      And the owner adds a lap of "From home"
+      Then visitors see the laps "Spring lap, From home*, Fog lap" around it, 68 km in all
+
+    Scenario: A lap that is a part of its ride only with an outline drawn later
+      Given the owner draws "Mirror Lake" from "elsewhere.gpx"
+      And the owner adds a lap of "From home"
+      When the owner draws "Mirror Lake" from "mirror.gpx"
+      And the owner puts "Mirror Lake" on the site
+      Then visitors see "From home" only near the lake
+      When the owner draws "Mirror Lake" from "elsewhere.gpx"
+      Then visitors see the laps "Spring lap, Fog lap" around it, 25 km in all
+
   Rule: Only photos the owner chose
 
     Scenario: Photos nobody chose

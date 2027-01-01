@@ -35,8 +35,9 @@ final readonly class PutOn
     ) {
     }
 
-    public function __invoke(AdventureToPutOn $command): OnSite|InvalidValue|NoSuchTrip|NoSuchTrail|NoSuchLake|BrokenPipe
-    {
+    public function __invoke(
+        AdventureToPutOn $command,
+    ): OnSite|InvalidValue|NoSuchTrip|NoSuchTrail|NoSuchLake|BrokenPipe {
         $shown = $command->shown;
         $page = $command->checked->page;
         if ($shown instanceof NoAnswer) {

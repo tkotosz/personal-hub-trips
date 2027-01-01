@@ -198,11 +198,11 @@ final class LakesTest extends TestCase
         $chosen = PickedPhotos::chosen(array_map(HubId::fromTrusted(...), ['p2', 'p1']));
         self::assertInstanceOf(PickedPhotos::class, $chosen);
         $laps = [
-            Lap::of(RandomUuid::next(), array_map(HubId::fromTrusted(...), ['r2', 'r1']), isByHand: true)
+            Lap::of(RandomUuid::next(), array_map(HubId::fromTrusted(...), ['r2', 'r1']), isByHand: true, isPart: false)
                 ->titled(Words::fromTrusted('Két nap, "slow"'))
                 ->notTheFastest(Words::fromTrusted('A gap'))
                 ->showing($chosen),
-            InventedLake::leftOut('r3'),
+            InventedLake::leftOut('r3')->asPart(),
         ];
         // a lake has them in no order: this is the one both stores give them in
         usort($laps, static fn (Lap $a, Lap $b): int => $a->id->asString() <=> $b->id->asString());

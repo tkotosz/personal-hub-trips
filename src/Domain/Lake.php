@@ -61,11 +61,28 @@ final readonly class Lake
         ));
     }
 
+    /**
+     * Without the laps that count and lost a ride: it was removed, or imported again and has another id. They hold none
+     * of their other rides back. Those the owner said no to stay.
+     *
+     * @param list<Activity> $activities every one
+     */
+    public function withoutLapsThatLostARide(array $activities): self
+    {
+        $there = [];
+        foreach ($activities as $activity) {
+            $there[$activity->id->asString()] = true;
+        }
+
+        return $this->withLaps(array_values(array_filter($this->laps, static fn (Lap $lap): bool => !$lap->isLap
+            || array_all($lap->activities, static fn (HubId $id): bool => isset($there[$id->asString()])))));
+    }
+
     /** Whether another lap that counts has one of its rides: each counts once. */
     public function hasCountedARideOf(Lap $lap): bool
     {
-        return array_any($this->laps, static fn (Lap $other): bool => $other->isLap && !$other->id->equals($lap->id)
-            && array_any($other->activities, static fn (HubId $id): bool => $id->isIn($lap->activities)));
+        return array_any($this->laps, static fn (Lap $other): bool
+            => $other->isLap && !$other->id->equals($lap->id) && $other->hasARideOf($lap));
     }
 
     /** With another lap, or with what was decided about one of its own. */
@@ -74,6 +91,20 @@ final readonly class Lake
         $laps = array_values(array_filter($this->laps, static fn (Lap $known): bool => !$known->id->equals($lap->id)));
 
         return $this->withLaps([...$laps, $lap]);
+    }
+
+    /**
+     * With a lap that was found or added, when no other holds its rides back. One that had any of them lost a ride and no
+     * longer counts; what the owner said about it is kept.
+     */
+    public function withNewLap(Lap $new): self
+    {
+        $laps = array_filter($this->laps, static fn (Lap $lap): bool => !$lap->isUntouched() || !$lap->hasARideOf($new));
+
+        return $this->withLaps(array_values(array_map(
+            static fn (Lap $lap): Lap => $lap->hasARideOf($new) ? $lap->said(false) : $lap,
+            $laps,
+        )))->withLap($new);
     }
 
     /** @param list<Lap> $laps in place of its own */

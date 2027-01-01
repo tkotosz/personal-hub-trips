@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Application;
 
 use App\Domain\Activity;
+use App\Domain\DrawnLake;
 use App\Domain\FoundLap;
+use App\Domain\HubId;
 use App\Domain\Lake;
 use App\Domain\Lakes;
 use App\Domain\Lap;
@@ -39,18 +41,26 @@ final readonly class TakeLaps
 
         return $found === [] ? $lake : $this->find->change(
             $lake->id->asString(),
-            fn (Lake $now): Lake => $now->hasLoopOf($lake) ? $this->with($now, $found) : $now,
+            fn (Lake $now): Lake => $now->hasLoopOf($lake) ? $this->with($now, $found, $activities) : $now,
         );
     }
 
     /**
-     * The same for a lake that is not kept yet, or is changed right now.
+     * The same for a lake that is not kept yet, or is changed right now. A lap it has that is a part of a longer ride
+     * with this loop is one from now on, whatever loop comes next.
      *
      * @param list<Activity> $activities every one, the first one first
      */
     public function into(Lake $lake, array $activities): Lake
     {
-        return $this->with($lake, $this->find($lake, $activities));
+        $drawn = DrawnLake::of($lake, $activities, $this->finder);
+        foreach ([...$drawn->laps, ...$drawn->leftOut] as $lap) {
+            if ($lap->found->isPart) {
+                $lake = $lake->withLap($lap->lap->asPart());
+            }
+        }
+
+        return $this->with($lake, $this->find($lake, $activities), $activities);
     }
 
     /**
@@ -59,19 +69,31 @@ final readonly class TakeLaps
      */
     private function find(Lake $lake, array $activities): array
     {
-        return $this->finder->find($lake, $lake->notInALap($activities), $this->clock->now());
+        return $this->finder->find(
+            $lake,
+            $lake->withoutLapsThatLostARide($activities)->notInALap($activities),
+            $this->clock->now(),
+        );
     }
 
-    /** @param list<FoundLap> $found one with a ride that is in a lap by now is passed over */
-    private function with(Lake $lake, array $found): Lake
+    /**
+     * @param list<FoundLap> $found one with a ride that is in a lap by now is passed over
+     * @param list<Activity> $activities
+     */
+    private function with(Lake $lake, array $found, array $activities): Lake
     {
-        return array_reduce($found, fn (Lake $lake, FoundLap $lap): Lake
-            => count($lake->notInALap($lap->rides)) === count($lap->rides)
-                ? $lake->withLap(Lap::of(
+        foreach ($found as $lap) {
+            $free = $lake->withoutLapsThatLostARide($activities)->notInALap($lap->rides);
+            if (count($free) === count($lap->rides)) {
+                $lake = $lake->withNewLap(Lap::of(
                     $this->lakes->nextId(),
-                    array_map(static fn (Activity $ride) => $ride->id, $lap->rides),
+                    array_map(static fn (Activity $ride): HubId => $ride->id, $lap->rides),
                     isByHand: false,
-                ))
-                : $lake, $lake);
+                    isPart: $lap->isPart,
+                ));
+            }
+        }
+
+        return $lake;
     }
 }

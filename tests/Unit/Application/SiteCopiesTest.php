@@ -16,7 +16,9 @@ use App\Domain\Lake;
 use App\Domain\Lap;
 use App\Domain\LapFinder;
 use App\Domain\Name;
+use App\Domain\Photo;
 use App\Domain\PickedPhotos;
+use App\Domain\Position;
 use App\Domain\PublicCopy;
 use App\Domain\SiteLakeList;
 use App\Domain\SitePage;
@@ -25,6 +27,7 @@ use App\Domain\Sky;
 use App\Domain\Weather;
 use App\Domain\Words;
 use App\Tests\Support\InventedLake;
+use App\Tests\Support\InventedLap;
 use App\Tests\Support\InventedSite;
 use App\Tests\Support\InventedTrail;
 use DateTimeImmutable;
@@ -342,6 +345,55 @@ final class SiteCopiesTest extends TestCase
         self::assertStringNotContainsString('2026-05-02', json_encode($one->content));
         self::assertCount(2, $one->pictures);
         self::assertNull(self::lakeAt('2026-05-02T22:59:59Z'));
+    }
+
+    /** Of a longer ride visitors see only the part around the lake: a photo must not say where it came from. */
+    public function testAPhotoFromTheRestOfALongerRideDoesNotSayWhereItWasTaken(): void
+    {
+        $ride = InventedLap::ride(
+            'far',
+            'From home',
+            '2026-07-01T07:00:00Z',
+            150,
+            43,
+            'around the lake, from a door far away',
+        );
+        $ids = ['door', 'lake', 'bridge'];
+        $photos = array_map(static fn (string $id, Position $place): Photo => new Photo(
+            HubId::fromTrusted($id),
+            $ride->startedAt,
+            false,
+            $place,
+            400,
+            300,
+            thumbnail: base64_encode("small $id"),
+        ), $ids, [
+            Position::fromTrusted(9.86, 20.01),
+            Position::fromTrusted(9.9973, 20.01),
+            // 260 meters from the way, and not on the water
+            Position::fromTrusted(9.99495, 20.01),
+        ]);
+        $chosen = PickedPhotos::chosen(array_map(HubId::fromTrusted(...), $ids));
+        self::assertInstanceOf(PickedPhotos::class, $chosen);
+        $places = static function (bool $isPart) use ($ride, $ids, $photos, $chosen): array {
+            $lake = InventedLake::with(InventedLake::lap('far')->asPart($isPart)->showing($chosen));
+            $loop = $isPart ? $lake : InventedLake::named('Mirror Lake', 43_000, ...$lake->laps);
+            $source = new SiteSource([$ride], [], array_combine($ids, $photos));
+            $copy = SiteLakeCopy::of($loop, InventedSite::page($lake), $source, new LapFinder(), InventedSite::later());
+            self::assertNotNull($copy);
+            self::assertCount(3, $copy->pictures);
+            if ($isPart) {
+                self::assertStringNotContainsString('9.86', json_encode([$copy->content, $copy->cover]));
+            }
+
+            return array_map(
+                static fn (array $photo): bool => $photo['position'] !== null,
+                self::listOf(self::listOf($copy->content, 'laps')[0], 'photos'),
+            );
+        };
+
+        self::assertSame([false, true, false], $places(true));
+        self::assertSame([true, true, true], $places(false), 'of a whole ride all of the way is there');
     }
 
     public function testThePhotosOfALapAreThoseTheOwnerChose(): void

@@ -24,6 +24,8 @@ CREATE TABLE lake_laps (
     -- 0: the owner said that it was none
     is_lap integer NOT NULL,
     is_by_hand integer NOT NULL,
+    -- 1: it is a part of a longer ride. The rest of that ride is not for visitors, whatever outline the lake gets
+    is_part integer NOT NULL,
     -- empty: it has the name of its first ride
     title text NOT NULL,
     -- why it does not count as the fastest; null: it may be

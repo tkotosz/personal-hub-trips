@@ -59,16 +59,49 @@ Feature: Finding laps
       Then the owner sees the laps "", and "Around it" left out
       And the laps that are kept are "not Around it"
 
-    Scenario: A lap stays when one of its rides is gone, and the other one is in no other lap
+  Rule: A lap that lost a ride holds none of its others back
+
+    An activity that is removed and imported again comes back with another id.
+
+    Background:
       Given these rides:
-        | id  | name      | started              | minutes | km | goes            |
-        | one | Around it | 2026-05-01T07:00:00Z | 40      | 12 | around the lake |
-        | two | Once more | 2026-05-02T07:00:00Z | 40      | 12 | around the lake |
-      And the owner adds a lap of "Around it, Once more"
-      And the hub no longer has "Once more"
+        | id  | name     | started              | minutes | km | goes                    |
+        | one | One half | 2026-05-01T07:00:00Z | 20      | 6  | halfway around the lake |
+        | two | The rest | 2026-05-02T07:00:00Z | 20      | 6  | around the other half   |
+      And the owner opens the list of the lakes
+      And the hub no longer has "The rest"
+
+    Scenario: It is not shown, and stays
       When the owner opens the list of the lakes
       Then the owner sees the lakes "Mirror Lake 0"
-      And the laps that are kept are "Around it + one that is gone"
+      And the laps that are kept are "One half + one that is gone"
+
+    Scenario: The ride comes back
+      Given these rides:
+        | id    | name      | started              | minutes | km | goes                  |
+        | again | Once more | 2026-05-02T07:00:00Z | 20      | 6  | around the other half |
+      When the owner opens the list of the lakes
+      And the owner opens the list of the lakes
+      Then the owner sees the lakes "Mirror Lake 1"
+      And the laps that are kept are "One half + Once more"
+
+    Scenario: What the owner had said about it is kept with it
+      Given the owner calls the lap "One half" "In two days"
+      And these rides:
+        | id    | name      | started              | minutes | km | goes                  |
+        | again | Once more | 2026-05-02T07:00:00Z | 20      | 6  | around the other half |
+      When the owner opens the list of the lakes
+      Then the owner sees the lakes "Mirror Lake 1"
+      And the laps that are kept are "One half + Once more, not One half + one that is gone"
+
+    Scenario: One the owner said no to is not found with another ride
+      Given the owner says "One half" was no lap
+      And these rides:
+        | id    | name      | started              | minutes | km | goes                  |
+        | again | Once more | 2026-05-02T07:00:00Z | 20      | 6  | around the other half |
+      When the owner opens the list of the lakes
+      Then the owner sees the lakes "Mirror Lake 0"
+      And the laps that are kept are "not One half + one that is gone"
 
   Rule: Nothing is found while the activities can't be had
 

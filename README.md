@@ -112,19 +112,24 @@ goes around: where the lake goes on behind a bridge, it is cut there. In this or
   over, as another ride could be a part of it until then. A day without a ride ends it.
 
 **Its water** comes from a GPX file in this service's folder (`trips/`): each track named `shore` is a closed line around a
-part of the water, and tracks named `way`, if there are any, are the way to suggest. Both are kept with fewer points.
+part of the water, and tracks named `way`, if there are any, are the way to suggest. Both are kept with fewer points, and
+each shore has to have water inside then.
 `saveLake` takes the file, the length of the loop and the time zone; a name, a text or the place of the lake is changed
 without asking any service.
 
 **What is kept of a lap** is which rides it is made of, and what the owner said. New ones are kept when the lakes are opened,
 when a lake is saved, and by the worker while the lakes or a page of one are on the site. A ride is in one lap of a lake at
-most, those that were none aside.
+most, those that were none aside. An activity that is removed and imported again has another id: a lap that lost a ride
+is not shown, and holds none of its others back. Once one of these is in another lap, the lap that lost one is none any more;
+what the owner had said about it is kept with it.
 
 - `addLap`: a lap the hub did not find, from rides in any order; they are put in the order they were ridden.
 - `changeLap`: it was no lap, and is not found again; or it was one after all. Its title; and why it can't be the fastest.
 - `chooseLapPhotos`: its photos, from those taken on the days of its rides, and between them. The hub suggests none.
 - A lake with another outline or another length is looked at anew: laps about which nothing was said are found again or are gone,
-  and those the owner said something about stay.
+  and those the owner said something about stay. One of these that was a part of a longer ride, and can't be told from the rest
+  of it any more, has the numbers of the whole ride and is not for visitors (`isOffSite`) until it can be again. When
+  all of the ride is the lap now, say that it was none and add it again.
 
 ## What is planned
 
@@ -263,6 +268,10 @@ each lake its water, one way around and the sums of its laps), and a page "Aroun
 - **A lap is there only when all of its rides may be seen**: each has been over for 24 hours, and none is kept off the site
   in activities (`isOffSite`). Count, sums, the fastest time and the way drawn are made of those laps alone, so nothing tells
   of another. A lap the owner said was none is in neither.
+- **Of a longer ride only the part around the lake is there**, as the rest says where the owner set out from. While that
+  part can't be told, the lap is not there at all. A photo taken more than 250 meters from it has no place.
+- **A ride kept off the site is gone with the next round of the worker, also while the photos are out of reach**: the page is
+  made anew without it, and the rest of it waits.
 - **Photos only where the owner chose them for a lap.** No suggestion is ever there, and no time of a clock: a lap has its
   days.
 - **A page needs such a lap.** Without one it can't be put on; when the last one goes, or the owner says that the lake has no

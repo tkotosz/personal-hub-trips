@@ -25,6 +25,7 @@ use App\Application\TakeOffSite\TakeOffSite;
 use App\Domain\Activity;
 use App\Domain\AdventureId;
 use App\Domain\AdventureKind;
+use App\Domain\EncodedLine;
 use App\Domain\HubId;
 use App\Domain\Lake;
 use App\Domain\Lap;
@@ -37,6 +38,7 @@ use App\Infrastructure\InMemory\InMemoryActivities;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Infrastructure\Json;
 use App\Tests\Support\InventedLake;
+use App\Tests\Support\InventedLap;
 use Behat\Behat\Context\Context;
 use Behat\Gherkin\Node\TableNode;
 use Behat\Step\Given;
@@ -260,6 +262,18 @@ final class LakeOnSiteContext implements Context
         )), $laps);
         Assert::same($page->in('sums')->number('count'), (float) count($page->list('laps')));
         Assert::same($page->in('sums')->number('distanceMeters'), 1000.0 * $km);
+    }
+
+    /** As long as the lap of a ride from a door far away: 12 of its 43 km. */
+    #[Then('visitors see :lap only near the lake')]
+    public function visitorsSeeOnlyThePart(string $lap): void
+    {
+        Assert::range($this->lap($lap)->number('distanceMeters'), 11_000.0, 16_000.0);
+        foreach ($this->lap($lap)->texts('route') as $line) {
+            foreach (EncodedLine::read($line) as [$latitude]) {
+                Assert::greaterThan($latitude, InventedLap::SOUTH_OF_THE_LAKE);
+            }
+        }
     }
 
     #[Then('visitors read nothing of :one, :two or :three')]

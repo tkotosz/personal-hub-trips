@@ -133,6 +133,12 @@ final class ShowLakesContext implements Context
         Assert::same(self::names($this->lake()->leftOut), $leftOut);
     }
 
+    #[Then('the owner sees that :lap is not on the site')]
+    public function theOwnerSeesThatItIsNot(string $lap): void
+    {
+        Assert::true($this->lap($lap)->drawn->found->isOffSite());
+    }
+
     #[Then('the fastest lap is :name')]
     public function theFastestIs(string $name): void
     {

@@ -33,6 +33,29 @@ final readonly class FlatWay
         return array_sum($this->steps());
     }
 
+    /** @param array{float, float, ?int} $place as its points are: whether it comes closer to it than so many meters */
+    public function isNear(array $place, float $meters): bool
+    {
+        $before = null;
+        foreach ($this->points as $point) {
+            $before ??= $point;
+            $north = $point[0] - $before[0];
+            $east = $point[1] - $before[1];
+            $placeNorth = $place[0] - $before[0];
+            $placeEast = $place[1] - $before[1];
+            $squared = $north * $north + $east * $east;
+            $share = $squared > 0.0
+                ? max(0.0, min(1.0, ($placeNorth * $north + $placeEast * $east) / $squared))
+                : 0.0;
+            if (($placeNorth - $share * $north) ** 2 + ($placeEast - $share * $east) ** 2 < $meters ** 2) {
+                return true;
+            }
+            $before = $point;
+        }
+
+        return false;
+    }
+
     /** @return list<float> how far each point is from the one before, 0 for the first one */
     public function steps(): array
     {

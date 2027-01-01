@@ -53,7 +53,7 @@ final readonly class CheckPhotos
         }
         $picked = $this->check->of(
             $command->photoIds,
-            $this->finder->measure($lake, $rides)->spanOfChoice($lake->zone),
+            $this->finder->measure($lake, $rides, $lap->isPart)->spanOfChoice($lake->zone),
             new InvalidValue('photoIds', 'NOT_OF_LAP', 'One of them was not taken on this lap.'),
         );
 

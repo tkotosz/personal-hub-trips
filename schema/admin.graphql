@@ -997,7 +997,7 @@ type LakeLap {
   "Why it does not count as the fastest."
   notFastestBecause: String
   isByHand: Boolean!
-  "One of its rides is kept off the owner's site, and so is the lap."
+  "It is not on the owner's site: one of its rides is kept off it, or the lap was a part of a longer ride, and with the outline and the length the lake has now it can't be told which. Its numbers are those of the whole ride then."
   isOffSite: Boolean!
   "Those the owner chose, in the order they were taken."
   photos: [TripPhoto!]!
@@ -1088,7 +1088,7 @@ input SaveLakeInput {
   timeZone: String
   "One line of at most 200 characters. An empty text takes it away."
   text: String
-  "A GPX file in trips/: tracks named `shore`, each a closed line, and if there is a way to suggest, tracks named `way`. It replaces both."
+  "A GPX file in trips/: tracks named `shore`, each a closed line with water inside, and if there is a way to suggest, tracks named `way`. It replaces both."
   fileId: ID
   spotId: ID
   hasPage: Boolean
@@ -1580,7 +1580,7 @@ type Mutation {
   saveLake(input: SaveLakeInput!): LakePayload!
   "Takes a lake off the list, with what was said about its laps and its page on the site. Codes: NOT_FOUND."
   removeLake(id: ID!): RemoveLakePayload!
-  "A lap the hub did not find. Codes: NOT_FOUND, NO_ROUTE, ALREADY_IN_LAP."
+  "A lap the hub did not find. One that lost a ride holds none of its others back, and is no lap any more once one of these is in another. Codes: NOT_FOUND, NO_ROUTE, ALREADY_IN_LAP."
   addLap(input: AddLapInput!): LakePayload!
   "Codes: NOT_FOUND, TOO_LONG, ALREADY_IN_LAP (`isLap` true, while a ride of it is in another lap by now)."
   changeLap(input: ChangeLapInput!): LakePayload!

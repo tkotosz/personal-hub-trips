@@ -11,12 +11,14 @@ final readonly class DrawnLake
      * @param list<DrawnLap> $laps the first one first
      * @param list<DrawnLap> $leftOut those the owner said were none, the first one first
      * @param list<string> $way encoded lines: a lap once there is one, else the way suggested
+     * @param list<string> $suggested the way suggested
      */
     private function __construct(
         public array $laps,
         public array $leftOut,
         public LapSums $sums,
         public array $way,
+        private array $suggested,
     ) {
     }
 
@@ -39,9 +41,29 @@ final readonly class DrawnLake
                 $leftOut[] = $drawn;
             }
         }
-        $laps = self::withTheFastest(self::inOrder($laps));
 
-        return new self($laps, self::inOrder($leftOut), LapSums::of($laps), self::way($laps) ?? $lake->way);
+        return self::with(self::withTheFastest(self::inOrder($laps)), self::inOrder($leftOut), $lake->way);
+    }
+
+    /** For others: a lap nobody can tell the part of its ride of would show them the whole ride. */
+    public function withoutLostParts(): self
+    {
+        $laps = array_values(array_filter(
+            $this->laps,
+            static fn (DrawnLap $lap): bool => !$lap->found->isLostPart,
+        ));
+
+        return self::with($laps, $this->leftOut, $this->suggested);
+    }
+
+    /**
+     * @param list<DrawnLap> $laps
+     * @param list<DrawnLap> $leftOut
+     * @param list<string> $suggested
+     */
+    private static function with(array $laps, array $leftOut, array $suggested): self
+    {
+        return new self($laps, $leftOut, LapSums::of($laps), self::way($laps) ?? $suggested, $suggested);
     }
 
     /** @param array<string, Activity> $rides by id */
@@ -58,7 +80,7 @@ final readonly class DrawnLake
             $days[$day->asString()] = $day;
         }
 
-        return new DrawnLap($lap, $finder->measure($lake, $mine), array_values($days), false);
+        return new DrawnLap($lap, $finder->measure($lake, $mine, $lap->isPart), array_values($days), false);
     }
 
     /**

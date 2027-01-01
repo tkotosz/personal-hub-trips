@@ -48,6 +48,15 @@ Feature: What the owner says about laps
       When the owner says the lap of only "Once more" was one after all
       Then it is refused: "isLap" is ALREADY_IN_LAP
 
+    Scenario: A ride of one that lost another ride
+      Given the owner adds a lap of "One half, The rest"
+      And the hub no longer has "The rest"
+      And these rides:
+        | id    | name      | started              | minutes | km | goes                  |
+        | again | Came back | 2026-07-08T07:00:00Z | 20      | 6  | around the other half |
+      When the owner adds a lap of "One half, Came back"
+      Then the laps that are kept are "Around it, Once more, One half + Came back, not One half + one that is gone"
+
     Scenario Outline: What can't be a lap
       When the owner adds a lap of "<rides>"
       Then it is refused: "activityIds" is <why>

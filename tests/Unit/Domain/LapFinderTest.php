@@ -98,6 +98,7 @@ final class LapFinderTest extends TestCase
             self::assertGreaterThan(9.98, $latitude, 'only the way around the lake is drawn');
         }
         self::assertEquals($laps[0], self::measure($ride), 'the same once it is known');
+        self::assertEquals($laps[0], new LapFinder()->measure(InventedLake::with(), [$ride], isPart: true));
     }
 
     public function testOfAPartOnlyWhatWasRecordedIsDrawn(): void
@@ -323,6 +324,33 @@ final class LapFinderTest extends TestCase
         self::assertEquals(self::whole($ride), self::measure($ride));
     }
 
+    /** @return iterable<string, array{Lake}> */
+    public static function otherLoops(): iterable
+    {
+        yield 'another outline' => [self::lakeOf([
+            InventedLoop::at(60.0, 0.0),
+            InventedLoop::at(60.0, 2.5),
+            InventedLoop::at(62.5, 2.5),
+            InventedLoop::at(60.0, 0.0),
+        ])];
+        yield 'no outline' => [self::lakeOf()];
+        yield 'another length, and all of the ride is a lap of it' => [InventedLake::named('Mirror Lake', 48_000)];
+    }
+
+    /** The rest of it says where the owner set out from. */
+    #[DataProvider('otherLoops')]
+    public function testAPartOfARideIsNeverTakenForAllOfIt(Lake $lake): void
+    {
+        $far = InventedLoop::at(-20.0, -0.2);
+        $ride = InventedLoop::ride('r1', '2026-05-01T09:00:00Z', [$far, ...InventedLoop::along(0, 11.6), $far]);
+
+        $lost = new LapFinder()->measure($lake, [$ride], isPart: true);
+
+        self::assertSame([true, true, true], [$lost->isPart, $lost->isLostPart, $lost->isOffSite()]);
+        self::assertSame($ride->distanceMeters, $lost->distanceMeters);
+        self::assertEquals(self::whole($ride), new LapFinder()->measure($lake, [$ride], isPart: false));
+    }
+
     /**
      * @param list<Activity> $rides
      * @return list<FoundLap>
@@ -334,7 +362,7 @@ final class LapFinderTest extends TestCase
 
     private static function measure(Activity ...$rides): FoundLap
     {
-        return new LapFinder()->measure(InventedLake::with(), array_values($rides));
+        return new LapFinder()->measure(InventedLake::with(), array_values($rides), isPart: false);
     }
 
     /** @param list<array{float, float}> ...$outline */

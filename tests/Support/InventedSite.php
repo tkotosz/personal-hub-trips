@@ -264,7 +264,7 @@ final readonly class InventedSite
     {
         $picked = PickedPhotos::chosen($photos);
 
-        return Lap::of(RandomUuid::next(), [HubId::fromTrusted($ride)], true)
+        return Lap::of(RandomUuid::next(), [HubId::fromTrusted($ride)], true, false)
             ->titled(Words::fromTrusted($title))
             ->showing($picked instanceof PickedPhotos ? $picked : throw new LogicException('Too many photos'));
     }

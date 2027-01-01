@@ -125,6 +125,30 @@ final class DrawnLakeTest extends TestCase
         self::assertSame(0, $drawn->sums->count);
     }
 
+    /** Its ride is somewhere else than the lake. */
+    public function testAPartOfARideThatIsNotFoundIsNoRecordAndNotForOthers(): void
+    {
+        $drawn = self::draw(
+            [InventedLake::lap('r1'), InventedLake::lap('r2')->asPart()],
+            InventedLake::ride('r1', '2026-05-01T09:00:00Z', 40),
+            InventedLake::ride('r2', '2026-05-02T09:00:00Z', 30),
+        );
+
+        self::assertSame([true, false], array_map(static fn (DrawnLap $lap): bool => $lap->isFastest, $drawn->laps));
+        self::assertTrue($drawn->laps[1]->found->isOffSite());
+        self::assertSame(2, $drawn->sums->count);
+
+        $others = $drawn->withoutLostParts();
+        self::assertSame(['Ride r1'], array_map(static fn (DrawnLap $lap): string => $lap->name(), $others->laps));
+        self::assertSame([1, 12_000.0], [$others->sums->count, $others->sums->distanceMeters]);
+
+        $none = self::draw(
+            [InventedLake::lap('r2')->asPart()],
+            InventedLake::ride('r2', '2026-05-02T09:00:00Z', 30),
+        )->withoutLostParts();
+        self::assertSame([0, ['suggested']], [$none->sums->count, $none->way]);
+    }
+
     public function testALapHasTheNameTheOwnerGaveItAndItsRidesSayTheRest(): void
     {
         $drawn = self::draw(

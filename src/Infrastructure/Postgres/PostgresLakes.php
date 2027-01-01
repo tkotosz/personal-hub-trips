@@ -86,7 +86,7 @@ final readonly class PostgresLakes implements Lakes
             $values,
         );
         $laps = [];
-        $sql = 'SELECT id, lake, activities, is_lap, is_by_hand, title, not_fastest, photos FROM lake_laps'
+        $sql = 'SELECT id, lake, activities, is_lap, is_by_hand, is_part, title, not_fastest, photos FROM lake_laps'
             . ($values === [] ? '' : ' WHERE lake = :id') . ' ORDER BY id';
         foreach ($this->database->rows($sql, $values) as $row) {
             $laps[$row->text('lake')][] = new Lap(
@@ -94,6 +94,7 @@ final readonly class PostgresLakes implements Lakes
                 array_map(HubId::fromTrusted(...), $row->texts('activities')),
                 $row->number('is_lap') === 1,
                 $row->number('is_by_hand') === 1,
+                $row->number('is_part') === 1,
                 Words::fromTrusted($row->text('title')),
                 Words::fromTrusted($row->textOrNull('not_fastest') ?? ''),
                 StoredIds::photos($row),
@@ -140,14 +141,16 @@ final readonly class PostgresLakes implements Lakes
         $this->database->run('DELETE FROM lake_laps WHERE lake = :lake', ['lake' => $id]);
         foreach ($lake->laps as $lap) {
             $this->database->run(
-                'INSERT INTO lake_laps (id, lake, activities, is_lap, is_by_hand, title, not_fastest, photos)'
-                . ' VALUES (:id, :lake, :activities, :is_lap, :is_by_hand, :title, :not_fastest, :photos)',
+                'INSERT INTO lake_laps (id, lake, activities, is_lap, is_by_hand, is_part, title,'
+                . ' not_fastest, photos)'
+                . ' VALUES (:id, :lake, :activities, :is_lap, :is_by_hand, :is_part, :title, :not_fastest, :photos)',
                 [
                     'id' => $lap->id->asString(),
                     'lake' => $id,
                     'activities' => StoredIds::write($lap->activities),
                     'is_lap' => $lap->isLap ? 1 : 0,
                     'is_by_hand' => $lap->isByHand ? 1 : 0,
+                    'is_part' => $lap->isPart ? 1 : 0,
                     'title' => $lap->title->asString(),
                     'not_fastest' => $lap->notFastest->orNull(),
                     'photos' => $lap->photos === null ? null : StoredIds::write($lap->photos->photos),

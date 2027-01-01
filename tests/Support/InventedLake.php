@@ -49,7 +49,7 @@ final readonly class InventedLake
     /** A lap nothing was said about, of these rides. */
     public static function lap(string ...$activities): Lap
     {
-        return Lap::of(RandomUuid::next(), array_values(array_map(HubId::fromTrusted(...), $activities)), false);
+        return Lap::of(RandomUuid::next(), array_values(array_map(HubId::fromTrusted(...), $activities)), false, false);
     }
 
     public static function leftOut(string ...$activities): Lap

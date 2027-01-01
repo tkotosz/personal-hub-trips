@@ -20,14 +20,10 @@ use DateTimeImmutable;
  */
 final readonly class SiteLakeParts
 {
-    /** How far a drawn way may be from the real one: this share of the loop, and never less or more than that. */
-    private const int SHARE_OF_LOOP = 4000;
-    private const float LEAST_METERS = 5.0;
-    private const float MOST_METERS = 30.0;
-
     /**
      * With the laps visitors may see, and no other: each of their rides was over for 24 hours, and none is kept off the
-     * site. The sums, the fastest one and the way are made of those alone.
+     * site. Of a longer ride only the part around the lake is there, and nothing while that can't be told. The sums,
+     * the fastest one and the way are made of those alone.
      */
     public static function seen(
         Lake $lake,
@@ -38,20 +34,20 @@ final readonly class SiteLakeParts
         return DrawnLake::of($lake, array_values(array_filter(
             $source->activities,
             static fn (Activity $ride): bool => !$ride->isOffSite && $ride->isLongOver($lake->zone, $now),
-        )), $finder);
+        )), $finder)->withoutLostParts();
     }
 
     /** @return array{loopMeters: float, outline: list<string>, way: list<string>, sums: array<string, mixed>} */
     public static function drawing(Lake $lake, DrawnLake $drawn): array
     {
         $sums = $drawn->sums;
-        $meters = max(self::LEAST_METERS, min(self::MOST_METERS, $lake->loopMeters / self::SHARE_OF_LOOP));
 
         return [
             'loopMeters' => (float) $lake->loopMeters,
             'outline' => $lake->outline,
             'way' => array_map(
-                static fn (string $line): string => EncodedLine::of(SimplerLine::of(EncodedLine::read($line), $meters)),
+                static fn (string $line): string
+                    => EncodedLine::of(SimplerLine::ofLoop(EncodedLine::read($line), $lake->loopMeters)),
                 $drawn->way,
             ),
             'sums' => [

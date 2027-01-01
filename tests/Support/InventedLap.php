@@ -21,7 +21,13 @@ final readonly class InventedLap
         'halfway around the lake' => [0, 2],
         'around the other half' => [2, 4],
         'along one side' => [1, 2],
+        self::FROM_A_DOOR => [0, 4],
     ];
+    /** The whole way around, with the way from a door in the south and back. */
+    private const string FROM_A_DOOR = 'around the lake, from a door far away';
+    private const array DOOR = [9.86, 20.01];
+    /** Every ride near the lake stays north of that. */
+    public const float SOUTH_OF_THE_LAKE = 9.98;
     /** How far to the north the lake of another file is. */
     private const float ELSEWHERE = 1.0;
 
@@ -91,10 +97,8 @@ final readonly class InventedLap
             return [];
         }
         [$first, $last] = self::WAYS[$way] ?? throw new LogicException("There is no such way: $way");
+        $line = array_map(static fn (int $corner): array => self::CORNERS[$corner % 4], range($first, $last));
 
-        return [EncodedLine::of(array_map(
-            static fn (int $corner): array => self::CORNERS[$corner % 4],
-            range($first, $last),
-        ))];
+        return [EncodedLine::of($way === self::FROM_A_DOOR ? [self::DOOR, ...$line, self::DOOR] : $line)];
     }
 }

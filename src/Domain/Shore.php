@@ -116,31 +116,9 @@ final readonly class Shore
 
     private function followsTheShore(FlatWay $way): bool
     {
-        $near = array_filter($this->places, fn (array $place): bool => $this->isNear($place, $way));
+        $near = array_filter($this->places, fn (array $place): bool => $way->isNear($place, $this->reach));
 
         return count($near) / count($this->places) >= self::NEAR;
-    }
-
-    /** @param array{float, float, ?int} $place */
-    private function isNear(array $place, FlatWay $way): bool
-    {
-        $before = $way->points[0];
-        foreach ($way->points as $point) {
-            $north = $point[0] - $before[0];
-            $east = $point[1] - $before[1];
-            $placeNorth = $place[0] - $before[0];
-            $placeEast = $place[1] - $before[1];
-            $squared = $north * $north + $east * $east;
-            $share = $squared > 0.0
-                ? max(0.0, min(1.0, ($placeNorth * $north + $placeEast * $east) / $squared))
-                : 0.0;
-            if (($placeNorth - $share * $north) ** 2 + ($placeEast - $share * $east) ** 2 < $this->reach ** 2) {
-                return true;
-            }
-            $before = $point;
-        }
-
-        return false;
     }
 
     /**

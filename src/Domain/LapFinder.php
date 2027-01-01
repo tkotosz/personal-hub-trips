@@ -70,16 +70,21 @@ final readonly class LapFinder
      * A lap that is known already.
      *
      * @param list<Activity> $rides its own, at least one, the first one first
+     * @param bool $isPart whether it is known to be a part of its ride: it is never taken for the whole of it then
      */
-    public function measure(Lake $lake, array $rides): FoundLap
+    public function measure(Lake $lake, array $rides, bool $isPart): FoundLap
     {
         if (count($rides) > 1) {
             return self::whole($rides);
         }
         $shore = Shore::of($lake);
         $near = $shore->cut($shore->way($rides[0]));
+        $found = $near === null ? null : self::inOneRide($lake, $shore, $rides[0], $near);
+        if ($isPart && $found?->isPart !== true) {
+            return self::lostPart($rides[0]);
+        }
 
-        return ($near === null ? null : self::inOneRide($lake, $shore, $rides[0], $near)) ?? self::whole($rides);
+        return $found ?? self::whole($rides);
     }
 
     /** @param FlatWay $near its way near the lake */
@@ -231,6 +236,20 @@ final readonly class LapFinder
             array_sum(array_map(static fn (Activity $ride): int => $ride->durationSeconds, $rides)),
             in_array(null, $climbs, true) ? null : array_sum($climbs),
             array_merge(...array_map(static fn (Activity $ride): array => $ride->route, $rides)),
+        );
+    }
+
+    /** With another outline or length of the lake, or another route of the ride, the part is not found. */
+    private static function lostPart(Activity $ride): FoundLap
+    {
+        return new FoundLap(
+            [$ride],
+            true,
+            $ride->distanceMeters,
+            $ride->durationSeconds,
+            $ride->elevationGainMeters,
+            $ride->route,
+            isLostPart: true,
         );
     }
 

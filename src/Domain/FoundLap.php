@@ -13,6 +13,8 @@ final readonly class FoundLap
      *     of those of the ride then
      * @param ?float $elevationGainMeters null when it is not known of one of them
      * @param list<string> $route encoded lines (`EncodedLine`)
+     * @param bool $isLostPart whether it can't be told any more which part of its ride it was: the numbers and the route
+     *     are those of the whole ride, which is not for visitors
      */
     public function __construct(
         public array $rides,
@@ -21,6 +23,7 @@ final readonly class FoundLap
         public int $durationSeconds,
         public ?float $elevationGainMeters,
         public array $route,
+        public bool $isLostPart = false,
     ) {
     }
 
@@ -39,9 +42,9 @@ final readonly class FoundLap
         );
     }
 
-    /** Whether the owner keeps one of its rides off their site. */
+    /** Whether it is kept off the owner's site: one of its rides is, or nobody knows which part of a ride it was. */
     public function isOffSite(): bool
     {
-        return array_any($this->rides, static fn (Activity $ride): bool => $ride->isOffSite);
+        return $this->isLostPart || array_any($this->rides, static fn (Activity $ride): bool => $ride->isOffSite);
     }
 }

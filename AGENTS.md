@@ -47,6 +47,10 @@ when a release needs a new setting, container or event label, which then changes
 - **Visitors see a lap only when each of its rides `isLongOver()` and none `isOffSite`** (`SiteLakeParts::seen()`), and every
   number of a lake is made of those laps. A change of a lake or its laps calls `SiteCopies::follow()` within it, a new lake too,
   and a removal `SiteCopies::followRemoval()`: the page and the list are both made anew.
+- **Who puts something on the site waits for a change of it, also while it is off** (`SitePages::rebuild()` locks the row either
+  way): else a copy made before the change would be kept after it, and show what was taken away.
+- **A lake gets its page under the lake's lock** (`KeepPage`): one whose `hasPage` goes meanwhile gets none.
+- **When only the photos don't answer, a lake's page still follows its rides** (`FollowRides`, `SitePages::rebuildWith()`).
 - **The list of the lakes has no state** (`SiteLakes`): whoever writes it asks the services first, then locks its row, and only
   then reads the lakes (`$make`). Read none of them before the lock: what was taken away in between would come back.
 - **A lake's page has no card and no position** (SQL `NULL`): every list of adventures, of a release from before too, leaves out
@@ -91,13 +95,17 @@ when a release needs a new setting, container or event label, which then changes
 - **A lap around a lake is kept as what was decided about it** (`Lap`): which rides it is made of, and what the owner said.
   How far, how long and where it went is asked each time. `DrawnLake` makes laps, sums, the fastest one and the way to draw in
   one place, from the activities it is given: for the owner all of them, for visitors only those they may see.
+- **A lap that was a part of a ride is never taken for all of it** (`Lap::$isPart`, `FoundLap::$isLostPart`): the whole way
+  leads to a door. With another outline or length it may not be found again; then it is not for visitors. The same for where
+  its photos were taken (`SiteLakeCopy::placeOf()`).
 - **The rule for a lap is `LapFinder` with `Shore`**, and looks for the stretch of a ride that closes, as a lake is often
   ridden around on the way to somewhere else. Its limits and the order in which parts of a ride are tried were found on real
   routes, which are not in this repository: another order finds other parts. Don't change one without trying it on real ones.
 - **A new lap is kept in `TakeLaps`**, called by whoever has all activities anyway (`ShowLakes`, `SaveLake`). It is looked for
   outside the lake's lock and kept under it, and only if the lake still has the loop it was looked for with and none of its
   rides is in a lap by now: the page and the worker ask at the same moment. What the owner said about a lap is never
-  touched by it. Another outline or length takes away only the laps nothing was said about.
+  touched by it. Another outline or length takes away only the laps nothing was said about. A lap that lost a ride holds
+  none of its others back (`Lake::withoutLapsThatLostARide()`), and goes only for a lap that has one of them (`withNewLap()`).
 - **What is on the site is of one of three kinds** (`AdventureKind`). Tell them apart with a `match` without a `default`: a
   lake taken for a trip empties its page.
 - The platform's services are asked only through `Activities` and `Photos`. One that does not answer as expected is a

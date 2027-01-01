@@ -53,7 +53,7 @@ final class SiteCopiesTest extends TestCase
         'activities.route', 'activities.heights',
         'weather.temperatureCelsius', 'weather.lowestCelsius', 'weather.highestCelsius', 'weather.sky',
         'weather.daylight', 'weather.windMetersPerSecond', 'weather.gustsMetersPerSecond',
-        'weather.windDirectionDegrees',
+        'weather.windDirectionDegrees', 'mainPhotoId',
     ];
     private const array TRAIL = [
         'kind', 'state', 'name', 'text', 'source.name', 'source.url', 'distanceMeters', 'officialMeters', 'doneMeters',
@@ -63,7 +63,7 @@ final class SiteCopiesTest extends TestCase
     ];
     private const array OUTING = [
         'number', 'day', 'name', 'sport', 'distanceMeters', 'durationSeconds', 'elevationGainMeters', 'note', 'stages',
-        'onTrailMeters', 'photos.stage', 'photos.alongMeters',
+        'onTrailMeters', 'photos.stage', 'photos.alongMeters', 'mainPhotoId',
     ];
 
     public function testTheFieldsOfATripAndNoOther(): void
@@ -132,6 +132,17 @@ final class SiteCopiesTest extends TestCase
             self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $name);
             self::assertStringContainsString($name, $all);
         }
+    }
+
+    public function testTheMainPhotosAreNamedAsThePhotosAre(): void
+    {
+        $day = self::listOf(self::ofTrip()->content, 'days')[1];
+        self::assertSame($day['mainPhotoId'], self::listOf($day, 'photos')[1]['id']);
+
+        $outing = self::listOf(self::ofTrail()->content, 'outings')[1];
+        $photo = self::listOf($outing, 'photos')[1]['photo'];
+        self::assertIsArray($photo);
+        self::assertSame($outing['mainPhotoId'], $photo['id']);
     }
 
     public function testAnotherKeyGivesThePicturesOtherNames(): void

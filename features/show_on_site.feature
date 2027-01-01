@@ -89,6 +89,16 @@ Feature: A trip on the owner's site
       And visitors see no photos of day 2
       And the photos of day 2 are still the hub's suggestion
 
+    Scenario: The main photo of a day whose photos are still the hub's suggestion
+      Given the owner makes the photo of "11:00" the main one of day 1
+      And the app does not say which photos the page shows
+      When the owner puts the trip on the site
+      Then visitors see no photo of day 1 as its main one
+      When the owner chooses the photos of "10:00, 11:00" for day 1
+      And the site is renewed
+      Then visitors see photo 2 of day 1 as its main one
+      And visitors see no photo of day 2 as its main one
+
     Scenario: Nothing is chosen when it could not be put on the site
       Given the other services are out of reach
       When the owner puts the trip on the site
@@ -249,6 +259,15 @@ Feature: A trip on the owner's site
       When the owner chooses the photos of "10:00" for day 1
       Then visitors see 1 photo of day 1
       And visitors can have 2 pictures of the 3 there were
+
+    Scenario: The main photo of a day
+      When the owner makes the photo of "11:00" the main one of day 1
+      Then visitors see photo 2 of day 1 as its main one
+      When the owner takes back the main photo of day 1
+      Then visitors see no photo of day 1 as its main one
+      When the owner makes the photo of "11:00" the main one of day 1
+      And the owner chooses the photos of "10:00" for day 1
+      Then visitors see no photo of day 1 as its main one
 
     Scenario: All photos of a day
       When the owner chooses no photos for day 1

@@ -8,6 +8,8 @@ use App\Application\AnswerActivity\AnswerActivity;
 use App\Application\AnswerActivity\Data\AnswerToKeep;
 use App\Application\ChangeTrail\ChangeTrail;
 use App\Application\ChangeTrail\Data\TrailChange;
+use App\Application\ChooseOutingMainPhoto\ChooseOutingMainPhoto;
+use App\Application\ChooseOutingMainPhoto\Data\OutingMainPhoto;
 use App\Application\ChooseOutingPhotos\ChooseOutingPhotos;
 use App\Application\ChooseOutingPhotos\Data\OutingPhotos;
 use App\Application\CreateTrail\CreateTrail;
@@ -76,7 +78,7 @@ final class AdminGraphQLTrailsTest extends TestCase
         . ' stamps { name latitude longitude stage alongMeters stampedOn }'
         . ' outings { activity { id name startedAt route heights } day note stages onTrailMeters towns { name }'
         . ' summits { name } photos { photo { id caption position { latitude longitude } } stage alongMeters }'
-        . ' photoCount arePhotosChosen }'
+        . ' photoCount arePhotosChosen mainPhotoId }'
         . ' asked { id sport name day startedAt distanceMeters route share onTrailMeters stages isLikely }'
         . ' declined { id sport name startedAt distanceMeters } } }';
 
@@ -231,6 +233,7 @@ final class AdminGraphQLTrailsTest extends TestCase
                 ],
                 'photoCount' => 9,
                 'arePhotosChosen' => true,
+                'mainPhotoId' => 'p1',
             ]],
             'asked' => [[
                 'id' => 'a2',
@@ -321,6 +324,20 @@ final class AdminGraphQLTrailsTest extends TestCase
             ['trailId' => 'x', 'activityId' => 'a1', 'photoIds' => ['p1', 'p2']],
             ChooseOutingPhotos::class,
             new OutingPhotos('x', 'a1', ['p1', 'p2']),
+        ];
+        yield 'a main photo' => [
+            'chooseOutingMainPhoto',
+            'ChooseOutingMainPhotoInput',
+            ['trailId' => 'x', 'activityId' => 'a1', 'photoId' => 'p1'],
+            ChooseOutingMainPhoto::class,
+            new OutingMainPhoto('x', 'a1', 'p1'),
+        ];
+        yield 'no main photo' => [
+            'chooseOutingMainPhoto',
+            'ChooseOutingMainPhotoInput',
+            ['trailId' => 'x', 'activityId' => 'a1', 'photoId' => null],
+            ChooseOutingMainPhoto::class,
+            new OutingMainPhoto('x', 'a1', null),
         ];
     }
 
@@ -451,6 +468,7 @@ final class AdminGraphQLTrailsTest extends TestCase
                 [new TrailPhoto(self::photo(), $place, 3), new TrailPhoto(self::photo(), null, null)],
                 9,
                 true,
+                HubId::fromTrusted('p1'),
             )],
             [new OnTrail(self::activity('a2'), self::passage())],
             [self::activity('a3')],

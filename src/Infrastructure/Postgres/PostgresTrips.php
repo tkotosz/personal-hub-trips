@@ -19,7 +19,7 @@ use App\Infrastructure\RandomUuid;
 use RuntimeException;
 use Turnout\Pipeline\DomainError;
 
-/** The trips in the tables `trips`, `trip_days` and `trip_captions`. */
+/** The trips in the tables `trips`, `trip_days`, `trip_main_photos` and `trip_captions`. */
 final readonly class PostgresTrips implements Trips
 {
     public function __construct(private Database $database)
@@ -89,7 +89,8 @@ final readonly class PostgresTrips implements Trips
         );
         $ofTrip = $values === [] ? '' : ' WHERE trip = :id';
         $days = [];
-        $sql = "SELECT trip, day, title, note, photos, suggested_from FROM trip_days$ofTrip ORDER BY day";
+        $sql = 'SELECT trip, day, title, note, photos, suggested_from, photo AS main_photo'
+            . " FROM trip_days LEFT JOIN trip_main_photos USING (trip, day)$ofTrip ORDER BY day";
         foreach ($this->database->rows($sql, $values) as $row) {
             $days[$row->text('trip')][$row->text('day')] = self::day($row);
         }
@@ -120,6 +121,7 @@ final readonly class PostgresTrips implements Trips
             Words::fromTrusted($row->text('title')),
             Words::fromTrusted($row->text('note')),
             StoredIds::photos($row),
+            StoredIds::mainPhoto($row),
         );
     }
 
@@ -145,6 +147,7 @@ final readonly class PostgresTrips implements Trips
             ],
         );
         $this->database->run('DELETE FROM trip_days WHERE trip = :trip', ['trip' => $id]);
+        $this->database->run('DELETE FROM trip_main_photos WHERE trip = :trip', ['trip' => $id]);
         foreach ($trip->days as $day) {
             $this->database->run(
                 'INSERT INTO trip_days (trip, day, title, note, photos, suggested_from)'
@@ -158,6 +161,12 @@ final readonly class PostgresTrips implements Trips
                     'suggested_from' => $day->photos?->suggestedFrom,
                 ],
             );
+            if ($day->mainPhoto !== null) {
+                $this->database->run(
+                    'INSERT INTO trip_main_photos (trip, day, photo) VALUES (:trip, :day, :photo)',
+                    ['trip' => $id, 'day' => $day->day->asString(), 'photo' => $day->mainPhoto->asString()],
+                );
+            }
         }
         $this->database->run('DELETE FROM trip_captions WHERE trip = :trip', ['trip' => $id]);
         foreach ($trip->captions as $photo => $caption) {

@@ -108,6 +108,7 @@ final readonly class PutTogether
             ))),
             $counted->photosOn($day),
             $decided->photos?->isChosen() === true,
+            $decided->mainPhoto,
         );
     }
 

@@ -76,6 +76,30 @@ final class PublicGraphQLTest extends TestCase
         );
     }
 
+    public function testTheMainPhotosAndNoneInTheCopiesOfAnOlderRelease(): void
+    {
+        $query = '{ publicTrip(slug: "silver-coast") { days { mainPhotoId photos { id } } }'
+            . ' publicTrail(slug: "silver-way") { outings { mainPhotoId photos { photo { id } } } } }';
+        foreach ([false, true] as $isOlder) {
+            $kernel = self::site(InventedSite::trip(1), InventedSite::trail(1), isOlder: $isOlder);
+            $answer = self::ask($kernel, $query);
+
+            self::assertIsArray($answer['publicTrip']);
+            self::assertIsArray($answer['publicTrip']['days']);
+            self::assertIsArray($answer['publicTrip']['days'][0]);
+            ['mainPhotoId' => $main, 'photos' => $photos] = $answer['publicTrip']['days'][0];
+            self::assertIsArray($photos);
+            self::assertSame($isOlder ? null : array_column($photos, 'id')[1], $main);
+
+            self::assertIsArray($answer['publicTrail']);
+            self::assertIsArray($answer['publicTrail']['outings']);
+            self::assertIsArray($answer['publicTrail']['outings'][0]);
+            ['mainPhotoId' => $main, 'photos' => $photos] = $answer['publicTrail']['outings'][0];
+            self::assertIsArray($photos);
+            self::assertSame($isOlder ? null : array_column(array_column($photos, 'photo'), 'id')[1], $main);
+        }
+    }
+
     public function testThePreviewOfEach(): void
     {
         $kernel = self::site(InventedSite::trip(), InventedSite::trail());
@@ -164,9 +188,18 @@ final class PublicGraphQLTest extends TestCase
         ], $schema->listsWithoutASize());
     }
 
-    /** The service with these on the owner's site. */
-    private static function site(Trip $trip, ?Trail $trail = null, int $days = 2, int $photos = 2): Kernel
-    {
+    /**
+     * The service with these on the owner's site.
+     *
+     * @param bool $isOlder whether a release without main photos made the copies
+     */
+    private static function site(
+        Trip $trip,
+        ?Trail $trail = null,
+        int $days = 2,
+        int $photos = 2,
+        bool $isOlder = false,
+    ): Kernel {
         $kernel = TestContainer::kernel();
         $pages = $kernel->container()->get(SitePages::class);
         $source = InventedSite::source($days, $photos);
@@ -183,10 +216,29 @@ final class PublicGraphQLTest extends TestCase
                     $source,
                     InventedSite::later(),
                 );
+            if ($isOlder && $copy !== null) {
+                $content = self::withoutMainPhotos($copy->content);
+                $copy = new PublicCopy($copy->card, $content, $copy->position, $copy->pictures, $copy->cover);
+            }
             $pages->publish($page, $page->state, $source, $copy, InventedSite::later());
         }
 
         return $kernel;
+    }
+
+    /**
+     * @template K of array-key
+     * @param array<K, mixed> $of
+     * @return array<K, mixed>
+     */
+    private static function withoutMainPhotos(array $of): array
+    {
+        unset($of['mainPhotoId']);
+
+        return array_map(
+            static fn (mixed $value): mixed => is_array($value) ? self::withoutMainPhotos($value) : $value,
+            $of,
+        );
     }
 
     /** @return array<array-key, mixed> the data: there are no errors */

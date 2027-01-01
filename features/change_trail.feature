@@ -113,6 +113,56 @@ Feature: Changing a trail
       And the owner opens the trail
       Then "First walk" shows 2 of 4 photos
 
+  Rule: The main photo of an outing is a choice of its own, apart from the cover
+
+    Background:
+      Given 4 photos on "First walk", one every 10 minutes
+      And the owner opened the trail
+
+    Scenario: The cover is not the main photo of its outing
+      When the owner makes photo 2 the cover of the trail
+      And the owner opens the trail
+      Then "First walk" has no main photo
+
+    Scenario: Chosen, and the cover is another
+      Given the owner makes photo 2 the cover of the trail
+      When the owner makes photo 3 the main one of "First walk"
+      And the owner opens the trail
+      Then the main photo of "First walk" is photo 3
+      And the cover of the trail is photo 2
+      And the photos of "First walk" are still the hub's suggestion
+
+    Scenario: Taken back
+      Given the owner makes photo 3 the main one of "First walk"
+      When the owner takes back the main photo of "First walk"
+      And the owner opens the trail
+      Then "First walk" has no main photo
+
+    Scenario: Taken off the page, and put back
+      Given the owner makes photo 3 the main one of "First walk"
+      When the owner chooses photos 1 and 2 of "First walk"
+      And the owner opens the trail
+      Then "First walk" has no main photo
+      When the owner chooses photos 1 and 3 of "First walk"
+      And the owner opens the trail
+      Then the main photo of "First walk" is photo 3
+
+    Scenario: It comes back with its outing
+      Given the owner makes photo 3 the main one of "First walk"
+      And the owner says "First walk" is not part of the trail
+      When the owner says "First walk" is part of the trail
+      And the owner opens the trail
+      Then the main photo of "First walk" is photo 3
+
+    Scenario: One that is not on the page
+      Given the owner chooses photos 1 and 2 of "First walk"
+      When the owner makes photo 3 the main one of "First walk"
+      Then it is refused: "photoId" is NOT_OF_OUTING
+
+    Scenario: Only of outings
+      When the owner makes photo 3 the main one of "Next walk"
+      Then it is refused: "activityId" is NOT_PART
+
   Rule: A trail whose way was changed is measured anew
 
     Scenario: Another line

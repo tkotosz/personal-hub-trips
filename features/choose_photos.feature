@@ -69,6 +69,61 @@ Feature: Choosing photos
       When the owner makes the photo of "09:30" the cover
       Then it is refused: "coverPhotoId" is NOT_SHOWN
 
+  Rule: The main photo of a day is a choice of its own, apart from the cover
+
+    Background:
+      Given the owner opened the trip
+
+    Scenario: The cover is not the main photo of its day
+      When the owner makes the photo of "09:30" the cover
+      And the owner opens the trip
+      Then day 1 has no main photo
+
+    Scenario: Chosen, from the photos the hub suggested
+      When the owner makes the photo of "09:30" the main one of day 1
+      And the owner opens the trip
+      Then the main photo of day 1 is the one of "09:30"
+      And the cover is the photo of "10:00"
+      And the photos of day 1 are still the hub's suggestion
+
+    Scenario: One photo may be both
+      When the owner makes the photo of "09:30" the main one of day 1
+      And the owner makes the photo of "09:30" the cover
+      And the owner opens the trip
+      Then the main photo of day 1 is the one of "09:30"
+      And the cover is the photo of "09:30"
+
+    Scenario: Taken back
+      Given the owner makes the photo of "09:30" the main one of day 1
+      When the owner takes back the main photo of day 1
+      And the owner opens the trip
+      Then day 1 has no main photo
+
+    Scenario: Taken off the page, and put back
+      Given the owner makes the photo of "09:30" the main one of day 1
+      When the owner chooses the photos of "10:00, 11:00" for day 1
+      And the owner opens the trip
+      Then day 1 has no main photo
+      When the owner chooses the photos of "09:30, 11:00" for day 1
+      And the owner opens the trip
+      Then the main photo of day 1 is the one of "09:30"
+
+    Scenario: It no longer exists
+      Given the owner chooses the photos of "09:30, 11:00" for day 1
+      And the owner makes the photo of "09:30" the main one of day 1
+      And the photo of "09:30" no longer exists
+      When the owner opens the trip
+      Then day 1 has no main photo
+
+    Scenario: One that is not on the page
+      Given the owner chooses the photos of "11:00" for day 1
+      When the owner makes the photo of "09:30" the main one of day 1
+      Then it is refused: "photoId" is NOT_OF_DAY
+
+    Scenario: One of another day
+      When the owner makes the photo of "09:30" the main one of day 2
+      Then it is refused: "photoId" is NOT_OF_DAY
+
   Rule: A caption stands under a photo of the page
 
     Background:

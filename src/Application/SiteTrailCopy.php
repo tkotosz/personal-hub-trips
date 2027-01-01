@@ -145,6 +145,7 @@ final readonly class SiteTrailCopy
                 }, SiteParts::chosen($answer?->photos, $source)),
                 0,
                 true,
+                $answer?->mainPhoto,
             );
         }
 
@@ -228,6 +229,7 @@ final readonly class SiteTrailCopy
     private static function outing(int $number, ShownOuting $outing, TrailLine $line, SitePage $page): array
     {
         $activity = $outing->activity;
+        $main = $outing->mainPhoto();
 
         return [
             'number' => $number,
@@ -247,6 +249,7 @@ final readonly class SiteTrailCopy
                 'stage' => $photo->point === null ? null : $line->stageAt($photo->point)->number,
                 'alongMeters' => $photo->point === null ? null : $line->metersTo($photo->point),
             ], $outing->photos),
+            'mainPhotoId' => $main === null ? null : $page->pictureOf($main->photo->id),
         ];
     }
 

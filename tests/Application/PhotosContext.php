@@ -8,6 +8,8 @@ use App\Application\CaptionPhoto\CaptionPhoto;
 use App\Application\CaptionPhoto\Data\CaptionToWrite;
 use App\Application\ChangeTrip\ChangeTrip;
 use App\Application\ChangeTrip\Data\TripChange;
+use App\Application\ChooseMainPhoto\ChooseMainPhoto;
+use App\Application\ChooseMainPhoto\Data\MainPhoto;
 use App\Application\ChoosePhotos\ChoosePhotos;
 use App\Application\ChoosePhotos\Data\PhotosToShow;
 use App\Domain\Photo;
@@ -20,7 +22,10 @@ use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipelines;
 use Webmozart\Assert\Assert;
 
-/** The steps of the ChoosePhotos and CaptionPhoto use cases, and of the cover (features/choose_photos.feature). */
+/**
+ * The steps of the ChoosePhotos, ChooseMainPhoto and CaptionPhoto use cases, and of the cover
+ * (features/choose_photos.feature).
+ */
 final class PhotosContext implements Context
 {
     public function __construct(
@@ -69,6 +74,18 @@ final class PhotosContext implements Context
         );
     }
 
+    #[When('/^the owner makes the photo of "([^"]+)" the main one of day (\d+)$/')]
+    public function theOwnerMakesItMain(string $time, int $day): void
+    {
+        $this->chooseMain($day, $this->idOf($time));
+    }
+
+    #[When('/^the owner takes back the main photo of day (\d+)$/')]
+    public function theOwnerTakesTheMainOneBack(int $day): void
+    {
+        $this->chooseMain($day, null);
+    }
+
     #[When('/^the owner writes "([^"]*)" under the photo of "([^"]+)"$/')]
     public function theOwnerWritesUnder(string $caption, string $time): void
     {
@@ -82,6 +99,18 @@ final class PhotosContext implements Context
     public function theCoverIs(string $time): void
     {
         Assert::same($this->open->page()->cover?->photo->id->asString(), $this->idOf($time));
+    }
+
+    #[Then('/^the main photo of day (\d+) is the one of "([^"]+)"$/')]
+    public function theMainOneIs(int $day, string $time): void
+    {
+        Assert::same($this->open->shownDay($day)->mainPhoto()?->photo->id->asString(), $this->idOf($time));
+    }
+
+    #[Then('/^day (\d+) has no main photo$/')]
+    public function thereIsNoMainOne(int $day): void
+    {
+        Assert::null($this->open->shownDay($day)->mainPhoto());
     }
 
     #[Then('/^under the photo of "([^"]+)" stands (?:nothing|"([^"]+)")$/')]
@@ -102,6 +131,14 @@ final class PhotosContext implements Context
         $this->last->value = $this->pipelines->run(
             ChoosePhotos::class,
             new PhotosToShow($this->open->id(), $this->open->day($day), $ids),
+        );
+    }
+
+    private function chooseMain(int $day, ?string $id): void
+    {
+        $this->last->value = $this->pipelines->run(
+            ChooseMainPhoto::class,
+            new MainPhoto($this->open->id(), $this->open->day($day), $id),
         );
     }
 

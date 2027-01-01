@@ -8,6 +8,8 @@ use App\Application\AnswerActivity\AnswerActivity;
 use App\Application\AnswerActivity\Data\AnswerToKeep;
 use App\Application\ChangeTrail\ChangeTrail;
 use App\Application\ChangeTrail\Data\TrailChange;
+use App\Application\ChooseOutingMainPhoto\ChooseOutingMainPhoto;
+use App\Application\ChooseOutingMainPhoto\Data\OutingMainPhoto;
 use App\Application\ChooseOutingPhotos\ChooseOutingPhotos;
 use App\Application\ChooseOutingPhotos\Data\OutingPhotos;
 use App\Application\DrawTrail\Data\TrailToDraw;
@@ -26,8 +28,8 @@ use Turnout\Pipelines;
 use Webmozart\Assert\Assert;
 
 /**
- * The steps of the ChangeTrail, AnswerActivity, NoteOuting, ChooseOutingPhotos, DrawTrail and RemoveTrail use cases
- * (features/change_trail.feature).
+ * The steps of the ChangeTrail, AnswerActivity, NoteOuting, ChooseOutingPhotos, ChooseOutingMainPhoto, DrawTrail and
+ * RemoveTrail use cases (features/change_trail.feature).
  */
 final class ChangeTrailContext implements Context
 {
@@ -109,6 +111,18 @@ final class ChangeTrailContext implements Context
         $this->choose($name, []);
     }
 
+    #[When('/^the owner makes photo (\d+) the main one of "([^"]+)"$/')]
+    public function theOwnerMakesItMain(int $number, string $name): void
+    {
+        $this->chooseMain($name, "photo-$number");
+    }
+
+    #[When('/^the owner takes back the main photo of "([^"]+)"$/')]
+    public function theOwnerTakesTheMainOneBack(string $name): void
+    {
+        $this->chooseMain($name, null);
+    }
+
     #[When('the owner draws the trail from :file')]
     public function theOwnerDraws(string $file): void
     {
@@ -141,6 +155,24 @@ final class ChangeTrailContext implements Context
         Assert::same($this->open->page()->cover?->id->asString(), "photo-$number");
     }
 
+    #[Then('/^the main photo of "([^"]+)" is photo (\d+)$/')]
+    public function theMainOneIs(string $name, int $number): void
+    {
+        Assert::same($this->open->outing($name)->mainPhoto()?->photo->id->asString(), "photo-$number");
+    }
+
+    #[Then('/^"([^"]+)" has no main photo$/')]
+    public function thereIsNoMainOne(string $name): void
+    {
+        Assert::null($this->open->outing($name)->mainPhoto());
+    }
+
+    #[Then('/^the photos of "([^"]+)" are still the hub\'s suggestion$/')]
+    public function theyAreASuggestion(string $name): void
+    {
+        Assert::false($this->open->outing($name)->arePhotosChosen);
+    }
+
     private function change(TrailChange $change): void
     {
         $this->last->value = $this->pipelines->run(ChangeTrail::class, $change);
@@ -152,6 +184,14 @@ final class ChangeTrailContext implements Context
         $this->last->value = $this->pipelines->run(
             ChooseOutingPhotos::class,
             new OutingPhotos($this->open->id(), $this->idOf($name), $ids),
+        );
+    }
+
+    private function chooseMain(string $name, ?string $id): void
+    {
+        $this->last->value = $this->pipelines->run(
+            ChooseOutingMainPhoto::class,
+            new OutingMainPhoto($this->open->id(), $this->idOf($name), $id),
         );
     }
 

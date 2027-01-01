@@ -267,12 +267,20 @@ final class InMemorySite implements SitePages, PublicPages, Previews
      * @return array<string, array{AdventureId, ?DateTimeImmutable, DateTimeImmutable}> by id: which one, when it was
      *     tried and since when it is on the site
      */
-    public function waiting(DateTimeImmutable $before): array
+    public function waiting(DateTimeImmutable $before, DateTimeImmutable $unfinishedBefore): array
     {
         $waiting = [];
         foreach ($this->all() as $id => $page) {
             $copy = $this->copies[$id] ?? null;
-            if ($copy === null || $copy['state'] !== $page->state || $copy['at'] < $before) {
+            $isUnfinished = array_any(
+                $copy['copy']->pictures ?? [],
+                static fn (Photo $photo): bool => $photo->largeFile === null,
+            );
+            if (
+                $copy === null
+                || $copy['state'] !== $page->state
+                || $copy['at'] < ($isUnfinished ? $unfinishedBefore : $before)
+            ) {
                 $waiting[$id] = [$page->adventure, $this->tried[$id] ?? null, $page->publishedAt];
             }
         }

@@ -982,7 +982,7 @@ type LakeLap {
   to: String!
   "Days it was ridden on."
   dayCount: Int!
-  "With `endsAt`, when a photo was taken that can be chosen for it: from half an hour before its first ride to half an hour after its last, the nights between them included."
+  "With `endsAt`, when a photo was taken that can be chosen for it: on the days of its rides in the lake's time zone, what came before, between and after them included."
   startsAt: DateTime!
   endsAt: DateTime!
   activityIds: [ID!]!

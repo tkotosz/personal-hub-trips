@@ -9,6 +9,7 @@ use App\Application\ShowLakes\ReadModel\ShownLap;
 use App\Application\ShowTrip\ReadModel\ShownPhoto;
 use App\Domain\Activity;
 use App\Domain\LapSums;
+use App\Domain\TimeZone;
 
 /** A lake as the schema's type `Lake`, without where it is on the site. */
 final readonly class LakeFields
@@ -21,6 +22,7 @@ final readonly class LakeFields
     public static function lake(ShownLake $shown): array
     {
         $lake = $shown->lake;
+        $lap = static fn (ShownLap $lap): array => self::lap($lap, $lake->zone);
 
         return [
             'id' => $lake->id->asString(),
@@ -31,8 +33,8 @@ final readonly class LakeFields
             'outline' => $lake->outline,
             'way' => $shown->drawn->way,
             'sums' => self::sums($shown->drawn->sums),
-            'laps' => array_map(self::lap(...), $shown->laps),
-            'leftOut' => array_map(self::lap(...), $shown->leftOut),
+            'laps' => array_map($lap, $shown->laps),
+            'leftOut' => array_map($lap, $shown->leftOut),
             'hasPage' => $lake->hasPage,
             'spot' => $lake->spot === null ? null : ['id' => $lake->spot->asString()],
         ];
@@ -55,10 +57,10 @@ final readonly class LakeFields
     }
 
     /** @return array<string, mixed> */
-    private static function lap(ShownLap $shown): array
+    private static function lap(ShownLap $shown, TimeZone $zone): array
     {
         $drawn = $shown->drawn;
-        $span = $drawn->found->spanOfChoice();
+        $span = $drawn->found->spanOfChoice($zone);
 
         return [
             'id' => $drawn->lap->id->asString(),

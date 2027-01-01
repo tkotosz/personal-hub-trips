@@ -14,21 +14,26 @@ use DateTimeImmutable;
 final readonly class PostgresRenewals implements Renewals
 {
     private const string IS_DUE = '(copied_state IS DISTINCT FROM state OR copied_at < :before)';
+    private const string IS_UNFINISHED = '(copied_at < :unfinishedBefore AND EXISTS'
+        . ' (SELECT 1 FROM site_pictures p WHERE p.adventure = site_pages.adventure AND p.file IS NULL))';
 
     public function __construct(private Database $database)
     {
     }
 
-    public function next(DateTimeImmutable $before, DateTimeImmutable $now): ?AdventureId
-    {
+    public function next(
+        DateTimeImmutable $before,
+        DateTimeImmutable $unfinishedBefore,
+        DateTimeImmutable $now,
+    ): ?AdventureId {
         $row = $this->database->rows(
             "SELECT id, kind FROM (SELECT trip AS id, 'TRIP' AS kind, tried_at, shared_at AS since FROM trip_shares"
             . ' WHERE ' . self::IS_DUE
             . " UNION ALL SELECT adventure, CASE WHEN trip IS NOT NULL THEN 'TRIP' WHEN trail IS NOT NULL THEN 'TRAIL'"
             . " ELSE 'LAKE' END, tried_at, published_at"
-            . ' FROM site_pages WHERE is_on = 1 AND ' . self::IS_DUE
+            . ' FROM site_pages WHERE is_on = 1 AND (' . self::IS_DUE . ' OR ' . self::IS_UNFINISHED . ')'
             . ') AS waiting ORDER BY tried_at NULLS FIRST, since LIMIT 1',
-            ['before' => Times::write($before)],
+            ['before' => Times::write($before), 'unfinishedBefore' => Times::write($unfinishedBefore)],
         )[0] ?? null;
         if ($row === null) {
             return null;

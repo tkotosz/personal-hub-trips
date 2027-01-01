@@ -122,7 +122,7 @@ most, those that were none aside.
 
 - `addLap`: a lap the hub did not find, from rides in any order; they are put in the order they were ridden.
 - `changeLap`: it was no lap, and is not found again; or it was one after all. Its title; and why it can't be the fastest.
-- `chooseLapPhotos`: its photos, from those taken during it or half an hour around it. The hub suggests none.
+- `chooseLapPhotos`: its photos, from those taken on the days of its rides, and between them. The hub suggests none.
 - A lake with another outline or another length is looked at anew: laps about which nothing was said are found again or are gone,
   and those the owner said something about stay.
 
@@ -238,8 +238,8 @@ read it there, so it says less than a shared trip:
 - **What the owner takes away is gone with that change**, also while other services are down: the copy is made anew
   within it, from the trip or trail as it is now and what the services said the last time (`site_sources`, which no
   visitor's question reads). A photo that got its place from an activity taken away has no place any more. What was added
-  comes with the worker, seconds later, and what changed elsewhere, or a day whose time has come, within an hour. Shared
-  trips and the site are one queue.
+  comes with the worker, seconds later, and what changed elsewhere, or a day whose time has come, within an hour; while a large
+  picture of a page is still being made, every two minutes. Shared trips and the site are one queue.
 - **How a page is shown changes in the same way** (`showOnSite` for one that is on the site): its notes, its address and who
   made the trail first, then the other services are asked. When they don't answer, that stays changed, and the answer says
   that the rest follows (`isPending`).

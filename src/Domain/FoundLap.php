@@ -30,12 +30,12 @@ final readonly class FoundLap
         return $this->isPart ? $this->rides[0]->distanceMeters : null;
     }
 
-    /** When a photo was taken that the owner may choose for it: the nights between its rides too. */
-    public function spanOfChoice(): Span
+    /** When a photo was taken that the owner may choose for it: on the days of its rides, and between them. */
+    public function spanOfChoice(TimeZone $zone): Span
     {
         return new Span(
-            $this->rides[0]->spanOfChoice()->from,
-            $this->rides[count($this->rides) - 1]->spanOfChoice()->to,
+            $this->rides[0]->spanOfChoice($zone)->from,
+            $this->rides[count($this->rides) - 1]->spanOfChoice($zone)->to,
         );
     }
 

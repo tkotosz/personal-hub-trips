@@ -15,7 +15,6 @@ use App\Domain\Lake;
 use App\Domain\LapFinder;
 use App\Domain\Photo;
 use App\Domain\Photos;
-use App\Domain\Span;
 use App\Domain\Words;
 
 /** Each lake with its laps as they were ridden, and their photos. */
@@ -32,7 +31,7 @@ final readonly class PutTogether
             fn (Lake $lake): DrawnLake => DrawnLake::of($lake, $asked->activities, $this->finder),
             $found->lakes,
         );
-        $counts = $found->query->withPhotoCounts ? $this->counts($drawn) : [];
+        $counts = $found->query->withPhotoCounts ? $this->counts($found->lakes, $drawn) : [];
         $photos = $asked->photos->answer();
         $show = static fn (DrawnLap $lap): ShownLap => new ShownLap(
             $lap,
@@ -53,22 +52,20 @@ final readonly class PutTogether
     /**
      * Of all laps in one question.
      *
-     * @param list<DrawnLake> $lakes
+     * @param list<Lake> $lakes
+     * @param list<DrawnLake> $drawn
      * @return array<string, int> by the lap's id
      */
-    private function counts(array $lakes): array
+    private function counts(array $lakes, array $drawn): array
     {
-        $laps = array_merge(...array_map(
-            static fn (DrawnLake $lake): array => [...$lake->laps, ...$lake->leftOut],
-            $lakes,
-        ));
+        $spans = [];
+        foreach ($drawn as $number => $lake) {
+            foreach ([...$lake->laps, ...$lake->leftOut] as $lap) {
+                $spans[$lap->lap->id->asString()] = $lap->found->spanOfChoice($lakes[$number]->zone);
+            }
+        }
 
-        return array_combine(
-            array_map(static fn (DrawnLap $lap): string => $lap->lap->id->asString(), $laps),
-            $this->photos->count(
-                array_map(static fn (DrawnLap $lap): Span => $lap->found->spanOfChoice(), $laps),
-            )->answer(),
-        );
+        return array_combine(array_keys($spans), $this->photos->count(array_values($spans))->answer());
     }
 
     /**

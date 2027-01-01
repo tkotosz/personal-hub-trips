@@ -108,11 +108,11 @@ Feature: What the owner says about laps
     Background:
       Given these photos:
         | id     | taken                |
-        | early  | 2026-05-01T06:29:00Z |
-        | start  | 2026-05-01T06:30:00Z |
+        | early  | 2026-04-30T22:59:00Z |
+        | start  | 2026-04-30T23:00:00Z |
         | bridge | 2026-05-01T07:20:00Z |
-        | end    | 2026-05-01T08:10:00Z |
-        | late   | 2026-05-01T08:11:00Z |
+        | end    | 2026-05-01T22:59:00Z |
+        | late   | 2026-05-01T23:01:00Z |
 
     Scenario: In the order they were taken, their large pictures asked for
       When the owner chooses "end, start" of the lap "Around it"
@@ -120,7 +120,7 @@ Feature: What the owner says about laps
       Then the lap "Around it" shows "start, end"
       And large pictures of "start, end" are asked for
 
-    Scenario Outline: Only from half an hour before it to half an hour after it
+    Scenario Outline: Only from its day, by the clocks at the lake
       When the owner chooses "bridge, <photo>" of the lap "Around it"
       Then it is refused: "photoIds" is NOT_OF_LAP
 
@@ -130,8 +130,8 @@ Feature: What the owner says about laps
         | late    |
         | nothing |
 
-    Scenario: Its end is when its recording ends, as the hub says
-      Given the recording of the lap "Around it" ended at "2026-05-01T08:00:00Z"
+    Scenario: It went on past midnight, as its recording says
+      Given the recording of the lap "Around it" ended at "2026-05-01T23:10:00Z"
       When the owner chooses "late" of the lap "Around it"
       And the owner opens the lake "Mirror Lake" with its photos
       Then the lap "Around it" shows "late"

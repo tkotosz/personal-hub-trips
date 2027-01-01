@@ -11,6 +11,7 @@ use App\Domain\DrawnLap;
 use App\Domain\Lap;
 use App\Domain\LapFinder;
 use App\Domain\Span;
+use App\Domain\TimeZone;
 use App\Domain\Words;
 use App\Tests\Support\InventedLake;
 use PHPUnit\Framework\TestCase;
@@ -136,9 +137,9 @@ final class DrawnLakeTest extends TestCase
         self::assertTrue($drawn->laps[0]->found->isOffSite());
         self::assertNull($drawn->laps[0]->found->rideMeters());
         self::assertEquals(new Span(
-            new DateTimeImmutable('2026-05-01T08:30:00Z'),
-            new DateTimeImmutable('2026-05-02T10:10:01Z'),
-        ), $drawn->laps[0]->found->spanOfChoice());
+            new DateTimeImmutable('2026-04-30T22:00:00Z'),
+            new DateTimeImmutable('2026-05-02T22:00:00Z'),
+        ), $drawn->laps[0]->found->spanOfChoice(TimeZone::fromTrusted('Europe/Paris')), 'its days by those clocks');
     }
 
     /** @param list<Lap> $laps */

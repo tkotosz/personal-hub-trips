@@ -101,6 +101,17 @@ final class HubContext implements Context
         ]));
     }
 
+    /** Nobody has read it yet, unlike the one above. */
+    #[Given('/^the recording of "([^"]+)" goes until "([^"]+)"$/')]
+    public function itsRecordingGoesUntil(string $name, string $end): void
+    {
+        $activity = $this->activity($name);
+        $this->activities->recordings[$activity->id->asString()] = Recording::of([
+            new TrackPoint($activity->startedAt, null, 100.0),
+            new TrackPoint(new DateTimeImmutable($end), null, 100.0),
+        ]);
+    }
+
     #[Given('recordings cannot be read')]
     public function recordingsCannotBeRead(): void
     {

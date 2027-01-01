@@ -18,7 +18,7 @@ use App\Domain\TrailSource;
 use App\Domain\Trip;
 use Psr\Clock\ClockInterface;
 
-/** Before any service is asked: whether it can be on the site, at this address, and who made the trail. */
+/** Before anything changes: whether it can be on the site, at this address, and who made the trail. */
 final readonly class Check
 {
     public function __construct(
@@ -47,14 +47,15 @@ final readonly class Check
         if ($source instanceof InvalidValue) {
             return $source;
         }
-        // of a trail its way is there also while nothing was done of it
-        $first = $adventure instanceof Trip ? $adventure->period->first() : null;
+        $page = $this->pages->of($id);
+        // of a trail its way is there also while nothing was done of it, and what is on the site stays on
+        $first = $page === null && $adventure instanceof Trip ? $adventure->period->first() : null;
         if ($first?->isLongOver($adventure->zone, $this->clock->now()) === false) {
             return PutOn::nothing();
         }
 
         return $slug === null || $this->pages->isFree($slug, $id)
-            ? new Checked($id, $slug, $command->withNotes, $source)
+            ? new Checked($id, $slug, $command->withNotes, $source, $command->photos ?? [], $page)
             : PutOn::taken();
     }
 

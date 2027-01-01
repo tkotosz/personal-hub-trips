@@ -6,6 +6,7 @@ namespace App\Tests\Ports\Http;
 
 use App\Application\ShowOnSite\Data\AdventureToShow;
 use App\Application\ShowOnSite\Data\NamedSource;
+use App\Application\ShowOnSite\Data\OnSite;
 use App\Application\ShowOnSite\ShowOnSite;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrail\ShowTrail;
@@ -31,8 +32,10 @@ use Turnout\Testing\StandIn;
 final class AdminGraphQLSiteTest extends TestCase
 {
     private const string PUT = 'mutation ($input: ShowOnSiteInput!) { showOnSite(input: $input)'
-        . ' { site { url slug withNotes publishedAt source { name url } } userErrors { path code message } } }';
-    private const string TAKE = 'mutation { takeOffSite(id: "x") { site { slug } userErrors { path code } } }';
+        . ' { site { url slug withNotes publishedAt source { name url } } isPending'
+        . ' userErrors { path code message } } }';
+    private const string TAKE = 'mutation { takeOffSite(id: "x")'
+        . ' { site { slug } isPending userErrors { path code } } }';
     private const array CLUB = ['name' => 'Lantern Club', 'url' => 'https://lanterns.example.org/'];
     private const array PAGE = [
         'url' => 'https://example.org/adventures/silver-coast',
@@ -44,41 +47,57 @@ final class AdminGraphQLSiteTest extends TestCase
 
     public function testPuttingItOn(): void
     {
-        $put = StandIn::giving(InventedSite::page(InventedSite::trip()));
+        $put = StandIn::giving(new OnSite(InventedSite::page(InventedSite::trip()), false));
 
         self::assertSame(
-            ['showOnSite' => ['site' => self::PAGE, 'userErrors' => []]],
+            ['showOnSite' => ['site' => self::PAGE, 'isPending' => false, 'userErrors' => []]],
             self::ask(self::PUT, [ShowOnSite::class => $put], ['id' => 'x']),
         );
-        self::assertEquals(new AdventureToShow('x', null, true, null), $put->received());
+        self::assertEquals(new AdventureToShow('x', null, true, null, null), $put->received());
 
-        self::ask(self::PUT, [ShowOnSite::class => $put], ['id' => 'x', 'slug' => 'by-the-sea', 'withNotes' => false]);
-        self::assertEquals(new AdventureToShow('x', 'by-the-sea', false, null), $put->received());
+        self::ask(self::PUT, [ShowOnSite::class => $put], [
+            'id' => 'x',
+            'slug' => 'by-the-sea',
+            'withNotes' => false,
+            'photos' => ['p1', 'p2'],
+        ]);
+        self::assertEquals(new AdventureToShow('x', 'by-the-sea', false, null, ['p1', 'p2']), $put->received());
+    }
+
+    public function testWhatFollowsWhenTheOtherServicesAnswer(): void
+    {
+        $put = StandIn::giving(new OnSite(InventedSite::page(InventedSite::trip()), isPending: true));
+
+        self::assertSame(
+            ['showOnSite' => ['site' => self::PAGE, 'isPending' => true, 'userErrors' => []]],
+            self::ask(self::PUT, [ShowOnSite::class => $put], ['id' => 'x']),
+        );
     }
 
     public function testNamingWhoMadeATrail(): void
     {
-        $put = StandIn::giving(InventedSite::page(InventedSite::trail()));
+        $put = StandIn::giving(new OnSite(InventedSite::page(InventedSite::trail()), false));
 
         $answer = self::ask(self::PUT, [ShowOnSite::class => $put], ['id' => 'x', 'source' => self::CLUB]);
 
-        self::assertEquals(new AdventureToShow('x', null, true, new NamedSource(...self::CLUB)), $put->received());
+        $named = new NamedSource(...self::CLUB);
+        self::assertEquals(new AdventureToShow('x', null, true, $named, null), $put->received());
         self::assertSame(['showOnSite' => ['site' => [
             ...self::PAGE,
             'url' => 'https://example.org/adventures/silver-way',
             'slug' => 'silver-way',
             'source' => self::CLUB,
-        ], 'userErrors' => []]], $answer);
+        ], 'isPending' => false, 'userErrors' => []]], $answer);
     }
 
     public function testWhatIsWrongWithIt(): void
     {
-        self::assertSame(['showOnSite' => ['site' => null, 'userErrors' => [
+        self::assertSame(['showOnSite' => ['site' => null, 'isPending' => false, 'userErrors' => [
             ['path' => ['input', 'slug'], 'code' => 'SLUG_TAKEN', 'message' => 'Another has it.'],
         ]]], self::ask(self::PUT, [
             ShowOnSite::class => StandIn::giving(new InvalidValue('slug', 'SLUG_TAKEN', 'Another has it.')),
         ], ['id' => 'x']));
-        self::assertSame(['showOnSite' => ['site' => null, 'userErrors' => [
+        self::assertSame(['showOnSite' => ['site' => null, 'isPending' => false, 'userErrors' => [
             ['path' => ['input', 'id'], 'code' => 'NOT_FOUND', 'message' => 'There is no such trip or trail.'],
         ]]], self::ask(self::PUT, [
             ShowOnSite::class => StandIn::giving(new NoSuchAdventure()),
@@ -103,12 +122,14 @@ final class AdminGraphQLSiteTest extends TestCase
         $take = StandIn::giving(AdventureId::of(InventedSite::trip()));
 
         self::assertSame(
-            ['takeOffSite' => ['site' => null, 'userErrors' => []]],
+            ['takeOffSite' => ['site' => null, 'isPending' => false, 'userErrors' => []]],
             self::ask(self::TAKE, [TakeOffSite::class => $take]),
         );
         self::assertEquals(new AdventureToHide('x'), $take->received());
         self::assertSame(
-            ['takeOffSite' => ['site' => null, 'userErrors' => [['path' => ['id'], 'code' => 'NOT_FOUND']]]],
+            ['takeOffSite' => ['site' => null, 'isPending' => false, 'userErrors' => [
+                ['path' => ['id'], 'code' => 'NOT_FOUND'],
+            ]]],
             self::ask(self::TAKE, [TakeOffSite::class => StandIn::giving(new NoSuchAdventure())]),
         );
     }

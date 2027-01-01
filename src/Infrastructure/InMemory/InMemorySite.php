@@ -72,7 +72,7 @@ final class InMemorySite implements SitePages, PublicPages, Previews
             || $this->slugs[$slug->asString()] === $for->asString();
     }
 
-    public function keep(SitePage $page): bool
+    public function keep(SitePage $page, callable $make): bool
     {
         if (!$this->isFree($page->slug, $page->adventure)) {
             return false;
@@ -85,6 +85,7 @@ final class InMemorySite implements SitePages, PublicPages, Previews
         if (isset($this->copies[$id])) {
             $this->copies[$id]['state'] = null;
         }
+        $this->rebuild($page->adventure, $make);
 
         return true;
     }

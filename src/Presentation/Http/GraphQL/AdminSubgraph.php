@@ -451,21 +451,23 @@ final class AdminSubgraph
     private function showOnSite(array $input): array
     {
         $source = $input['source'] ?? null;
-        $page = $this->pipelines->run(ShowOnSite::class, new AdventureToShow(
+        $shown = $this->pipelines->run(ShowOnSite::class, new AdventureToShow(
             self::text($input, 'id'),
             self::textOrNull($input, 'slug'),
             ($input['withNotes'] ?? true) === true,
             is_array($source) ? new NamedSource(self::text($source, 'name'), self::text($source, 'url')) : null,
+            is_array($input['photos'] ?? null) ? self::texts($input, 'photos') : null,
         ));
 
         return match (true) {
-            $page instanceof BrokenPipe => throw self::failure($page),
-            $page instanceof NoSuchAdventure => [
-                'site' => null,
-                'userErrors' => [self::noSuchAdventure(['input', 'id'])],
+            $shown instanceof BrokenPipe => throw self::failure($shown),
+            $shown instanceof NoSuchAdventure => self::offSite([self::noSuchAdventure(['input', 'id'])]),
+            $shown instanceof InvalidValue => self::offSite([self::invalid($shown)]),
+            default => [
+                'site' => $this->page($shown->page),
+                'isPending' => $shown->isPending,
+                'userErrors' => [],
             ],
-            $page instanceof InvalidValue => ['site' => null, 'userErrors' => [self::invalid($page)]],
-            default => ['site' => $this->page($page), 'userErrors' => []],
         };
     }
 
@@ -476,9 +478,18 @@ final class AdminSubgraph
 
         return match (true) {
             $taken instanceof BrokenPipe => throw self::failure($taken),
-            $taken instanceof NoSuchAdventure => ['site' => null, 'userErrors' => [self::noSuchAdventure(['id'])]],
-            default => ['site' => null, 'userErrors' => []],
+            $taken instanceof NoSuchAdventure => self::offSite([self::noSuchAdventure(['id'])]),
+            default => self::offSite([]),
         };
+    }
+
+    /**
+     * @param list<array<string, mixed>> $errors
+     * @return array<string, mixed>
+     */
+    private static function offSite(array $errors): array
+    {
+        return ['site' => null, 'isPending' => false, 'userErrors' => $errors];
     }
 
     /** @return array<string, mixed> */

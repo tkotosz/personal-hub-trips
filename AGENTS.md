@@ -32,13 +32,16 @@ when a release needs a new setting, container or event label, which then changes
 - **What visitors of the owner's site get** is named the same way in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`,
   and again in `SiteCopiesTest`. `PostgresPublicPages` reads only `site_pages`, `site_slugs`, `site_pictures` and
   `site_previews` (a test drops the other tables). Whatever a copy says comes from the days and activities that are
-  `isLongOver()`: a number taken from anything else tells where the owner is now. A photo's place comes from
+  `isLongOver()`: a number taken from anything else tells where the owner is now. An end that is not known (`Activity::$endedAt`
+  is null) is never taken for an early one. A photo's place comes from
   `SiteSource::placeOf()`: it may be a point on the way of an activity that was taken away.
 - **No trail is on the site without the one who made it named** (`TrailSource`): `showOnSite` refuses it, the table too, and
   `SiteTrailCopy` makes no copy of one. It is kept with the page, also while that is off the site.
 - **What the owner takes away is gone from the site within that change**, without asking a service: `FindTrip::change()`
   and `FindTrail::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip or a trail through these two, and
-  let a use case that takes something away ask no other service first.
+  let a use case that takes something away ask no other service first (`ShowOnSite`: `KeepSettings`, and only then the services).
+- **Only photos the owner saw become chosen**: the app says which (`showOnSite`, `photos`). What is stored as a suggestion is
+  not what they saw: the worker and every change of a trip may suggest others.
 - **The previews come after the copies.** A copy names its cover (`PublicCopy::cover()`), and the stores of the pages keep
   `site_previews` in step with it: one of another cover, or of another file, is gone with that. The worker makes the
   missing ones (`MakePreview`) only in a round without a copy to make; no failure of theirs breaks a round.

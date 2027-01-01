@@ -10,7 +10,7 @@ use App\Application\ShowTrip\ReadModel\ShownTrip;
 /** What is put on the site, and its page as the owner sees it. */
 final readonly class AdventureToPutOn
 {
-    public function __construct(public Checked $checked, public ShownTrip|ShownTrail $shown)
+    public function __construct(public Checked $checked, public ShownTrip|ShownTrail|NoAnswer $shown)
     {
     }
 }

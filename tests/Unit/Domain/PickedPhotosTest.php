@@ -25,13 +25,17 @@ final class PickedPhotosTest extends TestCase
         self::assertNull(self::suggested()->fewer([]));
     }
 
-    public function testASuggestionBecomesTheOwnersChoice(): void
+    public function testWhatTheOwnerSawOfASuggestionIsTheirChoice(): void
     {
-        $settled = self::suggested('p1')->settled();
+        $seen = self::suggested('p1', 'p2', 'p3')->seen(['p3', 'p9', 'p1']);
 
-        self::assertTrue($settled->isChosen());
-        self::assertSame(['p1'], self::ids($settled));
-        self::assertFalse(self::suggested()->settled()->isChosen(), 'photos may still come');
+        self::assertTrue($seen->isChosen());
+        self::assertSame(['p1', 'p3'], self::ids($seen), 'in the order they have');
+        $none = self::suggested('p1')->seen(['p2']);
+        self::assertFalse($none->isChosen());
+        self::assertSame(['p1'], self::ids($none));
+        self::assertFalse(self::suggested()->seen(['p1'])->isChosen(), 'photos may still come');
+        self::assertSame(['p1', 'p3'], self::ids($seen->seen(['p1'])), 'they chose before');
     }
 
     private static function suggested(string ...$ids): PickedPhotos

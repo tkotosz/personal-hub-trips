@@ -151,7 +151,10 @@ final class SiteTest extends TestCase
         $page = self::sitePage($trail, 'silver-way', $this->pages->nextKey());
 
         try {
-            $this->pages->keep(new SitePage($trail, $page->slug, true, $page->publishedAt, $page->key, null));
+            $this->pages->keep(
+                new SitePage($trail, $page->slug, true, $page->publishedAt, $page->key, null),
+                static fn (): ?PublicCopy => null,
+            );
             self::fail('It was kept');
         } catch (RuntimeException $why) {
             self::assertStringContainsString('violates check constraint', $why->getMessage());
@@ -241,7 +244,7 @@ final class SiteTest extends TestCase
         $old = $this->page($trip);
         $this->keep($trip, 'silver-coast', withNotes: false);
         $this->publish($old, self::copy('old', '1'));
-        self::assertSame('{"content":"first"}', $this->content('silver-coast'));
+        self::assertSame('{"content":"kept"}', $this->content('silver-coast'));
 
         // it was taken off, and put on again
         $old = $this->page($trip);
@@ -309,6 +312,47 @@ final class SiteTest extends TestCase
     }
 
     #[DataProvider('stores')]
+    public function testTheCopyIsMadeAnewWithHowItIsShown(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $trip = $this->trip();
+        $first = $this->keep($trip, 'silver-coast');
+        self::assertNull($this->content('silver-coast'), 'there is no copy to be made anew');
+        $name = $first->pictureOf(HubId::fromTrusted('p1'));
+        $this->renew($first);
+        $this->publish($this->page($trip), self::copy('first', '1', [$name => self::photo('p1')]));
+        $asked = [];
+        $make = function (SitePage $page, SiteSource $source) use (&$asked, $trip): PublicCopy {
+            $asked[] = [$page->withNotes, array_keys($source->photos), $this->trips->of($trip->id)?->id->asString()];
+
+            return self::copy('without notes', '1');
+        };
+
+        self::assertTrue($this->pages->keep(self::sitePage($trip, 'golden-coast', $first->key, false), $make));
+
+        self::assertSame([[false, ['p1'], $trip->asString()]], $asked);
+        self::assertSame('{"content":"without notes"}', $this->content('golden-coast'));
+        self::assertNull($this->public->picture($name));
+        $noon = new DateTimeImmutable(self::NOON);
+        $next = $this->renewals->next($noon->modify('-1 hour'), $noon);
+        self::assertEquals($trip, $next, 'the services are asked soon');
+
+        // all of it or nothing
+        if ($isPostgres) {
+            try {
+                $this->pages->keep(
+                    self::sitePage($trip, 'golden-coast', $first->key),
+                    static fn (): never => throw new RuntimeException('No copy'),
+                );
+                self::fail('It was kept');
+            } catch (RuntimeException $why) {
+                self::assertSame('No copy', $why->getMessage());
+            }
+            self::assertFalse($this->page($trip)->withNotes);
+        }
+    }
+
+    #[DataProvider('stores')]
     public function testASlugIsNeverGivenToAnother(bool $isPostgres): void
     {
         $this->open($isPostgres);
@@ -321,7 +365,10 @@ final class SiteTest extends TestCase
             self::assertTrue($this->pages->isFree(Slug::fromTrusted($slug), $one));
             self::assertFalse($this->pages->isFree(Slug::fromTrusted($slug), $other));
         }
-        self::assertFalse($this->pages->keep(self::sitePage($other, 'silver-coast', $this->pages->nextKey())));
+        self::assertFalse($this->pages->keep(
+            self::sitePage($other, 'silver-coast', $this->pages->nextKey()),
+            static fn (): PublicCopy => self::copy('other', '1'),
+        ));
         self::assertNull($this->pages->of($other), 'nothing changed');
 
         $this->publish($this->keep($one, 'silver-coast'), self::copy('one', '1'));
@@ -541,7 +588,10 @@ final class SiteTest extends TestCase
         ?TrailSource $source = null,
     ): SitePage {
         $key = $this->pages->nextKey();
-        self::assertTrue($this->pages->keep(self::sitePage($adventure, $slug, $key, $withNotes, $source)));
+        self::assertTrue($this->pages->keep(
+            self::sitePage($adventure, $slug, $key, $withNotes, $source),
+            static fn (): PublicCopy => self::copy('kept', '1'),
+        ));
 
         return $this->page($adventure);
     }

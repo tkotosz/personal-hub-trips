@@ -34,10 +34,21 @@ final readonly class PickedPhotos
             : new InvalidValue('photoIds', 'TOO_MANY', sprintf('At most %d photos are shown.', self::MOST));
     }
 
-    /** The same ones, as the owner's choice from now on; a suggestion of none stays one, for when photos come. */
-    public function settled(): self
+    /**
+     * Those of a suggestion the owner saw are their choice from now on. It stays a suggestion when they saw none of it,
+     * and what they chose before stays as it is.
+     *
+     * @param list<string> $seen
+     */
+    public function seen(array $seen): self
     {
-        return $this->photos === [] ? $this : new self($this->photos, null);
+        $ids = array_fill_keys($seen, true);
+        $photos = $this->isChosen() ? [] : array_values(array_filter(
+            $this->photos,
+            static fn (HubId $photo): bool => isset($ids[$photo->asString()]),
+        ));
+
+        return $photos === [] ? $this : new self($photos, null);
     }
 
     /**

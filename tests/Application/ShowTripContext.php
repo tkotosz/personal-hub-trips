@@ -29,14 +29,14 @@ final class ShowTripContext implements Context
     #[Given('the owner opened the trip')]
     public function theOwnerOpened(): void
     {
-        $this->open->open();
+        $this->open->look();
         $this->open->page();
     }
 
     #[When('the owner opens the trip')]
     public function theOwnerOpens(): void
     {
-        $this->open->open();
+        $this->open->look();
     }
 
     #[Then('there is no such trip')]

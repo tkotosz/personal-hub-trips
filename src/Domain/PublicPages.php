@@ -17,4 +17,7 @@ interface PublicPages
     public function contentAt(Slug $slug, bool $isTrail): ?PublicPage;
 
     public function picture(string $name): ?PublicPicture;
+
+    /** @return ?string the bytes of the JPEG; null unless it is the cover of a page, and made */
+    public function preview(string $name): ?string;
 }

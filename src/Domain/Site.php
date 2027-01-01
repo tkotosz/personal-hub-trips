@@ -34,4 +34,9 @@ final readonly class Site
     {
         return "$this->url/pictures/$name/large";
     }
+
+    public function preview(string $name): string
+    {
+        return "$this->url/pictures/$name/preview";
+    }
 }

@@ -7,6 +7,8 @@ namespace App\Tests;
 use App\Domain\Activities;
 use App\Domain\Files;
 use App\Domain\Photos;
+use App\Domain\PreviewMaker;
+use App\Domain\Previews;
 use App\Domain\PublicPages;
 use App\Domain\Recordings;
 use App\Domain\Renewals;
@@ -18,6 +20,7 @@ use App\Domain\Trips;
 use App\Infrastructure\InMemory\InMemoryActivities;
 use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Infrastructure\InMemory\InMemoryPhotos;
+use App\Infrastructure\InMemory\InMemoryPreviewMaker;
 use App\Infrastructure\InMemory\InMemoryRecordings;
 use App\Infrastructure\InMemory\InMemoryRenewals;
 use App\Infrastructure\InMemory\InMemoryShares;
@@ -68,6 +71,8 @@ final class TestContainer
             Shares::class => $shares,
             SitePages::class => $site,
             PublicPages::class => $site,
+            Previews::class => $site,
+            PreviewMaker::class => InMemoryPreviewMaker::class,
             Renewals::class => new InMemoryRenewals($shares, $site),
             Site::class => new Site('https://example.org'),
             InMemoryFiles::class => $files,

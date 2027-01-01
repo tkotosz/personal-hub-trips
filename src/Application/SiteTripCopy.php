@@ -74,6 +74,7 @@ final readonly class SiteTripCopy
             ],
             SitePosition::of($state, $days[count($days) - 1]->day),
             SiteParts::pictures($photos, $page),
+            $cover === null ? null : $page->pictureOf($cover->photo->id),
         );
     }
 

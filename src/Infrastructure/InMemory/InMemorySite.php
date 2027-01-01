@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Infrastructure\InMemory;
 
 use App\Domain\AdventureId;
+use App\Domain\Cover;
 use App\Domain\Photo;
+use App\Domain\Previews;
 use App\Domain\PublicCopy;
 use App\Domain\PublicPage;
 use App\Domain\PublicPages;
@@ -22,7 +24,7 @@ use DateTimeImmutable;
 use function Safe\json_encode;
 
 /** What is on the owner's site in memory, for the owner and for visitors: for the tests. */
-final class InMemorySite implements SitePages, PublicPages
+final class InMemorySite implements SitePages, PublicPages, Previews
 {
     /** @var array<string, SitePage> by the id of the trip or the trail, those taken off too */
     private array $pages = [];
@@ -34,6 +36,8 @@ final class InMemorySite implements SitePages, PublicPages
     private array $copies = [];
     /** @var array<string, PublicPicture> by name */
     private array $pictures = [];
+    /** @var array<string, array{of: string, cover: Cover, jpeg: ?string, tried: ?DateTimeImmutable}> by name */
+    private array $previews = [];
     /** @var array<string, DateTimeImmutable> when each was given to be made anew, by id */
     private array $tried = [];
 
@@ -88,7 +92,7 @@ final class InMemorySite implements SitePages, PublicPages
     public function takeOff(AdventureId $adventure): void
     {
         $id = $adventure->asString();
-        $this->only($id, []);
+        $this->only($id, null);
         unset($this->on[$id], $this->copies[$id], $this->tried[$id]);
         $this->changed($adventure->id);
     }
@@ -104,7 +108,7 @@ final class InMemorySite implements SitePages, PublicPages
         if ($this->of($page->adventure)?->state !== $page->state) {
             return;
         }
-        $this->only($id, $copy->pictures ?? []);
+        $this->only($id, $copy);
         $photos = [];
         foreach ($copy->pictures ?? [] as $name => $photo) {
             $this->pictures[$name] = new PublicPicture($photo->thumbnail ?? '', $photo->largeFile);
@@ -131,7 +135,7 @@ final class InMemorySite implements SitePages, PublicPages
             $source->photos,
             fn (Photo $photo): bool => isset($this->pictures[$page->pictureOf($photo->id)]),
         )));
-        $this->only($id, $copy->pictures ?? []);
+        $this->only($id, $copy);
         $this->copies[$id]['copy'] = $copy;
     }
 
@@ -163,12 +167,43 @@ final class InMemorySite implements SitePages, PublicPages
 
         return $page === null || $copy === null || $page->adventure->isTrail !== $isTrail
             ? null
-            : new PublicPage($page->slug, json_encode($copy->content));
+            : new PublicPage(
+                $page->slug,
+                json_encode($copy->content),
+                $copy->cover !== null && $this->preview($copy->cover) !== null ? $copy->cover : null,
+            );
     }
 
     public function picture(string $name): ?PublicPicture
     {
         return $this->pictures[$name] ?? null;
+    }
+
+    public function preview(string $name): ?string
+    {
+        return $this->previews[$name]['jpeg'] ?? null;
+    }
+
+    public function next(DateTimeImmutable $before, DateTimeImmutable $now): ?Cover
+    {
+        $waiting = array_filter($this->previews, static fn (array $preview): bool
+            => $preview['jpeg'] === null && ($preview['tried'] === null || $preview['tried'] <= $before));
+        // null, never tried, is before every time
+        uasort($waiting, static fn (array $a, array $b): int => $a['tried'] <=> $b['tried']);
+        $name = array_key_first($waiting);
+        if ($name === null) {
+            return null;
+        }
+        $this->previews[$name] = [...$waiting[$name], 'tried' => $now];
+
+        return $waiting[$name]['cover'];
+    }
+
+    public function put(Cover $cover, string $jpeg): void
+    {
+        if (($this->previews[$cover->name]['cover']->file ?? null) === $cover->file) {
+            $this->previews[$cover->name]['jpeg'] = $jpeg;
+        }
     }
 
     /** What the stores of the trips and the trails do when one is changed. */
@@ -184,7 +219,7 @@ final class InMemorySite implements SitePages, PublicPages
     public function removed(Uuid $adventure): void
     {
         $id = $adventure->asString();
-        $this->only($id, []);
+        $this->only($id, null);
         unset($this->pages[$id], $this->on[$id], $this->copies[$id], $this->tried[$id]);
         $this->slugs = array_map(static fn (?string $to): ?string => $to === $id ? null : $to, $this->slugs);
     }
@@ -221,11 +256,20 @@ final class InMemorySite implements SitePages, PublicPages
         return [$this->all()[$id] ?? null, $this->copies[$id]['copy'] ?? null];
     }
 
-    /** @param array<string, Photo> $pictures the others of that page are gone */
-    private function only(string $id, array $pictures): void
+    /** The pictures of that page that are not in this copy are gone, and a preview that is not of its cover. */
+    private function only(string $id, ?PublicCopy $copy): void
     {
         $had = $this->copies[$id]['copy'] ?? null;
-        $this->pictures = array_diff_key($this->pictures, array_diff_key($had->pictures ?? [], $pictures));
+        $this->pictures = array_diff_key($this->pictures, array_diff_key($had->pictures ?? [], $copy->pictures ?? []));
+        $cover = $copy?->cover();
+        $this->previews = array_filter(
+            $this->previews,
+            static fn (array $preview): bool => $preview['of'] !== $id
+                || ($preview['cover']->name === $cover?->name && $preview['cover']->file === $cover->file),
+        );
+        if ($cover !== null) {
+            $this->previews[$cover->name] ??= ['of' => $id, 'cover' => $cover, 'jpeg' => null, 'tried' => null];
+        }
     }
 
     private static function inState(SitePage $page, int $state): SitePage

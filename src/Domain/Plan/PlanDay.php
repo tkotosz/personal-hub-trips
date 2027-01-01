@@ -88,7 +88,7 @@ final readonly class PlanDay
     }
 
     /**
-     * With the way of a file.
+     * With the way of a file. A day nothing was planned for is a ride then.
      *
      * @param ?int $version whose way it is, counted from 0; null: the day's own
      * @return ?self null when it has no such version
@@ -96,7 +96,10 @@ final readonly class PlanDay
     public function drawn(?int $version, GpxFile $file): ?self
     {
         if ($version === null) {
-            return $this->with(['route' => PlanRoute::drawn($this->fields['route'], $file)]);
+            return $this->with([
+                'kind' => $this->version === 0 ? 'RIDE' : $this->fields['kind'],
+                'route' => PlanRoute::drawn($this->fields['route'], $file),
+            ]);
         }
         $versions = $this->fields['versions'];
         if (!isset($versions[$version])) {
@@ -130,17 +133,7 @@ final readonly class PlanDay
         ));
     }
 
-    /** @return list<Route> its own, those of its versions and the other ways */
-    public function routes(): array
-    {
-        return array_values(array_filter([
-            $this->fields['route'],
-            ...array_column($this->fields['versions'], 'route'),
-            ...array_column($this->fields['otherWays'], 'route'),
-        ], static fn (?array $route): bool => $route !== null));
-    }
-
-    /** @param array{route?: Route, versions?: list<Version>, chosen?: int} $changed */
+    /** @param array{kind?: string, route?: Route, versions?: list<Version>, chosen?: int} $changed */
     private function with(array $changed): self
     {
         return new self($this->number, $this->version + 1, [...$this->fields, ...$changed]);

@@ -61,9 +61,11 @@ final readonly class FillIt
         $read = fn (Given $given): ?FilledTrip => $this->filled($given, $id, $files);
 
         $made = Given::from($document, $read);
-        $mistakes = $made instanceof FilledTrip ? $files->put($id, $made->plan) : $made;
-        // again: the new files have their ids now
-        $made = $mistakes ?? Given::from($document, $read);
+        if ($made instanceof FilledTrip) {
+            $files->put($id);
+            // again: the new files have their ids now
+            $made = Given::from($document, $read);
+        }
         if ($made instanceof FilledTrip) {
             $this->trips->add($made->trip, $made->plan);
 

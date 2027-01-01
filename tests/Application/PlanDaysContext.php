@@ -16,6 +16,7 @@ use App\Application\ShowPlanPictures\ShowPlanPictures;
 use App\Domain\EncodedLine;
 use App\Domain\Plan\PlanRoute;
 use App\Domain\Trip;
+use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Tests\Support\InventedRide;
 use Behat\Behat\Context\Context;
 use Behat\Gherkin\Node\TableNode;
@@ -37,6 +38,7 @@ final class PlanDaysContext implements Context
         private readonly Pipelines $pipelines,
         private readonly OpenTrip $open,
         private readonly OpenPlan $plan,
+        private readonly InMemoryFiles $files,
         private readonly LastResult $last,
     ) {
     }
@@ -102,6 +104,19 @@ final class PlanDaysContext implements Context
             [$km, $climb, $file],
         );
         Assert::same($route['fileId'] === null, $file === '');
+    }
+
+    #[Then('/^the file of day (\d+)(?:, version (\d+),)? is the ride of (.+?) km( without heights)?$/')]
+    public function theFileIs(int $number, string $version, string $parts, string $without = ''): void
+    {
+        $file = $this->route($number, $version)['fileId'];
+        Assert::same($this->files->files[$file ?? ''] ?? null, OpenPlan::gpx($parts . $without));
+    }
+
+    #[Then('day :number is a :kind')]
+    public function dayIsA(int $number, string $kind): void
+    {
+        Assert::same($this->plan->day($number)->fields['kind'], $kind);
     }
 
     #[Then('/^its line has (\d+) points, the last one at (\d+) km$/')]

@@ -53,7 +53,7 @@ final class PlanRoute
 
     /**
      * Given without a line, it is drawn from the file it is given with. Without both, the line that is there stays, and
-     * without a file the file that is there.
+     * without a file the file that is there. Given with a line, no way has to be in the file.
      *
      * @param ?Route $kept what is there already
      * @param ?GivenFiles $files null: it comes from the store
@@ -63,7 +63,7 @@ final class PlanRoute
     {
         $file = $files?->ofWay($given, $kept['fileId'] ?? null);
         $stays = match (true) {
-            $file !== null => self::drawn(null, $file),
+            $file?->way instanceof DrawnWay => self::drawn(null, $file),
             $given->has('line') => null,
             default => $kept,
         };
@@ -96,7 +96,7 @@ final class PlanRoute
     }
 
     /**
-     * With the way of a file. What stands along it stays as it was.
+     * With a file and the way that is drawn from it. What stands along it stays as it was.
      *
      * @param ?Route $route null: there was no way yet
      * @return Route
@@ -105,11 +105,13 @@ final class PlanRoute
     {
         return [
             ...$route ?? self::none(),
-            'distanceMeters' => $file->way->meters,
-            'climbMeters' => $file->way->climbMeters,
-            'line' => $file->way->line,
-            'alongMeters' => $file->way->alongMeters,
-            'heights' => $file->way->heights,
+            ...$file->way instanceof DrawnWay ? [
+                'distanceMeters' => $file->way->meters,
+                'climbMeters' => $file->way->climbMeters,
+                'line' => $file->way->line,
+                'alongMeters' => $file->way->alongMeters,
+                'heights' => $file->way->heights,
+            ] : [],
             'fileName' => $file->name,
             'fileId' => $file->id,
         ];

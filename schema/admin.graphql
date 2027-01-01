@@ -1074,7 +1074,7 @@ input PlanFileInput {
   note: String
   "Any file in the hub's files."
   fileId: ID
-  "The text of a GPX file, at most 2 MB. It is put into the hub's files as it is, as trips/<trip>/<name>."
+  "The text of a GPX file, at most 2 MB. It is put into the hub's files as it is, as trips/<trip>/<name>, or with a number when another file has that name: none is replaced."
   gpx: String
 }
 
@@ -1120,8 +1120,8 @@ input PlanDayInput {
 
 """
 Without `line` it is drawn from a new file it is given with, else it keeps the line, heights and distances of the one
-that is there (of a version or another way, the one with its name). Without `fileId` and `gpx` it keeps the file. An empty
-text takes a line or a file away.
+that is there (of a version or another way, the one with its name). Without `fileId` and `gpx` it keeps the file. With a
+`line` beside it a GPX file may also be one without heights or a track. An empty text takes a line or a file away.
 """
 input PlanRouteInput {
   "Left out: that of the file, or of the line that is kept."
@@ -1141,7 +1141,7 @@ input PlanRouteInput {
   fileName: String
   "A GPX file in the hub's files that this service may read (its own folder, trips/)."
   fileId: ID
-  "The text of a GPX file, at most 2 MB. It is put into the hub's files as it is, as trips/<trip>/<fileName>."
+  "The text of a GPX file, at most 2 MB. It is put into the hub's files as it is, as trips/<trip>/<fileName>, or with a number when another file has that name: none is replaced."
   gpx: String
 }
 
@@ -1312,7 +1312,7 @@ type Mutation {
   changeTripPlan(input: ChangeTripPlanInput!): TripPlanPayload!
   "The whole day. `version` is the one that was read: another one gives the code CHANGED. A route without `line` keeps the line, heights and distances of the one that is there; a sight without `picture` keeps the one of that name."
   saveTripPlanDay(input: SaveTripPlanDayInput!): TripPlanPayload!
-  "The way of a day, or of one of its versions, from a GPX file in the hub's files. What stands along it stays."
+  "The way of a day, or of one of its versions, from a GPX file in the hub's files. What stands along it stays. A day nothing was planned for is a RIDE then."
   drawTripPlanDay(input: DrawTripPlanDayInput!): TripPlanPayload!
   "Which version of a day is the plan, counted from 0. Those of other days that go with it are chosen, too."
   choosePlanVersion(tripId: ID!, number: Int!, version: Int!): TripPlanPayload!

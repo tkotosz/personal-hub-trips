@@ -52,9 +52,12 @@ final readonly class FindPlan
         }
         $files = $this->givenFiles();
         $plan = $read($trip, $this->plans->planOf($trip->id), $files);
-        $mistakes = $plan instanceof PlanMistakes ? $plan : $files->put($trip->id, $plan);
+        if ($plan instanceof PlanMistakes) {
+            return $plan;
+        }
+        $files->put($trip->id);
 
-        return $mistakes ?? $this->change($id, static fn (Trip $trip, TripPlan $plan): TripPlan|PlanMistakes
+        return $this->change($id, static fn (Trip $trip, TripPlan $plan): TripPlan|PlanMistakes
             => $read($trip, $plan, $files));
     }
 

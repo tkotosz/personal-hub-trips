@@ -34,18 +34,44 @@ final readonly class HubFiles implements Files
         return $path === null ? null : rawurldecode(basename($path));
     }
 
-    public function put(string $path, string $bytes, string $mediaType): string
+    public function put(string $path, string $bytes, string $mediaType): ?string
     {
         $url = "$this->url/files/" . implode('/', array_map(rawurlencode(...), explode('/', $path)));
         try {
-            return Json::object($this->http->request('PUT', $url, [
-                'headers' => ['authorization' => "Bearer $this->token", 'content-type' => $mediaType],
+            $response = $this->http->request('PUT', $url, [
+                'headers' => [
+                    'authorization' => "Bearer $this->token",
+                    'content-type' => $mediaType,
+                    'if-none-match' => '*',
+                ],
                 'body' => $bytes,
                 'timeout' => self::SECONDS,
-            ])->toArray())->text('id');
-        } catch (ExceptionInterface | RuntimeException $exception) {
+            ]);
+
+            return match ($response->getStatusCode()) {
+                200, 201 => Json::object($response->toArray())->text('id'),
+                412 => $this->sameAt($url, $bytes),
+                default => throw new RuntimeException("It answered HTTP {$response->getStatusCode()}"),
+            };
+        } catch (ExceptionInterface $exception) {
+            // not what it says: that is logged, and has the address with the name of the file, often that of a place
+            throw new SourceUnavailable('The service files did not keep the file: ' . $exception::class);
+        } catch (RuntimeException $exception) {
             throw new SourceUnavailable('The service files did not keep the file.', $exception);
         }
+    }
+
+    /** @return ?string the id of the file there when it is the same */
+    private function sameAt(string $url, string $bytes): ?string
+    {
+        $headers = $this->http->request('HEAD', $url, [
+            'headers' => ['authorization' => "Bearer $this->token"],
+            'timeout' => self::SECONDS,
+        ])->getHeaders();
+
+        return ($headers['etag'][0] ?? '') === '"' . hash('sha256', $bytes) . '"'
+            ? $headers['x-file-id'][0] ?? null
+            : null;
     }
 
     /** @return ?ResponseInterface null when there is no such file */

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domain\Plan;
 
-/** A GPX file given for a way, with what is drawn from it. */
+use App\Domain\InvalidValue;
+
+/** A GPX file given for a way. */
 final readonly class GpxFile
 {
-    public function __construct(public string $id, public ?string $name, public DrawnWay $way)
+    /** @param DrawnWay|InvalidValue $way what is drawn from it, or why nothing can be */
+    public function __construct(public string $id, public ?string $name, public DrawnWay|InvalidValue $way)
     {
     }
 }

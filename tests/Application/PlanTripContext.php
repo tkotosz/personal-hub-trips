@@ -149,10 +149,10 @@ final class PlanTripContext implements Context
         )));
     }
 
-    #[Given('/^the hub has the file "([^"]+)", a ride of ([\d., -]+) km$/')]
-    public function theHubHasTheFile(string $name, string $parts): void
+    #[Given('/^the hub has the file "([^"]+)", a ride of ([\d., -]+) km( without heights)?$/')]
+    public function theHubHasTheFile(string $name, string $parts, string $without = ''): void
     {
-        $this->files->files[$name] = OpenPlan::gpx($parts);
+        $this->files->files[$name] = OpenPlan::gpx($parts . $without);
     }
 
     #[Then('/^the trip\'s folder in the hub has "([^"]+)", the ride of ([\d., -]+) km$/')]
@@ -161,6 +161,12 @@ final class PlanTripContext implements Context
         $id = array_search("trips/{$this->open->id()}/$name", $this->files->paths, true);
         Assert::string($id, "There is no $name: " . implode(', ', $this->files->paths));
         Assert::same($this->files->files[$id] ?? null, OpenPlan::gpx($parts), 'It is not the same to the last byte');
+    }
+
+    #[Then('the trip\'s folder in the hub has :count file(s)')]
+    public function theTripsFolderHasAsMany(int $count): void
+    {
+        Assert::count($this->files->paths, $count);
     }
 
     #[Then('nothing was put into the hub')]

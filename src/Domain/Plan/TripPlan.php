@@ -56,22 +56,4 @@ final readonly class TripPlan
 
         return $plan;
     }
-
-    /** @return list<array{?string, string}> the name and the id of each file that belongs to it, twice when used twice */
-    public function files(): array
-    {
-        $files = array_map(
-            static fn (array $file): array => [$file['name'], $file['fileId']],
-            $this->head->fields['files'],
-        );
-        foreach ($this->days as $day) {
-            foreach ($day->routes() as $route) {
-                if ($route['fileId'] !== null) {
-                    $files[] = [$route['fileName'], $route['fileId']];
-                }
-            }
-        }
-
-        return $files;
-    }
 }

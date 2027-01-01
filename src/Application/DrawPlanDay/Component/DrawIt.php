@@ -23,7 +23,7 @@ final readonly class DrawIt
     {
         // read before the trip is locked: another service is asked for it
         $id = HubId::from($command->fileId, 'fileId');
-        $file = $id instanceof InvalidValue ? $id : $this->find->givenFiles()->inHub($id);
+        $file = $id instanceof InvalidValue ? $id : $this->find->givenFiles()->drawn($id);
 
         return $this->find->change(
             $command->trip,

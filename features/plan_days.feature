@@ -77,19 +77,24 @@ Feature: The days of a plan
         | day.night.name | MISSING |
       And nothing was put into the hub
 
-    Scenario: Two ways do not share a name for two files
+    Scenario: Two ways with files of the same name: each has its own
       Given this is planned for day 1:
         | kind  | "RIDE"                                        |
         | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10"} |
+      And this is planned for day 1:
+        | kind  | "RIDE"                       |
+        | route | {"fileName": "day one.gpx"} |
       When the owner saves day 2:
-        | kind  | "RIDE"                                        |
-        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-20"} |
-      Then it is refused at:
-        | where              | code  |
-        | day.route.fileName | TWICE |
-      And the trip's folder in the hub has "mill.gpx", the ride of 0-10 km
+        | kind     | "RIDE"                                                                                |
+        | route    | {"fileName": "mill.gpx", "gpx": "GPX 0-20"}                                         |
+        | versions | [{"name": "Long", "route": {"fileName": "mill.gpx", "gpx": "GPX 0-30"}}] |
+      Then the file of day 1 is the ride of 0-10 km
+      And the way of day 1 is 10 km, 100 m up, from the file "day one.gpx"
+      And the file of day 2 is the ride of 0-20 km
+      And the file of day 2, version 0, is the ride of 0-30 km
+      And the way of day 2 is 20 km, 200 m up, from the file "mill.gpx"
 
-    Scenario: A day's file is replaced under its name
+    Scenario: A day gets another file of the same name, and the one before stays in the hub
       Given this is planned for day 1:
         | kind  | "RIDE"                                        |
         | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10"} |
@@ -97,7 +102,40 @@ Feature: The days of a plan
         | kind  | "RIDE"                                        |
         | route | {"fileName": "mill.gpx", "gpx": "GPX 0-20"} |
       Then the way of day 1 is 20 km, 200 m up, from the file "mill.gpx"
-      And the trip's folder in the hub has "mill.gpx", the ride of 0-20 km
+      And the file of day 1 is the ride of 0-20 km
+      And the trip's folder in the hub has "mill.gpx", the ride of 0-10 km
+      And the trip's folder in the hub has "mill (2).gpx", the ride of 0-20 km
+
+    Scenario: The same file again is not kept twice
+      Given this is planned for day 1:
+        | kind  | "RIDE"                                        |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10"} |
+      When the owner saves day 1:
+        | kind  | "RIDE"                                        |
+        | route | {"fileName": "mill.gpx", "gpx": "GPX 0-10"} |
+      Then the trip's folder in the hub has 1 file
+
+    Scenario Outline: A file no way can be drawn from is kept with the line that is given beside it
+      Given the hub has the file "walk.gpx", a ride of 0-10 km without heights
+      When the owner saves day 1:
+        | kind  | "HIKE"                                                                                                                                       |
+        | route | {<file>, "line": "_p~iF~ps\|U", "alongMeters": [0], "heights": [5], "distanceMeters": 9000, "climbMeters": 80} |
+      Then the way of day 1 is 9 km, 80 m up, from the file "walk.gpx"
+      And the file of day 1 is the ride of 0-10 km without heights
+
+      Examples:
+        | file                                                            |
+        | "fileId": "walk.gpx"                                            |
+        | "fileName": "walk.gpx", "gpx": "GPX 0-10 without heights" |
+
+    Scenario: A file goes with a line that can't say how long it is
+      When the owner saves day 1:
+        | kind  | "HIKE"                                                                            |
+        | route | {"fileName": "walk.gpx", "gpx": "GPX 0-10 without heights", "line": ""} |
+      Then it is refused at:
+        | where                    | code    |
+        | day.route.distanceMeters | MISSING |
+        | day.route.climbMeters    | MISSING |
 
     Scenario Outline: What is no way
       Given the hub has the file "mill.gpx", a ride of 0-10 km
@@ -113,6 +151,8 @@ Feature: The days of a plan
         | {"fileId": "none"}                                                               | fileId         | NOT_FOUND   |
         | {"gpx": "<gpx>", "fileName": "a"}                                                | gpx            | NO_GPX      |
         | {"gpx": "GPX 0-10"}                                                              | fileName       | MISSING     |
+        | {"gpx": "GPX 0-10 without heights", "fileName": "a"}                            | gpx            | NO_HEIGHTS  |
+        | {"gpx": "<gpx>", "fileName": "a", "line": "", "distanceMeters": 5, "climbMeters": 1} | gpx        | NO_GPX      |
         | {"gpx": "GPX 0-10", "fileName": "a/b"}                                           | fileName       | INVALID     |
         | {"fileId": "mill.gpx", "line": "", "distanceMeters": 0.5, "climbMeters": -1}     | climbMeters    | INVALID     |
         | {"distanceMeters": 5, "climbMeters": 1, "line": "_p~iF~ps\|U", "heights": [1]}   | line           | NOT_AS_MANY |
@@ -141,6 +181,15 @@ Feature: The days of a plan
       When the owner draws day 1 from "other.gpx"
       Then the way of day 1 is 20 km, 200 m up, from the file "other.gpx"
       And the way of day 1 still has "Gravel"
+
+    Scenario: A day nothing was planned for is a ride once it has a way
+      Given the hub has the file "other.gpx", a ride of 0-20 km
+      And this is planned for day 3:
+        | kind | "HIKE" |
+      When the owner draws day 2 from "other.gpx"
+      And the owner draws day 3 from "other.gpx"
+      Then day 2 is a "RIDE"
+      And day 3 is a "HIKE"
 
     Scenario: The line and the file are taken away
       When the owner saves day 1:

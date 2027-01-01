@@ -23,9 +23,9 @@ final class GivenFiles
 
     /** @var array<string, GpxFile|InvalidValue> by id */
     private array $inHub = [];
-    /** @var array<string, array{gpx: string, path: list<string>}> by file name */
+    /** @var array<string, array{name: string, gpx: string}> by name and content */
     private array $new = [];
-    /** @var array<string, string> the ids of the new ones that were put into the hub, by file name */
+    /** @var array<string, string> the ids of the new ones that were put into the hub, by the same */
     private array $ids = [];
 
     public function __construct(private readonly TrailFiles $ways, private readonly Files $files)
@@ -41,24 +41,22 @@ final class GivenFiles
     public function ofWay(Given $given, ?string $kept): ?GpxFile
     {
         $gpx = $this->text($given);
-        if ($gpx !== null) {
-            $name = $given->line('fileName') ?? $given->missing('fileName', '');
-            $way = $this->ways->wayIn($gpx);
-            if ($way instanceof InvalidValue) {
-                $given->wrong('gpx', $way->code, $way->message);
-
-                return null;
-            }
-
-            return new GpxFile($this->add($given, 'fileName', $name, $gpx), $name, $way);
+        $id = $gpx === null ? $given->id('fileId') : null;
+        $file = match (true) {
+            $gpx !== null => $this->made($given, $gpx),
+            $id !== null && $id !== $kept => $this->inHub(HubId::fromTrusted($id)),
+            default => null,
+        };
+        if ($file instanceof GpxFile && $file->way instanceof InvalidValue && !$given->has('line')) {
+            $file = $file->way;
         }
-        $id = $given->id('fileId');
-        $file = $id === null || $id === $kept ? null : $this->inHub(HubId::fromTrusted($id));
         if ($file instanceof InvalidValue) {
-            $given->wrong('fileId', $file->code, $file->message);
+            $given->wrong($gpx === null ? 'fileId' : 'gpx', $file->code, $file->message);
+
+            return null;
         }
 
-        return $file instanceof GpxFile ? $file : null;
+        return $file;
     }
 
     /**
@@ -73,50 +71,39 @@ final class GivenFiles
             return $given->id('fileId');
         }
         $way = $this->ways->wayIn($gpx);
-        if ($way instanceof InvalidValue && $way->code === 'NO_GPX') {
+        if ($way instanceof InvalidValue && !self::isGpx($way)) {
             $given->wrong('gpx', $way->code, $way->message);
         }
 
         return $this->add($given, 'name', self::gpxName($name), $gpx);
     }
 
-    public function inHub(HubId $id): GpxFile|InvalidValue
+    /** One in the hub a way can be drawn from. */
+    public function drawn(HubId $id): GpxFile|InvalidValue
     {
-        return $this->inHub[$id->asString()] ??= $this->read($id);
+        $file = $this->inHub($id);
+
+        return $file instanceof GpxFile && $file->way instanceof InvalidValue ? $file->way : $file;
     }
 
     /**
-     * Puts the new ones into the hub, in the folder of the trip, each as it was given to the last byte. One that is
-     * there under the same name is replaced.
-     *
-     * @param TripPlan $plan as it was read with them
-     * @return ?PlanMistakes when one would replace the file of something else in the plan: then none is put there
+     * Puts the new ones into the hub, in the folder of the trip, each as it was given to the last byte. No file that is
+     * there is replaced: a plan may still have it, also when this change is refused after all. Another one of the same
+     * name gets a number, as day-1 (2).gpx.
      */
-    public function put(Uuid $trip, TripPlan $plan): ?PlanMistakes
+    public function put(Uuid $trip): void
     {
-        $mistakes = new PlanMistakes();
-        foreach ($plan->files() as [$name, $id]) {
-            $name = self::gpxName($name ?? '');
-            if ($id !== self::NEW && isset($this->new[$name])) {
-                $mistakes->add(new PlanMistake(
-                    $this->new[$name]['path'],
-                    'TWICE',
-                    "Something else in the plan has a file \"$name\": give this one another name, or its fileId.",
-                ));
-            }
+        foreach ($this->new as $key => ['name' => $name, 'gpx' => $gpx]) {
+            $path = "trips/{$trip->asString()}/" . substr($name, 0, -4);
+            $extension = substr($name, -4);
+            $number = 1;
+            do {
+                $numbered = $path . ($number === 1 ? '' : " ($number)") . $extension;
+                $id = $this->files->put($numbered, $gpx, 'application/gpx+xml');
+                $number++;
+            } while ($id === null);
+            $this->ids[$key] = $id;
         }
-        if ($mistakes->all !== []) {
-            return $mistakes;
-        }
-        foreach ($this->new as $name => $file) {
-            $this->ids[$name] = $this->files->put(
-                "trips/{$trip->asString()}/$name",
-                $file['gpx'],
-                'application/gpx+xml',
-            );
-        }
-
-        return null;
     }
 
     private static function gpxName(string $name): string
@@ -139,6 +126,17 @@ final class GivenFiles
         return $gpx;
     }
 
+    /** A new one, for a way. */
+    private function made(Given $given, string $gpx): GpxFile|InvalidValue
+    {
+        $name = $given->line('fileName') ?? $given->missing('fileName', '');
+        $way = $this->ways->wayIn($gpx);
+
+        return $way instanceof InvalidValue && !self::isGpx($way)
+            ? $way
+            : new GpxFile($this->add($given, 'fileName', $name, $gpx), $name, $way);
+    }
+
     /** @return string its id */
     private function add(Given $given, string $field, string $name, string $gpx): string
     {
@@ -146,20 +144,29 @@ final class GivenFiles
             $given->wrong($field, 'INVALID', 'The name of a file has no slash.');
         }
         $name = self::gpxName($name);
-        if (($this->new[$name]['gpx'] ?? $gpx) !== $gpx) {
-            $given->wrong($field, 'TWICE', 'Another file was given with this name.');
-        }
-        $this->new[$name] ??= ['gpx' => $gpx, 'path' => $given->pathTo($field)];
+        $key = "$name " . hash('sha256', $gpx);
+        $this->new[$key] = ['name' => $name, 'gpx' => $gpx];
 
-        return $this->ids[$name] ?? self::NEW;
+        return $this->ids[$key] ?? self::NEW;
+    }
+
+    private function inHub(HubId $id): GpxFile|InvalidValue
+    {
+        return $this->inHub[$id->asString()] ??= $this->read($id);
     }
 
     private function read(HubId $id): GpxFile|InvalidValue
     {
         $way = $this->ways->way($id);
 
-        return $way instanceof InvalidValue
+        return $way instanceof InvalidValue && !self::isGpx($way)
             ? $way
             : new GpxFile($id->asString(), $this->files->nameOf($id->asString()), $way);
+    }
+
+    /** Whether the file is one all the same, only without a way that can be drawn. */
+    private static function isGpx(InvalidValue $why): bool
+    {
+        return in_array($why->code, ['NO_LINE', 'NO_HEIGHTS'], true);
     }
 }

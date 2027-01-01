@@ -22,11 +22,11 @@ interface Files
     public function nameOf(string $file): ?string;
 
     /**
-     * Makes a file, or replaces the one that is there.
+     * Makes a file. It never replaces one: something may still be using it.
      *
      * @param string $path its folder and name: trips/…/day-1.gpx
-     * @return string its id
+     * @return ?string its id, or that of the same file when it is there already; null when another one is there
      * @throws SourceUnavailable
      */
-    public function put(string $path, string $bytes, string $mediaType): string;
+    public function put(string $path, string $bytes, string $mediaType): ?string;
 }

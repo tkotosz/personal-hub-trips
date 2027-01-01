@@ -31,12 +31,12 @@ final class InMemoryFiles implements Files
         return $this->read($file) === null ? null : basename($this->paths[$file] ?? $file);
     }
 
-    public function put(string $path, string $bytes, string $mediaType): string
+    public function put(string $path, string $bytes, string $mediaType): ?string
     {
         $id = 'put-' . md5($path);
-        $this->files[$id] = $bytes;
+        $this->files[$id] ??= $bytes;
         $this->paths[$id] = $path;
 
-        return $id;
+        return $this->files[$id] === $bytes ? $id : null;
     }
 }

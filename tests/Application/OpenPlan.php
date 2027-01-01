@@ -14,6 +14,7 @@ use Turnout\Pipelines;
 use Webmozart\Assert\Assert;
 
 use function Safe\json_decode;
+use function Safe\preg_replace;
 
 /** What is planned for the trip a scenario is about, as it is now, and how scenarios write a plan down. */
 final readonly class OpenPlan
@@ -65,9 +66,13 @@ final readonly class OpenPlan
         };
     }
 
-    /** @param string $parts kilometers, such as 0-10, 15-20 */
+    /** @param string $parts kilometers, such as 0-10, 15-20; or "0-10 without heights" */
     public static function gpx(string $parts): string
     {
+        if (str_ends_with($parts, ' without heights')) {
+            return preg_replace('~<ele>.*?</ele>~', '', self::gpx(substr($parts, 0, -16)));
+        }
+
         return InventedRide::gpx(...array_map(floatval(...), explode('-', str_replace(', ', '-', $parts))));
     }
 }

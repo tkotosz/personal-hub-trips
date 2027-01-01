@@ -35,6 +35,18 @@ final class SitePictureEndpointTest extends TestCase
         self::assertSame('nosniff', $answer->getHeaderLine('x-content-type-options'));
     }
 
+    public function testAPreview(): void
+    {
+        $open = StandIn::giving(new OpenedPicture('bytes', 'image/jpeg'));
+
+        $answer = self::get('/pictures/' . self::NAME . '/preview', $open);
+
+        self::assertEquals(new PublicPictureQuery(self::NAME, 'preview'), $open->received());
+        self::assertSame([200, 'bytes'], [$answer->getStatusCode(), (string) $answer->getBody()]);
+        self::assertSame('image/jpeg', $answer->getHeaderLine('content-type'));
+        self::assertSame('public, max-age=300', $answer->getHeaderLine('cache-control'));
+    }
+
     public function testNone(): void
     {
         $answer = self::get('/pictures/' . self::NAME . '/large', StandIn::giving(new NoSuchPage()));

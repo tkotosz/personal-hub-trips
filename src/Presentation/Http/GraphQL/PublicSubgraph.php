@@ -81,7 +81,10 @@ final class PublicSubgraph
         return match (true) {
             $page instanceof BrokenPipe => throw self::failure($page),
             $page instanceof NoSuchPage => null,
-            default => self::read($page),
+            default => [
+                ...self::read($page),
+                'preview' => $page->preview === null ? null : $this->site->preview($page->preview),
+            ],
         };
     }
 

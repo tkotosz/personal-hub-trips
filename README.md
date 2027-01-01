@@ -20,7 +20,7 @@ far it is, what was done and what is ahead.
   `GET /trip/<address>/photos/<name>` (WebP). See "Sharing".
 - **For visitors of the owner's site**: public GraphQL at `/graphql/public` (`schema/public.graphql`), asked by the
   platform's gateway for visitors: `publicAdventures`, `publicAddress`, `publicTrip`, `publicTrail`. And, reached from
-  outside, `GET /pictures/<name>/small` and `/large` (WebP). See "On the owner's site".
+  outside, `GET /pictures/<name>/small` and `/large` (WebP), and `/preview` (JPEG). See "On the owner's site".
 - **No events:** it publishes and consumes none, so there is no outbox and no broker connection.
 - `GET /health`, `GET /metrics` (`trips_trips`, `trips_trails`, `trips_shared`, `trips_on_site`, `trips_recordings`); JSON logs,
   traces, migrations in the `-migrate` container, as personal-hub's service contract asks. Kept in its own database.
@@ -103,13 +103,17 @@ read it there, so it says less than a shared trip:
 - **Visitors get a copy**, named field by field in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`
   (`src/Application/`), and once more in `SiteCopiesTest`. Never in it: ids of the hub, clock times, activities left out,
   asked about or declined, virtual rides, what the temperature felt like, the country of a town. `/graphql/public` and the
-  pictures read only the tables `site_pages`, `site_slugs` and `site_pictures`.
+  pictures read only the tables `site_pages`, `site_slugs`, `site_pictures` and `site_previews`.
 - **What the owner takes away is gone with that change**, also while other services are down: the copy is made anew
   within it, from the trip or trail as it is now and what the services said the last time (`site_sources`, which no
   visitor's question reads). A photo that got its place from an activity taken away has no place any more. What was added comes with the worker, seconds later, and what changed elsewhere, or a day whose
   time has come, within an hour. Shared trips and the site are one queue.
 - **Pictures** are named by a random key of the page. Taken off the site and put on again, they all have other names.
   Browsers and the proxy may keep one for five minutes.
+- **A picture for links to the page** (`preview` of `publicTrip` and `publicTrail`): a JPEG of 1200 × 630, below 300 KB,
+  cut out of the middle of the cover's large picture. The worker makes it when no copy has to be made, so the copies never
+  wait for it, and again when the cover changes. Null until then, and while there is no large picture; one that can't be
+  made is tried again after ten minutes. It goes with the cover, at once.
 - **Its address** (`/adventures/<slug>`) is made from its name and the year it began, or given by the owner. One it had
   before leads to it, also in `publicTrip` and `publicTrail`. An address is never given to another, not even when what
   it led to was removed.
@@ -152,7 +156,8 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 
 `tkotosz/personal-hub-trips:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`,
 `/graphql/public`, `/health`, `/metrics`, and to be routed from outside: `/trip/<address>/data` and
-`/trip/<address>/photos/<name>` for guests, `/pictures/<name>/<small or large>` on the address of the owner's site.
+`/trip/<address>/photos/<name>` for guests, `/pictures/<name>/<small, large or preview>` on the address of the owner's
+site. It has vips, for the previews.
 
 | Setting | What it is |
 |---|---|
@@ -170,14 +175,14 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 |---|---|
 | (the image's own) | The HTTP server |
 | `vendor/bin/turnout db:migrate` | Once before each new version starts |
-| `vendor/bin/turnout shares:renew` | Always running, once: keeps the copies of shared trips and of the owner's site up to date |
+| `vendor/bin/turnout shares:renew` | Always running, once: keeps the copies of shared trips and of the owner's site up to date, and makes the previews of its pages |
 
 It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-traces` on the hub.
 
 ## Layout and tests
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/` (`ShowTrip`, `CreateTrip`,
-`ChoosePhotos`, …), `src/Infrastructure/` (PostgreSQL, the platform's services, GPX files, in memory), and the ways in:
-`src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`, `shares:renew`). The five kinds of tests: `features/` (Behat),
+`ChoosePhotos`, …), `src/Infrastructure/` (PostgreSQL, the platform's services, GPX files, vips,
+in memory), and the ways in: `src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`, `shares:renew`). The five kinds of tests: `features/` (Behat),
 `tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`. Every trip and trail in
 them is invented.

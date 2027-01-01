@@ -19,8 +19,8 @@ use Turnout\Pipeline\NotAccepted;
 use Turnout\Pipeline\Pipeline;
 
 /**
- * GET /pictures/{name}/{size}: a picture of the owner's site, small or large. Reached from outside. Browsers and the
- * proxy keep it for five minutes at most: what the owner takes away is gone everywhere then.
+ * GET /pictures/{name}/{size}: a picture of the owner's site, small or large, or the preview of a page. Reached from
+ * outside. Browsers and the proxy keep it for five minutes at most: what the owner takes away is gone everywhere then.
  */
 final readonly class SitePictureEndpoint
 {
@@ -41,7 +41,7 @@ final readonly class SitePictureEndpoint
             // it may be found by a search, unlike what is shared with guests
             ->pipe(fn (OpenedPicture $picture): ResponseInterface => $this->answer->with(
                 $this->respond->text(200, $picture->bytes),
-                'image/webp',
+                $picture->type,
                 'public, max-age=300',
             )->withoutHeader('x-robots-tag'))
             ->pipeError(fn (NoSuchPage $none): ResponseInterface => $this->answer->none());

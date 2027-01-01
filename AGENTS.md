@@ -3,7 +3,8 @@
 See `README.md` for how it is laid out, run and checked. It meets personal-hub's service contract
 (its `docs/architecture.md`, section 7, and `contract/`); `make contract-verify` in
 personal-hub checks it. Everything runs in containers (`make test`, `make lint`), and needs only
-Docker. The image has the PHP extensions the service needs (pdo_pgsql, opentelemetry).
+Docker. The image has the PHP extensions the service needs (pdo_pgsql, opentelemetry), and vips (`vips-tools`) for the
+previews of the owner's site; CI installs it on the runner.
 
 **This repository builds a Docker image and knows nothing of where or how it runs.** What the image accepts is
 in the README ("The image"): keep it in step with the code. Which version runs, with which settings,
@@ -28,16 +29,19 @@ when a release needs a new setting, container or event label, which then changes
   read model as it is, an id of the hub, or an answer that depends on another service. Only the endpoints in
   `src/Presentation/Http/Shared/` and `Site/` are routed from outside, by their exact paths (personal-hub's
   `services/trips.yaml` and `services/site.yaml`).
-- **What visitors of the owner's site get** is named the same way in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`, and
-  again in `SiteCopiesTest`. `PostgresPublicPages` reads only `site_pages`, `site_slugs` and `site_pictures`
-  (a test drops the other tables). Whatever a copy says comes from the days and activities that are `isLongOver()`: a number
-  taken from anything else tells where the owner is now. A photo's place comes from `SiteSource::placeOf()`: it may be a
-  point on the way of an activity that was taken away.
+- **What visitors of the owner's site get** is named the same way in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`,
+  and again in `SiteCopiesTest`. `PostgresPublicPages` reads only `site_pages`, `site_slugs`, `site_pictures` and
+  `site_previews` (a test drops the other tables). Whatever a copy says comes from the days and activities that are
+  `isLongOver()`: a number taken from anything else tells where the owner is now. A photo's place comes from
+  `SiteSource::placeOf()`: it may be a point on the way of an activity that was taken away.
 - **No trail is on the site without the one who made it named** (`TrailSource`): `showOnSite` refuses it, the table too, and
   `SiteTrailCopy` makes no copy of one. It is kept with the page, also while that is off the site.
 - **What the owner takes away is gone from the site within that change**, without asking a service: `FindTrip::change()`
   and `FindTrail::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip or a trail through these two, and
   let a use case that takes something away ask no other service first.
+- **The previews come after the copies.** A copy names its cover (`PublicCopy::cover()`), and the stores of the pages keep
+  `site_previews` in step with it: one of another cover, or of another file, is gone with that. The worker makes the
+  missing ones (`MakePreview`) only in a round without a copy to make; no failure of theirs breaks a round.
 - Every change of a trip moves the state of its share on, and that of a trip or a trail the state of its page on the site
   (`SiteState`, called by `PostgresTrips` and `PostgresTrails`). A copy counts only for the state it was made of.
 - The service publishes and consumes no events: no outbox, no broker connection, no event labels. A
@@ -150,3 +154,5 @@ list.
   starts: a dependency that can't be built (the database not there when `PDO` is made) throws from
   `Pipelines::run()`, and no run of the use case is kept. Over HTTP the request's run is kept (the
   GraphQL stage broke).
+- vips differs between the image and CI's Ubuntu: `vips thumbnail` takes `--export-profile` on both, `--output-profile`
+  only on the newer one.

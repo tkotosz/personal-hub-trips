@@ -19,6 +19,11 @@ final readonly class ReadPicture
 
     public function __invoke(PublicPictureQuery $query): OpenedPicture|NoSuchPage
     {
+        if ($query->size === 'preview') {
+            $jpeg = $this->pages->preview($query->name);
+
+            return $jpeg === null ? new NoSuchPage() : new OpenedPicture($jpeg, 'image/jpeg');
+        }
         $picture = $this->pages->picture($query->name);
         $bytes = match ($query->size) {
             'small' => $picture?->smallBytes(),

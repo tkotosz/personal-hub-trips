@@ -27,8 +27,8 @@ final class SiteCopiesTest extends TestCase
 {
     private const array PICTURE = ['name', 'hasLarge', 'width', 'height'];
     private const array PHOTO = [
-        'id', 'isVideo', 'caption', 'position.latitude', 'position.longitude', 'picture.name', 'picture.hasLarge',
-        'picture.width', 'picture.height',
+        'id', 'isVideo', 'hasClip', 'caption', 'position.latitude', 'position.longitude', 'picture.name',
+        'picture.hasLarge', 'picture.width', 'picture.height',
     ];
     private const array PLACES = [
         'towns.name', 'towns.isFirst', 'summits.name', 'summits.isPass', 'summits.elevationMeters', 'summits.latitude',

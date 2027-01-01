@@ -51,6 +51,11 @@ final readonly class Period
         return $this->days[count($this->days) - 1];
     }
 
+    public function equals(self $other): bool
+    {
+        return $this->first()->equals($other->first()) && $this->last()->equals($other->last());
+    }
+
     /** How far a trip of these days is, by the clocks there. */
     public function stateAt(DateTimeImmutable $now, TimeZone $zone): AdventureState
     {

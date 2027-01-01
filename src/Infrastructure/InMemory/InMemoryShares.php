@@ -97,6 +97,11 @@ final class InMemoryShares implements Shares
         return $this->pageAt($address)->pictures[$name] ?? null;
     }
 
+    public function clipAt(ShareAddress $address, string $name): ?string
+    {
+        return $this->pageAt($address)->clips[$name] ?? null;
+    }
+
     /** What the store of the trips does when one is changed. */
     public function tripChanged(Uuid $trip): void
     {

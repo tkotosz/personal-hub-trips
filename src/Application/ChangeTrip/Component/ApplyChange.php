@@ -6,6 +6,7 @@ namespace App\Application\ChangeTrip\Component;
 
 use App\Application\ChangeTrip\Data\TripChange;
 use App\Application\CheckPeriod;
+use App\Application\FindPlan;
 use App\Application\FindTrip;
 use App\Domain\HubId;
 use App\Domain\InvalidValue;
@@ -18,16 +19,20 @@ use App\Domain\Words;
 /** All of the change, or nothing of it. */
 final readonly class ApplyChange
 {
-    public function __construct(private FindTrip $find)
+    public function __construct(private FindTrip $find, private FindPlan $plan)
     {
     }
 
     public function __invoke(TripChange $change): Trip|InvalidValue|NoSuchTrip
     {
-        return $this->find->change(
-            $change->id,
-            static fn (Trip $trip): Trip|InvalidValue => self::changed($trip, $change),
-        );
+        return $this->find->change($change->id, function (Trip $trip) use ($change): Trip|InvalidValue {
+            $changed = self::changed($trip, $change);
+            if ($changed instanceof Trip && !$changed->period->equals($trip->period)) {
+                $this->plan->forgetApproval($trip->id);
+            }
+
+            return $changed;
+        });
     }
 
     private static function changed(Trip $trip, TripChange $change): Trip|InvalidValue

@@ -254,6 +254,7 @@ final readonly class PlanDay
         if (($leg['rideMeters'] === null) === ($leg['ferry'] === null)) {
             $given->wrong('ferry', 'INVALID', 'This is a ride with its rideMeters, or a ferry with its name.');
         }
+        sort($leg['departures']);
 
         return $leg;
     }

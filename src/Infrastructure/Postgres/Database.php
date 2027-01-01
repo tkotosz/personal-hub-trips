@@ -46,13 +46,23 @@ final readonly class Database
     }
 
     /**
-     * All that it does or, when it throws, nothing.
+     * All that it does or, when it throws, nothing. Within another one it is a part of that.
      *
      * @template T
      * @param callable(): T $work
      * @return T
      */
     public function atOnce(callable $work): mixed
+    {
+        return $this->pdo->inTransaction() ? $work() : $this->transaction($work);
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    private function transaction(callable $work): mixed
     {
         try {
             $this->pdo->beginTransaction();

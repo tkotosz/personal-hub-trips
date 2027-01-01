@@ -35,8 +35,8 @@ use function Safe\json_encode;
 final class GuestCopyTest extends TestCase
 {
     private const array PHOTO = [
-        'id', 'takenAt', 'isVideo', 'caption', 'position.latitude', 'position.longitude', 'width', 'height',
-        'thumbnail', 'large.id',
+        'id', 'takenAt', 'isVideo', 'hasClip', 'caption', 'position.latitude', 'position.longitude', 'width',
+        'height', 'thumbnail', 'large.id',
     ];
     private const array DAY = [
         'number', 'day', 'title', 'note', 'sport', 'distanceMeters', 'durationSeconds', 'elevationGainMeters',
@@ -68,11 +68,13 @@ final class GuestCopyTest extends TestCase
         $copy = GuestCopy::of(self::shown(), self::share());
 
         $content = json_encode($copy->content);
-        foreach (['secret-activity', 'secret-photo', 'secret-file', 'secret-trip', 'Left out'] as $secret) {
+        $secrets = ['secret-activity', 'secret-photo', 'secret-file', 'secret-clip', 'secret-trip', 'Left out'];
+        foreach ($secrets as $secret) {
             self::assertStringNotContainsString($secret, $content);
         }
         self::assertStringNotContainsString(self::share()->trip->asString(), $content);
         self::assertSame(['secret-file'], array_values($copy->pictures));
+        self::assertSame([array_key_first($copy->pictures) => 'secret-clip'], $copy->clips);
         self::assertNotSame(
             array_keys($copy->pictures),
             array_keys(GuestCopy::of(self::shown(), self::share('BBBBBBBBBBBBBBBBBBBBBB'))->pictures),
@@ -85,7 +87,8 @@ final class GuestCopyTest extends TestCase
         $share = self::share();
         $without = new Share($share->trip, $share->address, false, true, $share->sharedAt);
 
-        self::assertSame([], GuestCopy::of(self::shown(), $without)->pictures);
+        $copy = GuestCopy::of(self::shown(), $without);
+        self::assertSame([[], []], [$copy->pictures, $copy->clips]);
     }
 
     public function testTheMainPhotoOfADayIsNamedAsThePhotoIs(): void
@@ -133,12 +136,13 @@ final class GuestCopyTest extends TestCase
         $photo = new ShownPhoto(new Photo(
             HubId::fromTrusted('secret-photo'),
             new DateTimeImmutable('2026-05-01T10:00:00Z'),
-            false,
+            true,
             Position::fromTrusted(10.0, 20.0),
             400,
             300,
             'secret-file',
             'UklGRg==',
+            'secret-clip',
         ), Words::fromTrusted('Low tide'), Position::fromTrusted(10.0, 20.0));
         $trip = new Trip(
             self::share()->trip,

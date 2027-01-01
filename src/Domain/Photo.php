@@ -20,6 +20,10 @@ final readonly class Photo
         public ?string $largeFile = null,
         /** WebP in Base64. */
         public ?string $thumbnail = null,
+        /** The id of the clip of a video in the hub's files; null while there is none, and for a photo. */
+        public ?string $clipFile = null,
+        /** Of a video: nobody has asked for its clip yet. */
+        public bool $needsClip = false,
     ) {
     }
 
@@ -34,6 +38,8 @@ final readonly class Photo
             $this->height,
             $this->largeFile,
             $this->thumbnail,
+            $this->clipFile,
+            $this->needsClip,
         );
     }
 

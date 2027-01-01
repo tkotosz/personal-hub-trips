@@ -93,8 +93,11 @@ final class SharesTest extends TestCase
         self::assertJsonStringEqualsJsonString('{"name": "Árvíztűrő"}', $shares->contentAt($share->address) ?? '');
         self::assertSame('f1', $shares->pictureAt($share->address, 'p1'));
         self::assertNull($shares->pictureAt($share->address, 'p2'));
+        self::assertSame('c2', $shares->clipAt($share->address, 'p2'));
+        self::assertNull($shares->clipAt($share->address, 'p1'));
         self::assertNull($shares->contentAt($shares->nextAddress()));
         self::assertNull($shares->pictureAt($shares->nextAddress(), 'p1'));
+        self::assertNull($shares->clipAt($shares->nextAddress(), 'p2'));
     }
 
     /** @param Closure(): array{Shares, Trips} $stores */
@@ -109,6 +112,7 @@ final class SharesTest extends TestCase
         // other things are shown: the copy of before is gone, and one still being made does not come back
         $shares->keep(new Share($trip->id, $old->address, false, false, $old->sharedAt));
         self::assertNull($shares->contentAt($old->address));
+        self::assertNull($shares->clipAt($old->address, 'p2'));
         $shares->publish($old, self::page('with photos'), new DateTimeImmutable(self::NOON));
         self::assertNull($shares->contentAt($old->address));
 
@@ -146,7 +150,7 @@ final class SharesTest extends TestCase
 
     private static function page(string $name): SharedPage
     {
-        return new SharedPage(['name' => $name], ['p1' => 'f1']);
+        return new SharedPage(['name' => $name], ['p1' => 'f1'], ['p2' => 'c2']);
     }
 
     private static function trip(Trips $trips): Trip

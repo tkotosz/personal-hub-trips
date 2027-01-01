@@ -142,6 +142,19 @@ final class PlanDaysContext implements Context
         Assert::inArray($fact, array_column($this->route($number, '')['facts'], 'name'));
     }
 
+    #[Then('along the way of day :number are :names')]
+    public function alongTheWayAre(int $number, string $names): void
+    {
+        Assert::same(implode(', ', array_column($this->route($number, '')['points'], 'name')), $names);
+    }
+
+    #[Then('the ferry around on day :number leaves at :minutes')]
+    public function theFerryLeavesAt(int $number, string $minutes): void
+    {
+        $legs = $this->plan->day($number)->fields['backup']['legs'] ?? [];
+        Assert::same(array_map(static fn (array $leg): string => implode(', ', $leg['departures']), $legs), [$minutes]);
+    }
+
     #[Then('the sights of day :number are:')]
     public function theSightsAre(int $number, TableNode $expected): void
     {

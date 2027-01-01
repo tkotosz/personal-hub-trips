@@ -129,6 +129,12 @@ final class WalksContext implements Context
         $this->take($name, $minutes, null);
     }
 
+    #[Given('/^a video on "([^"]+)" after (\d+) minutes$/')]
+    public function aVideo(string $name, int $minutes): void
+    {
+        $this->take($name, $minutes, null, true);
+    }
+
     #[Given('/^photo (\d+) no longer exists$/')]
     public function thePhotoIsGone(int $number): void
     {
@@ -144,13 +150,13 @@ final class WalksContext implements Context
     }
 
     /** @param ?array{float, float} $place */
-    private function take(string $name, int $minutes, ?array $place): void
+    private function take(string $name, int $minutes, ?array $place, bool $isVideo = false): void
     {
         $id = 'photo-' . (count($this->photos->photos) + 1);
         $this->photos->photos[$id] = new Photo(
             HubId::fromTrusted($id),
             self::later($this->activity($name)->startedAt, $minutes),
-            false,
+            $isVideo,
             $place === null ? null : Position::fromTrusted(...$place),
             400,
             300,

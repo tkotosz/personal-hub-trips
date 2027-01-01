@@ -34,4 +34,7 @@ interface Shares
 
     /** @return ?string the file of a large picture in the copy */
     public function pictureAt(ShareAddress $address, string $name): ?string;
+
+    /** @return ?string the file of the clip of a video in the copy */
+    public function clipAt(ShareAddress $address, string $name): ?string;
 }

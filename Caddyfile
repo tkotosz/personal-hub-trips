@@ -1,7 +1,16 @@
 {
 	auto_https off
 	admin off
-	frankenphp
+	frankenphp {
+		# more threads while some wait for someone who takes a whole clip slowly
+		max_threads 32
+	}
+	servers {
+		timeouts {
+			# an answer nobody takes would keep its thread for good; a whole clip may take long
+			write 1h
+		}
+	}
 }
 
 :8080 {

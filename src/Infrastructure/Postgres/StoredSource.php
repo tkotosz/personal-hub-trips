@@ -53,6 +53,7 @@ final readonly class StoredSource
                 'width' => $photo->width,
                 'height' => $photo->height,
                 'file' => $photo->largeFile,
+                'clip' => $photo->clipFile,
             ], array_values($source->photos)),
         ]);
     }
@@ -130,6 +131,7 @@ final readonly class StoredSource
             $photo->has('width') ? (int) $photo->number('width') : null,
             $photo->has('height') ? (int) $photo->number('height') : null,
             $photo->has('file') ? $photo->text('file') : null,
+            clipFile: $photo->has('clip') ? $photo->text('clip') : null,
         );
     }
 

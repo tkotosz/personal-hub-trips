@@ -93,6 +93,14 @@ Feature: A trail on the owner's site
       When the owner puts the trail on the site
       Then visitors see 2 photos of outing 1
 
+    Scenario: A video the owner chose before there were clips
+      Given a video on "First walk" after 45 minutes
+      And the owner chooses photos 1 and 3 of "First walk"
+      And its video was chosen before there were clips
+      And the owner puts the trail on the site
+      When the site is renewed
+      Then a clip is asked for of the video 3
+
     Scenario: The hub suggests others while the owner has the page open
       Given 12 photos on "First walk", one every 12 minutes
       And the trail is put together anew, without the owner looking

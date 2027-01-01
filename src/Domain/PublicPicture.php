@@ -12,8 +12,9 @@ final readonly class PublicPicture
     /**
      * @param string $thumbnail WebP in Base64
      * @param ?string $file the large one in the hub's files; null until it is made
+     * @param ?string $clip that of a video; null until it is made, and for a photo
      */
-    public function __construct(public string $thumbnail, public ?string $file)
+    public function __construct(public string $thumbnail, public ?string $file, public ?string $clip = null)
     {
     }
 

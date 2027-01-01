@@ -89,7 +89,7 @@ final class PlanRoute
                 'alongMeters' => self::along($town, 'alongMeters'),
                 'name' => $town->lineOf('name'),
             ]),
-            'points' => $given->each('points', self::point(...), self::MOST_POINTS_OF_INTEREST),
+            'points' => self::alongIt($given),
             'fileName' => $given->line('fileName') ?? $file->name ?? $keptName,
             'fileId' => $fileId,
         ];
@@ -179,6 +179,15 @@ final class PlanRoute
         $from = self::along($given, 'fromMeters');
 
         return ['fromMeters' => $from, 'toMeters' => $given->numberOf('toMeters', $from, self::LONGEST_METERS)];
+    }
+
+    /** @return list<Point> the first one along the way first */
+    private static function alongIt(Given $given): array
+    {
+        $points = $given->each('points', self::point(...), self::MOST_POINTS_OF_INTEREST);
+        usort($points, static fn (array $a, array $b): int => $a['alongMeters'] <=> $b['alongMeters']);
+
+        return $points;
     }
 
     /** @return Point */

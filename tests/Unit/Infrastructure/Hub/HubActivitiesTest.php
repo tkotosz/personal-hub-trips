@@ -201,32 +201,33 @@ final class HubActivitiesTest extends TestCase
             'elevationMeters' => $elevation,
         ];
         $service = new FakeService(
-            ['activity' => ['track' => ['points' => [
+            ['activity' => ['filePath' => 'activities/a1.fit', 'track' => ['points' => [
                 $point('09:00', 10, 100),
                 $point('09:30', null, null),
                 $point('10:00', 11, 200),
             ]]]],
-            ['activity' => ['track' => null]],
-            ['activity' => null],
+            ['activity' => ['filePath' => null, 'track' => null]],
         );
-        $ids = array_map(HubId::fromTrusted(...), ['a1', 'a2', 'a3']);
+        $ids = array_map(HubId::fromTrusted(...), ['a1', 'a2']);
 
         $recordings = new HubActivities($service->subgraph(), new FakeService()->subgraph())->recordings($ids);
 
         self::assertCount(2, $recordings['a1']->places ?? []);
         self::assertSame(200, $recordings['a1']->heights[99] ?? null);
-        self::assertEquals(Recording::of([]), $recordings['a2'] ?? null);
-        self::assertEquals(Recording::of([]), $recordings['a3'] ?? null);
+        self::assertEquals(Recording::of([]), $recordings['a2'] ?? null, 'it was written in by hand');
         self::assertSame(['id' => 'a1'], $service->variables(0));
     }
 
     public function testARecordingThatCanNotBeReadIsLeftOut(): void
     {
         $service = new FakeService(
-            ['activity' => ['track' => ['points' => [['time' => 1]]]]],
-            ['activity' => ['track' => null]],
+            ['activity' => ['filePath' => 'activities/a1.fit', 'track' => ['points' => [['time' => 1]]]]],
+            ['activity' => ['filePath' => null, 'track' => null]],
+            // the service gives no error when the file is out of reach, or is none
+            ['activity' => ['filePath' => 'activities/a3.fit', 'track' => null]],
+            ['activity' => null],
         );
-        $ids = array_map(HubId::fromTrusted(...), ['a1', 'a2']);
+        $ids = array_map(HubId::fromTrusted(...), ['a1', 'a2', 'a3', 'a4']);
 
         $activities = new HubActivities($service->subgraph(), new FakeService()->subgraph());
         self::assertSame(['a2'], array_keys($activities->recordings($ids)));

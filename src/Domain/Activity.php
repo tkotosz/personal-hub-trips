@@ -9,11 +9,15 @@ use DateTimeImmutable;
 /** An activity, as the service activities knows it. */
 final readonly class Activity
 {
+    /** One that began before is over, also while nobody can say when it ended. */
+    private const string LONG_AGO = '-14 days';
+
     /**
      * @param list<string> $route encoded lines (`EncodedLine`)
      * @param list<TownReached> $towns in the order they were reached
      * @param list<SummitReached> $summits in the order they were reached
-     * @param ?DateTimeImmutable $recordedUntil the end of its recording; null when that was not read
+     * @param ?DateTimeImmutable $endedAt with its pauses, as its recording says (`endingWith()`); null while that is
+     *     not known
      */
     public function __construct(
         public HubId $id,
@@ -27,20 +31,25 @@ final readonly class Activity
         public ?Weather $weather,
         public array $towns,
         public array $summits,
-        public ?DateTimeImmutable $recordedUntil = null,
+        public ?DateTimeImmutable $endedAt = null,
     ) {
     }
 
     /**
      * Whether its day was over for 24 hours, and it as well: one can go on past midnight. Until then the owner's site
-     * says nothing of it. How long it took leaves out its pauses, the end of its recording does not.
+     * says nothing of it, nor while it is not known when it ended.
      */
     public function isLongOver(TimeZone $zone, DateTimeImmutable $now): bool
     {
-        $end = max($this->startedAt->modify("+$this->durationSeconds seconds"), $this->recordedUntil);
+        return Day::of($this->startedAt, $zone)->isLongOver($zone, $now) && ($this->endedAt === null
+            ? $this->isFromLongAgo($now)
+            : $now->getTimestamp() - $this->endedAt->getTimestamp() >= Day::SECONDS_LATER);
+    }
 
-        return Day::of($this->startedAt, $zone)->isLongOver($zone, $now)
-            && $now->getTimestamp() - $end->getTimestamp() >= Day::SECONDS_LATER;
+    /** Whether it is over for sure: its recording does not have to be read to know that. */
+    public function isFromLongAgo(DateTimeImmutable $now): bool
+    {
+        return $this->startedAt <= $now->modify(self::LONG_AGO);
     }
 
     /** From its start to its end. */
@@ -67,11 +76,16 @@ final readonly class Activity
             $this->weather,
             $towns,
             $summits,
-            $this->recordedUntil,
+            $this->endedAt,
         );
     }
 
-    public function recordedUntil(?DateTimeImmutable $end): self
+    /**
+     * With when it ended. How long it took leaves out its pauses, its recording does not.
+     *
+     * @param ?Recording $recording null when it could not be read: then nobody knows
+     */
+    public function endingWith(?Recording $recording): self
     {
         return new self(
             $this->id,
@@ -85,7 +99,9 @@ final readonly class Activity
             $this->weather,
             $this->towns,
             $this->summits,
-            $end,
+            $recording === null
+                ? null
+                : max($this->startedAt->modify("+$this->durationSeconds seconds"), $recording->end),
         );
     }
 

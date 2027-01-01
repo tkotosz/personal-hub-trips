@@ -35,7 +35,7 @@ final readonly class HubActivities implements Activities
     private const string PLACES = 'query ($ids: [ID!]!) { placesReached(ids: $ids) { activities {'
         . ' id towns { isFirst town { id name country } }'
         . ' summits { isFirst summit { id name kind elevationMeters latitude longitude } } } } }';
-    private const string TRACK = 'query ($id: ID!) { activity(id: $id) {'
+    private const string TRACK = 'query ($id: ID!) { activity(id: $id) { filePath'
         . ' track(maxPoints: 1000) { points { time latitude longitude elevationMeters } } } }';
 
     public function __construct(private Subgraph $activities, private Subgraph $explore)
@@ -146,9 +146,14 @@ final readonly class HubActivities implements Activities
         if ($answer instanceof RuntimeException) {
             throw $answer;
         }
-        $activity = $answer->has('activity') ? $answer->in('activity') : null;
+        // one that is gone by now has none to read either
+        $activity = $answer->in('activity');
+        // no track is two things: one written in by hand has no file, and the file of another can't be read now
+        if (!$activity->has('track') && $activity->has('filePath')) {
+            throw new RuntimeException('The file of the activity could not be read');
+        }
 
-        return Recording::of($activity?->has('track') === true
+        return Recording::of($activity->has('track')
             ? array_map(self::point(...), $activity->in('track')->list('points'))
             : []);
     }

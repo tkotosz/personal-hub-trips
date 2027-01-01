@@ -31,7 +31,7 @@ final readonly class StoredSource
                 'sport' => $activity->sport,
                 'name' => $activity->name,
                 'startedAt' => $activity->startedAt->format('c'),
-                'recordedUntil' => $activity->recordedUntil?->format('c'),
+                'endedAt' => $activity->endedAt?->format('c'),
                 'durationSeconds' => $activity->durationSeconds,
                 'distanceMeters' => $activity->distanceMeters,
                 'elevationGainMeters' => $activity->elevationGainMeters,
@@ -101,7 +101,7 @@ final readonly class StoredSource
                 self::position($summit->in('position')),
                 $summit->isTrue('isFirst'),
             ), $activity->list('summits')),
-            $activity->has('recordedUntil') ? self::time($activity->text('recordedUntil')) : null,
+            $activity->has('endedAt') ? self::time($activity->text('endedAt')) : null,
         );
     }
 

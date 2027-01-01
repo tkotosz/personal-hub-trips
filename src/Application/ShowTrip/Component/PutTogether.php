@@ -46,7 +46,7 @@ final readonly class PutTogether
         ));
         $recordings = $this->recordings->of($part);
         $part = array_map(static fn (Activity $activity): Activity
-            => $activity->recordedUntil(($recordings[$activity->id->asString()] ?? null)?->end()), $part);
+            => $activity->endingWith($recordings[$activity->id->asString()] ?? null), $part);
         $photos = $this->photos->of($trip->photos());
         $shown = [];
         foreach ($photos as $id => $photo) {

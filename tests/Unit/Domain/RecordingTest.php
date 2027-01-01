@@ -76,6 +76,19 @@ final class RecordingTest extends TestCase
         self::assertSame([$start->getTimestamp() + 999 * 60, 9.99, 20.0], $places[499]);
     }
 
+    public function testItEndsWithTheLastThingRecordedAlsoWhereItIsNotKnownWhere(): void
+    {
+        self::assertEquals(self::time('11:30'), Recording::of([
+            self::point('09:00', 1.0, null),
+            self::point('10:00', 2.0, null),
+            new TrackPoint(self::time('11:30'), null, 100.0),
+        ])->end);
+        self::assertNull(Recording::of([])->end);
+        $place = [self::time('10:00')->getTimestamp(), 1.0, 20.0];
+        $old = Recording::fromStore([], [$place], null);
+        self::assertEquals(self::time('10:00'), $old->end, 'kept before its end was');
+    }
+
     private static function point(string $time, float $latitude, ?float $elevation): TrackPoint
     {
         return new TrackPoint(self::time($time), Position::fromTrusted($latitude, 20.0), $elevation);

@@ -23,7 +23,8 @@ final readonly class PostgresRecordings implements Recordings
         $kept = [];
         foreach ($activities as $activity) {
             $row = $this->database->rows(
-                'SELECT heights, places FROM recordings WHERE activity = :activity AND version = :version',
+                'SELECT heights, places, ' . Times::column('ended_at')
+                . ' FROM recordings WHERE activity = :activity AND version = :version',
                 ['activity' => $activity->id->asString(), 'version' => $activity->version()],
             )[0] ?? null;
             if ($row !== null) {
@@ -37,14 +38,16 @@ final readonly class PostgresRecordings implements Recordings
     public function keep(Activity $activity, Recording $recording): void
     {
         $this->database->run(
-            'INSERT INTO recordings (activity, version, heights, places)'
-            . ' VALUES (:activity, :version, :heights, :places) ON CONFLICT (activity) DO UPDATE SET'
-            . ' version = EXCLUDED.version, heights = EXCLUDED.heights, places = EXCLUDED.places',
+            'INSERT INTO recordings (activity, version, heights, places, ended_at)'
+            . ' VALUES (:activity, :version, :heights, :places, :ended_at) ON CONFLICT (activity) DO UPDATE SET'
+            . ' version = EXCLUDED.version, heights = EXCLUDED.heights, places = EXCLUDED.places,'
+            . ' ended_at = EXCLUDED.ended_at',
             [
                 'activity' => $activity->id->asString(),
                 'version' => $activity->version(),
                 'heights' => json_encode($recording->heights),
                 'places' => json_encode($recording->places),
+                'ended_at' => Times::write($recording->end),
             ],
         );
     }
@@ -61,6 +64,10 @@ final readonly class PostgresRecordings implements Recordings
             $places[] = [$second, (float) $latitude, (float) $longitude];
         }
 
-        return Recording::fromStore(array_values(array_filter($row->list('heights'), is_int(...))), $places);
+        return Recording::fromStore(
+            array_values(array_filter($row->list('heights'), is_int(...))),
+            $places,
+            Times::read($row->textOrNull('ended_at')),
+        );
     }
 }

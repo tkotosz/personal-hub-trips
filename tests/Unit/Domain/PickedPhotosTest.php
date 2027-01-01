@@ -38,6 +38,17 @@ final class PickedPhotosTest extends TestCase
         self::assertSame(['p1', 'p3'], self::ids($seen->seen(['p1'])), 'they chose before');
     }
 
+    public function testOthersAreSuggestedWhenMorePhotosCameUnlessTheOwnerIsAboutToChoose(): void
+    {
+        $suggested = self::suggested('p1', 'p2');
+
+        self::assertTrue(PickedPhotos::areDue($suggested, 3));
+        self::assertTrue(PickedPhotos::areDue($suggested, 3, ['p9']), 'they see none of these');
+        self::assertFalse(PickedPhotos::areDue($suggested, 3, ['p2']));
+        self::assertFalse(PickedPhotos::areDue($suggested, 2));
+        self::assertTrue(PickedPhotos::areDue(null, 1, ['p1']), 'none were suggested yet');
+    }
+
     private static function suggested(string ...$ids): PickedPhotos
     {
         return PickedPhotos::suggested(array_values(array_map(HubId::fromTrusted(...), $ids)), count($ids));

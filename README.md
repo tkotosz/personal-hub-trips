@@ -44,8 +44,9 @@ far it is, what was done and what is ahead.
 - **A photo without a position** is put where the activity was at that time. Outside an activity it is in the day, but
   not on the map. One that no longer exists is left out.
 - **The heights** of an activity (100 places, the same distance apart), its places by time and when it ended are read from
-  its recording once and kept, until the activity has another recording. While a recording cannot be read, nothing is
-  kept, and the trip is shown without its heights.
+  its recording once and kept, until the activity has another recording, or a release keeps something else of
+  it (`PostgresRecordings::FORMAT`). While a recording cannot be read, nothing is kept, and the trip is shown without its
+  heights.
 
 Changes to a trip wait for each other (a lock on its row), so two at once never undo each other.
 
@@ -98,9 +99,9 @@ read it there, so it says less than a shared trip:
   one written in by hand, which ends after the time it took. One that began more than 14 days ago is over for sure, so a file
   that can never be read holds a day back no longer than that.
 - **Only photos the owner chose.** What the hub only suggests is not there. `showOnSite` takes the photos the page shows the
-  owner at that moment (`photos`): those the hub still suggests for their day are the owner's choice from then on. Without
-  them nothing is chosen, and a day that comes later has no photos there until they choose some. One the service photos has
-  no small picture of is left out.
+  owner at that moment (`photos`): those the hub still suggests for their day are the owner's choice from then on, once it is on
+  the site: when that is refused or fails, they stay a suggestion. Without them nothing is chosen, and a day that comes
+  later has no photos there until they choose some. One the service photos has no small picture of is left out.
 - **A trail is there only with the one who made it named** (`source`: a name and an `https` address): its page sends
   visitors to them for files and rules. Kept with the page, also while it is off the site, so it is asked for once
   (`siteSource`); another one is on the page at once. A trip has none.

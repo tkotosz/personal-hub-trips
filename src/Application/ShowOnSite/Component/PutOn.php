@@ -13,6 +13,8 @@ use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Application\SiteCopies;
 use App\Application\SlugFor;
 use App\Domain\InvalidValue;
+use App\Domain\NoSuchTrail;
+use App\Domain\NoSuchTrip;
 use App\Domain\SitePage;
 use App\Domain\SitePages;
 use Psr\Clock\ClockInterface;
@@ -24,11 +26,12 @@ final readonly class PutOn
         private SitePages $pages,
         private SlugFor $slug,
         private SiteCopies $copies,
+        private SettlePhotos $settle,
         private ClockInterface $clock,
     ) {
     }
 
-    public function __invoke(AdventureToPutOn $command): OnSite|InvalidValue|BrokenPipe
+    public function __invoke(AdventureToPutOn $command): OnSite|InvalidValue|NoSuchTrip|NoSuchTrail|BrokenPipe
     {
         $shown = $command->shown;
         $page = $command->checked->page;
@@ -36,9 +39,16 @@ final readonly class PutOn
             // one that was on the site is changed already (`KeepSettings`): that must not look like a failure
             return $page === null ? $shown->why : new OnSite($page, isPending: true);
         }
-        $page ??= $this->putOn($command->checked, $shown);
-        if ($page instanceof InvalidValue) {
-            return $page;
+        if ($page === null) {
+            $page = $this->putOn($command->checked, $shown);
+            if ($page instanceof InvalidValue) {
+                return $page;
+            }
+            // only now: until here it could be refused
+            $settled = ($this->settle)($command->checked->keptAs($page));
+            if (!$settled instanceof Checked) {
+                return $settled;
+            }
         }
         $this->copies->publish($shown, null);
 

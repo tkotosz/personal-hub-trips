@@ -46,6 +46,7 @@ final readonly class Measure
             $declined,
             $found->site,
             $found->siteSource,
+            $found->photosSeen,
         );
     }
 }

@@ -8,9 +8,11 @@ use App\Application\PublishCopy;
 use App\Application\RenewCopy\Component\FindNext;
 use App\Application\RenewCopy\Data\NextCopy;
 use App\Application\RenewCopy\Error\NothingToRenew;
+use App\Application\ShowAdventure\Data\AdventureQuery;
 use App\Application\ShowAdventure\ShowAdventure;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
+use App\Domain\AdventureId;
 use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
 use Turnout\Pipeline\BrokenPipe;
@@ -28,6 +30,7 @@ final readonly class RenewCopy
     {
         return Pipeline::for(NextCopy::class, 'Renew copy')
             ->pipe(FindNext::class)
+            ->pipe(static fn (AdventureId $next): AdventureQuery => new AdventureQuery($next))
             ->pipe(ShowAdventure::class)
             ->tee(PublishCopy::class);
     }

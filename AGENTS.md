@@ -41,7 +41,8 @@ when a release needs a new setting, container or event label, which then changes
   and `FindTrail::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip or a trail through these two, and
   let a use case that takes something away ask no other service first (`ShowOnSite`: `KeepSettings`, and only then the services).
 - **Only photos the owner saw become chosen**: the app says which (`showOnSite`, `photos`). What is stored as a suggestion is
-  not what they saw: the worker and every change of a trip may suggest others.
+  not what they saw: the worker and every change of a trip may suggest others. And only once it is on the site (`PutOn`): a
+  user error means that nothing changed.
 - **The previews come after the copies.** A copy names its cover (`PublicCopy::cover()`), and the stores of the pages keep
   `site_previews` in step with it: one of another cover, or of another file, is gone with that. The worker makes the
   missing ones (`MakePreview`) only in a round without a copy to make; no failure of theirs breaks a round.
@@ -50,7 +51,8 @@ when a release needs a new setting, container or event label, which then changes
 - The service publishes and consumes no events: no outbox, no broker connection, no event labels. A
   change that needs events takes them from the service template on purpose.
 - **It keeps only what the owner decided.** What an activity or a photo is comes from its service each time; only the
-  recordings are kept, as reading one means reading its whole file (`Recordings`).
+  recordings are kept, as reading one means reading its whole file (`Recordings`). When what is kept of one changes, count
+  `PostgresRecordings::FORMAT` up: a migration can't do it, as the older release still writes after it.
 - A trip is changed only through `Trips::change()`, a trail through `Trails::change()`: it locks it, reads it and keeps the
   change. Never read one, change it and put it back: the app sends several changes at once.
 - **How far a trail is, is measured each time** (`Corridor`, `TrailProgress`), never kept or declared. The points of a

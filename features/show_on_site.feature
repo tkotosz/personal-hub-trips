@@ -89,6 +89,15 @@ Feature: A trip on the owner's site
       And visitors see no photos of day 2
       And the photos of day 2 are still the hub's suggestion
 
+    Scenario: Nothing is chosen when it could not be put on the site
+      Given the other services are out of reach
+      When the owner puts the trip on the site
+      Then it did not work
+      When the other services answer again
+      Then visitors find nothing
+      And the photos of day 1 are still the hub's suggestion
+      And the photos of day 2 are still the hub's suggestion
+
     Scenario: What the owner chose stays as it is
       Given the owner opened the trip
       And the owner chooses the photos of "10:00" for day 1
@@ -198,6 +207,8 @@ Feature: A trip on the owner's site
       When the owner puts the trip on the site
       Then it is refused: "id" is NOTHING_TO_SHOW
       And visitors find nothing
+      And the photos of day 1 are still the hub's suggestion
+      And the photos of day 2 are still the hub's suggestion
 
     Scenario: One on the site stays on it while there is nothing to show
       Given the owner puts the trip on the site

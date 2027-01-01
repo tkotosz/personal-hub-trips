@@ -14,6 +14,7 @@ use App\Application\OpenPublicPicture\OpenPublicPicture;
 use App\Application\RenewCopy\Data\NextCopy;
 use App\Application\RenewCopy\Error\NothingToRenew;
 use App\Application\RenewCopy\RenewCopy;
+use App\Application\ShowAdventure\Data\AdventureQuery;
 use App\Application\ShowAdventure\ShowAdventure;
 use App\Application\ShowAdventures\Data\AdventuresQuery;
 use App\Application\ShowAdventures\ReadModel\ListedAdventures;
@@ -98,7 +99,7 @@ final class SiteContext implements Context
         $id = Uuid::fromTrusted($this->idOf($what));
         $this->pipelines->run(
             ShowAdventure::class,
-            $what === 'trail' ? AdventureId::trail($id) : AdventureId::trip($id),
+            new AdventureQuery($what === 'trail' ? AdventureId::trail($id) : AdventureId::trip($id)),
         );
     }
 

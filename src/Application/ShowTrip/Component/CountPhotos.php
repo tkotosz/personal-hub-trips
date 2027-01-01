@@ -26,6 +26,6 @@ final readonly class CountPhotos
                 static fn (Day $day): Span => $day->in($trip->zone),
                 $trip->period->days,
             )),
-        ), $found->share, $found->site);
+        ), $found->share, $found->site, $found->photosSeen);
     }
 }

@@ -439,7 +439,7 @@ type TrailPayload {
 type SitePagePayload {
   "Null when it is not on the site, or there is a user error: then nothing changed."
   site: SitePage
-  "True when activities, explore or photos did not answer: the address, the notes and the source are changed on the site already, what those services say now and photos chosen with this follow by themselves once they answer. Only for one that was on the site; else nothing is put on it, and the answer is an error."
+  "True when activities, explore or photos did not answer: the address, the notes and the source are changed on the site already, what those services say now and photos chosen with this follow by themselves once they answer. Only for one that was on the site; else nothing is put on it, no photos are chosen, and the answer is an error."
   isPending: Boolean!
   userErrors: [UserError!]!
 }

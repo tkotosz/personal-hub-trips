@@ -79,13 +79,14 @@ final readonly class PickedPhotos
      *
      * @param ?self $picked null: none were suggested yet
      * @param int $photos how many there are
+     * @param list<string> $seen those the owner is about to choose: a suggestion with one of them stays
      */
-    public static function areDue(?self $picked, int $photos): bool
+    public static function areDue(?self $picked, int $photos, array $seen = []): bool
     {
         return match (true) {
             $picked === null => $photos > 0,
             $picked->isChosen() => false,
-            default => $picked->suggestedFrom !== $photos,
+            default => $picked->suggestedFrom !== $photos && !$picked->seen($seen)->isChosen(),
         };
     }
 

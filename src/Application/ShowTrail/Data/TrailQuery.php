@@ -6,7 +6,8 @@ namespace App\Application\ShowTrail\Data;
 
 final readonly class TrailQuery
 {
-    public function __construct(public string $id)
+    /** @param list<string> $photosSeen those its page shows the owner: a suggestion with one of them stays as it is */
+    public function __construct(public string $id, public array $photosSeen = [])
     {
     }
 }

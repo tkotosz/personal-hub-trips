@@ -19,6 +19,7 @@ final readonly class MeasuredTrail
      * @param list<Activity> $declined those the owner said no to
      * @param ?SitePage $site null when it is not on the owner's site
      * @param ?TrailSource $siteSource who made it, as last named for the site; null when never named
+     * @param list<string> $photosSeen those its page shows the owner now
      */
     public function __construct(
         public Trail $trail,
@@ -28,6 +29,7 @@ final readonly class MeasuredTrail
         public array $declined,
         public ?SitePage $site,
         public ?TrailSource $siteSource,
+        public array $photosSeen,
     ) {
     }
 }

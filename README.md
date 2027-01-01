@@ -290,7 +290,7 @@ preview or clip>` on the address of the owner's site. It has vips, for the previ
 |---|---|
 | `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database` |
 | `SERVICE_TOKEN` | This service's token for the platform's other services |
-| `ACTIVITIES_URL` | The admin subgraph of `activities`; empty: `http://activities:8080/graphql/admin` |
+| `ACTIVITIES_URL` | The admin subgraph of `activities`, 1.24.0 or later, which says what is kept off the site (`isOffSite`); empty: `http://activities:8080/graphql/admin` |
 | `EXPLORE_URL` | The admin subgraph of `explore`, which knows the towns, 0.8.0 or later; empty: `http://explore:8080/graphql/admin` |
 | `PHOTOS_URL` | The admin subgraph of `photos`, 1.6.0 or later, which gives many photos by their ids (`photosById`); empty: `http://photos:8080/graphql/admin` |
 | `FILES_URL` | The service `files`: the lines of trails and the files of plans in this service's own folder, where it also puts new ones, and the folder `photos` (the large pictures and the clips), which it may read; empty: `http://files:8080` |

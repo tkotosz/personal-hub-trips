@@ -8,6 +8,7 @@ use App\Application\ShowTrail\ReadModel\ShownOuting;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\SitePages;
 use App\Domain\Slug;
 use Psr\Clock\ClockInterface;
@@ -34,7 +35,11 @@ final readonly class SlugFor
             $shown->outings,
             static fn (ShownOuting $outing): bool => $outing->activity->isLongOver($adventure->zone, $now),
         )?->day;
-        $suggested = Slug::suggested($adventure->name, $first, $id->isTrail ? 'trail' : 'trip');
+        $suggested = Slug::suggested($adventure->name, $first, match ($id->kind) {
+            AdventureKind::Trip => 'trip',
+            AdventureKind::Trail => 'trail',
+            AdventureKind::Lake => 'lake',
+        });
         $slug = $suggested;
         for ($number = 2; !$this->pages->isFree($slug, $id); $number++) {
             $slug = $suggested->numbered($number);

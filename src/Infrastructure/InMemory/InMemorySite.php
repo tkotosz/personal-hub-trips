@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\InMemory;
 
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\Cover;
 use App\Domain\Photo;
 use App\Domain\Plan\PublicPlan;
@@ -181,11 +182,11 @@ final class InMemorySite implements SitePages, PublicPages, Previews
         return $page === null || $copy === null ? null : new PublicPage($page->slug, json_encode($copy->card));
     }
 
-    public function contentAt(Slug $slug, bool $isTrail): ?PublicPage
+    public function contentAt(Slug $slug, AdventureKind $kind): ?PublicPage
     {
         [$page, $copy] = $this->at($slug);
 
-        return $page === null || $copy === null || $page->adventure->isTrail !== $isTrail
+        return $page === null || $copy === null || $page->adventure->kind !== $kind
             ? null
             : new PublicPage(
                 $page->slug,

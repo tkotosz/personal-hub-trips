@@ -212,6 +212,18 @@ final class PublicGraphQLTest extends TestCase
         ]], self::ask($kernel, "{ publicPlans $everything }"));
     }
 
+    public function testNoLakeIsOnTheSiteYet(): void
+    {
+        $schema = WholeSchema::ofPublic();
+
+        self::assertSame(
+            ['publicLakes' => null, 'publicLakePages' => [], 'publicLakePage' => null],
+            self::ask(TestContainer::kernel(), '{ publicLakes ' . $schema->selection('PublicLakes')
+                . ' publicLakePages ' . $schema->selection('PublicLakePage')
+                . ' publicLakePage(slug: "around-mirror-lake") ' . $schema->selection('PublicLakePage') . ' }'),
+        );
+    }
+
     public function testNothingOfTheOwnersSideCanBeAsked(): void
     {
         $kernel = self::site(InventedSite::trip());
@@ -269,6 +281,8 @@ final class PublicGraphQLTest extends TestCase
         $cards = $schema->sizeOf('Query', 'publicAdventures') * $schema->costOf('PublicAdventure');
         self::assertSame(1380, $cards);
         self::assertSame(10, $schema->sizeOf('Query', 'publicPlans') * $schema->costOf('PublicPlan'));
+        self::assertSame(41, $schema->costOf('PublicLakes'));
+        self::assertSame(1245, $schema->costOf('PublicLakePage'));
         // these are numbers and words, which cost nothing
         self::assertEqualsCanonicalizing([
             'PublicTrailProgress.heights', 'PublicStageShare.doneShares', 'PublicActivity.route',

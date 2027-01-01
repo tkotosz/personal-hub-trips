@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Activities;
 use App\Domain\Clips;
 use App\Domain\Files;
+use App\Domain\Lakes;
 use App\Domain\Photos;
 use App\Domain\Plan\TripPlans;
 use App\Domain\PreviewMaker;
@@ -14,6 +15,7 @@ use App\Domain\Recordings;
 use App\Domain\Renewals;
 use App\Domain\Shares;
 use App\Domain\Site;
+use App\Domain\SiteLakes;
 use App\Domain\SitePages;
 use App\Domain\TrailFiles;
 use App\Domain\Trails;
@@ -26,11 +28,13 @@ use App\Infrastructure\Hub\HubPhotos;
 use App\Infrastructure\Hub\Subgraph;
 use App\Infrastructure\Pictures\VipsPreviews;
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\PostgresLakes;
 use App\Infrastructure\Postgres\PostgresPreviews;
 use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRecordings;
 use App\Infrastructure\Postgres\PostgresRenewals;
 use App\Infrastructure\Postgres\PostgresShares;
+use App\Infrastructure\Postgres\PostgresSiteLakes;
 use App\Infrastructure\Postgres\PostgresSitePages;
 use App\Infrastructure\Postgres\PostgresTrails;
 use App\Infrastructure\Postgres\PostgresTripPlans;
@@ -79,14 +83,16 @@ return [
     Middlewares::class => Middleware::class,
     Commands::class => Cli::class,
 
-    // its database: the trips and trails, what others see of them (guests, and visitors of the owner's site), and what
-    // was read once from the activities' files
+    // its database: the trips, trails and lakes, what others see of them (guests, and visitors of the owner's site),
+    // and what was read once from the activities' files
     PDO::class => static fn (Container $c): PDO => Connection::fromUrl($required($c, 'DATABASE_URL')),
     Trips::class => PostgresTrips::class,
     TripPlans::class => PostgresTripPlans::class,
     Trails::class => PostgresTrails::class,
+    Lakes::class => PostgresLakes::class,
     Shares::class => PostgresShares::class,
     SitePages::class => PostgresSitePages::class,
+    SiteLakes::class => PostgresSiteLakes::class,
     PublicPages::class => PostgresPublicPages::class,
     Renewals::class => PostgresRenewals::class,
     Previews::class => PostgresPreviews::class,

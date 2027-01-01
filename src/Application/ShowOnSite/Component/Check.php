@@ -9,6 +9,7 @@ use App\Application\ShowOnSite\Data\AdventureToShow;
 use App\Application\ShowOnSite\Data\Checked;
 use App\Application\ShowOnSite\Data\NamedSource;
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\InvalidValue;
 use App\Domain\NoSuchAdventure;
 use App\Domain\Site;
@@ -43,7 +44,10 @@ final readonly class Check
             return $slug;
         }
         $id = AdventureId::of($adventure);
-        $source = $id->isTrail ? $this->sourceOf($id, $command->source) : null;
+        $source = match ($id->kind) {
+            AdventureKind::Trail => $this->sourceOf($id, $command->source),
+            AdventureKind::Trip, AdventureKind::Lake => null,
+        };
         if ($source instanceof InvalidValue) {
             return $source;
         }

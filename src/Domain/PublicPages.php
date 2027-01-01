@@ -19,8 +19,8 @@ interface PublicPages
     /** The card of the page a slug leads to, one it had before too. */
     public function cardAt(Slug $slug): ?PublicPage;
 
-    /** The content of the page of a trip, or of a trail, that a slug leads to. */
-    public function contentAt(Slug $slug, bool $isTrail): ?PublicPage;
+    /** The content of the page a slug leads to, if it is one of this kind. */
+    public function contentAt(Slug $slug, AdventureKind $kind): ?PublicPage;
 
     public function picture(string $name): ?PublicPicture;
 

@@ -12,6 +12,7 @@ use App\Application\ShowPublicAdventures\Data\PublicAdventuresQuery;
 use App\Application\ShowPublicAdventures\ShowPublicAdventures;
 use App\Application\ShowPublicPlans\Data\PublicPlansQuery;
 use App\Application\ShowPublicPlans\ShowPublicPlans;
+use App\Domain\AdventureKind;
 use App\Domain\NoSuchPage;
 use App\Domain\Plan\PublicPlan;
 use App\Domain\PublicPage;
@@ -43,8 +44,12 @@ final class PublicSubgraph
             resolvers: [
                 'Query.publicAdventures' => fn (): array => $this->adventures(),
                 'Query.publicAddress' => fn (mixed $root, array $args): ?array => $this->address(self::slug($args)),
-                'Query.publicTrip' => fn (mixed $root, array $args): ?array => $this->page(self::slug($args), false),
-                'Query.publicTrail' => fn (mixed $root, array $args): ?array => $this->page(self::slug($args), true),
+                'Query.publicTrip' => fn (mixed $root, array $args): ?array
+                    => $this->page(self::slug($args), AdventureKind::Trip),
+                'Query.publicTrail' => fn (mixed $root, array $args): ?array
+                    => $this->page(self::slug($args), AdventureKind::Trail),
+                // no lake can be put on the site yet
+                'Query.publicLakePages' => static fn (): array => [],
                 'Query.publicPlans' => fn (): array => $this->plans(),
                 'PublicPicture.small' => fn (mixed $picture): string => $this->site->smallPicture(self::name($picture)),
                 'PublicPicture.large' => fn (mixed $picture): ?string
@@ -81,9 +86,9 @@ final class PublicSubgraph
     }
 
     /** @return ?array<mixed> */
-    private function page(string $slug, bool $isTrail): ?array
+    private function page(string $slug, AdventureKind $kind): ?array
     {
-        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, $isTrail));
+        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, $kind));
 
         return match (true) {
             $page instanceof BrokenPipe => throw self::failure($page),

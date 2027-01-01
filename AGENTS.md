@@ -51,8 +51,9 @@ when a release needs a new setting, container or event label, which then changes
   missing ones (`MakePreview`) only in a round without a copy to make; no failure of theirs breaks a round.
 - **A clip is streamed, never read as a string** (`Clips`, not `Files`), and no answer to a player is longer than
   `ClipAnswer::PART`: it has to fit into the connection's buffers, or a few paused players stop the whole service.
-- Every change of a trip moves the state of its share on, and that of a trip or a trail the state of its page on the site
-  (`SiteState`, called by `PostgresTrips` and `PostgresTrails`). A copy counts only for the state it was made of.
+- Every change of a trip moves the state of its share on, and that of a trip, a trail or a lake the state of its page on the
+  site (`SiteState`, called by `PostgresTrips`, `PostgresTrails` and `PostgresLakes`). A copy counts only for the state it was
+  made of.
 - The service publishes and consumes no events: no outbox, no broker connection, no event labels. A
   change that needs events takes them from the service template on purpose.
 - **It keeps only what the owner decided.** What an activity or a photo is comes from its service each time; only the
@@ -60,8 +61,9 @@ when a release needs a new setting, container or event label, which then changes
   `PostgresRecordings::FORMAT` up: a migration can't do it, as the older release still writes after it.
 - **The cover and the main photo of a day or an outing are separate choices**: none stands in for the other, in no read model
   and no copy. `mainPhotoId` is null where the owner chose none; which one is large then, the pages decide.
-- A trip is changed only through `Trips::change()`, a trail through `Trails::change()`: it locks it, reads it and keeps the
-  change. Never read one, change it and put it back: the app sends several changes at once.
+- A trip is changed only through `Trips::change()`, a trail through `Trails::change()`, a lake with its laps through
+  `Lakes::change()`: it locks it, reads it and keeps the change. Never read one, change it and put it back: the app sends
+  several changes at once.
 - **A plan is changed only through `TripPlans::changePlan()`**, under the lock of its trip; use cases go through
   `FindPlan`. New files and what is read from the hub come before the lock: `FindPlan::changeAsGiven()` reads what was
   given once to find every mistake, puts the files into the hub, and reads it again under the lock. It may still be
@@ -78,6 +80,11 @@ when a release needs a new setting, container or event label, which then changes
 - What a year shows comes from `StoredPlan::trips()`, two questions to the database. No activity or photo is asked for it.
 - **How far a trail is, is measured each time** (`Corridor`, `TrailProgress`), never kept or declared. The points of a
   trail are counted from its start through all of its stages (`TrailLine::points()`); those of a stage from 0.
+- **A lap around a lake is kept as what was decided about it** (`Lap`): which rides it is made of, and what the owner said.
+  How far, how long and where it went is asked each time. `DrawnLake` makes laps, sums, the fastest one and the way to draw in
+  one place, from the activities it is given: for the owner all of them, for visitors only those they may see.
+- **What is on the site is of one of three kinds** (`AdventureKind`). Tell them apart with a `match` without a `default`: a
+  lake taken for a trip empties its page.
 - The platform's services are asked only through `Activities` and `Photos`. One that does not answer as expected is a
   `SourceUnavailable`, and nothing is shown or changed; only missing recordings leave a trip without its heights.
 - **A page asks for all it needs before it waits.** What `Photos` is asked comes as an `Asked`: the question is on its way,

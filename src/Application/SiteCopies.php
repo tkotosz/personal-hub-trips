@@ -9,6 +9,8 @@ use App\Application\ShowTrail\ReadModel\TrailPhoto;
 use App\Application\ShowTrip\ReadModel\ShownPhoto;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
+use App\Domain\Lake;
 use App\Domain\Photo;
 use App\Domain\PublicCopy;
 use App\Domain\SitePage;
@@ -72,13 +74,26 @@ final readonly class SiteCopies
         }
     }
 
-    /** At once with a change of the owner's, without asking any service: what was taken away is gone. */
-    public function follow(Trip|Trail $changed): void
+    /**
+     * At once with a change of the owner's, without asking any service: what was taken away is gone. Of a lake: from
+     * its page and from the list.
+     */
+    public function follow(Trip|Trail|Lake $changed): void
     {
+        if ($changed instanceof Lake) {
+            // nothing of a lake is on the site yet
+            return;
+        }
         $this->pages->rebuild(
             AdventureId::of($changed),
             fn (SitePage $page, SiteSource $source): ?PublicCopy => $this->copy($changed, $page, $source),
         );
+    }
+
+    /** The list of the lakes, with the removal of one of them. */
+    public function followRemoval(): void
+    {
+        // it is not on the site yet
     }
 
     /** Whether visitors would find nothing yet. Of a trail its way is there also while nothing was done of it. */
@@ -90,7 +105,12 @@ final readonly class SiteCopies
 
     private function read(AdventureId $id): Trip|Trail|null
     {
-        return $id->isTrail ? $this->trails->of($id->id) : $this->trips->of($id->id);
+        return match ($id->kind) {
+            AdventureKind::Trip => $this->trips->of($id->id),
+            AdventureKind::Trail => $this->trails->of($id->id),
+            // no lake has a page on the site yet
+            AdventureKind::Lake => null,
+        };
     }
 
     private function copy(Trip|Trail $adventure, SitePage $page, SiteSource $source): ?PublicCopy

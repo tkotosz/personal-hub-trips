@@ -6,10 +6,13 @@ namespace App\Tests\Contract;
 
 use App\Domain\Activity;
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\Cover;
 use App\Domain\Day;
 use App\Domain\DrawnStage;
 use App\Domain\HubId;
+use App\Domain\Lake;
+use App\Domain\Lakes;
 use App\Domain\Name;
 use App\Domain\OnWay;
 use App\Domain\Period;
@@ -40,12 +43,14 @@ use App\Domain\Trip;
 use App\Domain\Trips;
 use App\Domain\Weather;
 use App\Domain\Words;
+use App\Infrastructure\InMemory\InMemoryLakes;
 use App\Infrastructure\InMemory\InMemoryRenewals;
 use App\Infrastructure\InMemory\InMemoryShares;
 use App\Infrastructure\InMemory\InMemorySite;
 use App\Infrastructure\InMemory\InMemoryTrails;
 use App\Infrastructure\InMemory\InMemoryTrips;
 use App\Infrastructure\Postgres\Database;
+use App\Infrastructure\Postgres\PostgresLakes;
 use App\Infrastructure\Postgres\PostgresPreviews;
 use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRenewals;
@@ -53,6 +58,7 @@ use App\Infrastructure\Postgres\PostgresShares;
 use App\Infrastructure\Postgres\PostgresSitePages;
 use App\Infrastructure\Postgres\PostgresTrails;
 use App\Infrastructure\Postgres\PostgresTrips;
+use App\Tests\Support\InventedLake;
 use App\Tests\Support\PostgresSchema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -72,6 +78,7 @@ final class SiteTest extends TestCase
     private Shares $shares;
     private Trips $trips;
     private Trails $trails;
+    private Lakes $lakes;
 
     protected function tearDown(): void
     {
@@ -183,8 +190,8 @@ final class SiteTest extends TestCase
         self::assertJsonStringEqualsJsonString('{"card": "Árvíztűrő"}', $this->public->cards()[1]->json);
         self::assertSame('{"card":"Way"}', $this->public->cardAt(Slug::fromTrusted('silver-way'))?->json);
         self::assertJsonStringEqualsJsonString('{"content": "Árvíztűrő"}', $this->content('silver-coast') ?? '');
-        self::assertNull($this->content('silver-coast', isTrail: true), 'it is no trail');
-        self::assertSame('{"content":"Way"}', $this->content('silver-way', isTrail: true));
+        self::assertNull($this->content('silver-coast', AdventureKind::Trail), 'it is no trail');
+        self::assertSame('{"content":"Way"}', $this->content('silver-way', AdventureKind::Trail));
         self::assertNull($this->content('golden-coast'));
         self::assertSame('small p1', $this->public->picture('n1')?->smallBytes());
         self::assertSame('large p1', $this->public->picture('n1')->file);
@@ -198,6 +205,35 @@ final class SiteTest extends TestCase
         self::assertNull($this->public->cardAt(Slug::fromTrusted('silver-coast')));
         self::assertNull($this->public->picture('n1'));
         self::assertNull($this->public->picture('n2'));
+    }
+
+    #[DataProvider('stores')]
+    public function testThePageOfALakeIsNoTripAndNoTrail(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $lake = InventedLake::with();
+        $this->lakes->add($lake);
+        $id = AdventureId::of($lake);
+        $old = $this->keep($id, 'around-mirror-lake');
+
+        self::assertEquals($id, $old->adventure);
+        $now = new DateTimeImmutable(self::NOON);
+        self::assertEquals($id, $this->renewals->next($now, $now));
+
+        $this->lakes->change($lake->id, static fn (Lake $lake): Lake => $lake);
+        $this->publish($old, self::copy('old', '1'));
+        self::assertNull($this->content('around-mirror-lake', AdventureKind::Lake), 'it changed in the meantime');
+
+        $this->publish($this->page($id), self::copy('Around', '1'));
+        self::assertSame('{"content":"Around"}', $this->content('around-mirror-lake', AdventureKind::Lake));
+        self::assertNull($this->content('around-mirror-lake', AdventureKind::Trip));
+        self::assertNull($this->content('around-mirror-lake', AdventureKind::Trail));
+
+        $this->lakes->remove($lake->id);
+
+        self::assertNull($this->pages->of($id));
+        self::assertNull($this->content('around-mirror-lake', AdventureKind::Lake));
+        self::assertFalse($this->pages->isFree(Slug::fromTrusted('around-mirror-lake'), $this->trip()));
     }
 
     #[DataProvider('stores')]
@@ -269,12 +305,12 @@ final class SiteTest extends TestCase
 
         $this->trails->draw($trail->id, self::line());
         $this->publish($old, self::copy('old', '1'));
-        self::assertNull($this->content('silver-way', isTrail: true));
+        self::assertNull($this->content('silver-way', AdventureKind::Trail));
 
         $old = $this->page($trail);
         $this->trails->change($trail->id, static fn (Trail $trail): Trail => $trail->told(Words::fromTrusted('Sun')));
         $this->publish($old, self::copy('old', '1'));
-        self::assertNull($this->content('silver-way', isTrail: true));
+        self::assertNull($this->content('silver-way', AdventureKind::Trail));
     }
 
     #[DataProvider('stores')]
@@ -490,7 +526,7 @@ final class SiteTest extends TestCase
         $this->previews->put(new Cover('n1', 'large p1'), "\xFF\xD8 jpeg");
 
         self::assertSame(['n1', "\xFF\xD8 jpeg"], [$this->preview('silver-coast'), $this->public->preview('n1')]);
-        self::assertNull($this->preview('silver-way', isTrail: true), 'each has its own');
+        self::assertNull($this->preview('silver-way', AdventureKind::Trail), 'each has its own');
         self::assertNull($this->nextCover(9));
         self::assertEquals(new Cover('n3', 'large p3'), $this->nextCover(10), 'it is tried again');
         self::assertNull($this->nextCover(10));
@@ -575,6 +611,7 @@ final class SiteTest extends TestCase
             $this->shares = new PostgresShares($database);
             $this->trips = new PostgresTrips($database);
             $this->trails = new PostgresTrails($database);
+            $this->lakes = new PostgresLakes($database);
 
             return;
         }
@@ -585,6 +622,7 @@ final class SiteTest extends TestCase
         $this->shares = $shares;
         $this->trips = new InMemoryTrips($shares, $site);
         $this->trails = new InMemoryTrails($site);
+        $this->lakes = new InMemoryLakes($site);
     }
 
     private function keep(
@@ -650,15 +688,15 @@ final class SiteTest extends TestCase
         $this->trips->change($trip->id, static fn (Trip $trip): Trip => $trip->told(Words::fromTrusted($text)));
     }
 
-    private function content(string $slug, bool $isTrail = false): ?string
+    private function content(string $slug, AdventureKind $kind = AdventureKind::Trip): ?string
     {
-        return $this->public->contentAt(Slug::fromTrusted($slug), $isTrail)?->json;
+        return $this->public->contentAt(Slug::fromTrusted($slug), $kind)?->json;
     }
 
     /** @return ?string the name of the preview of a page */
-    private function preview(string $slug, bool $isTrail = false): ?string
+    private function preview(string $slug, AdventureKind $kind = AdventureKind::Trip): ?string
     {
-        return $this->public->contentAt(Slug::fromTrusted($slug), $isTrail)?->preview;
+        return $this->public->contentAt(Slug::fromTrusted($slug), $kind)?->preview;
     }
 
     /** The cover to be made a preview of at so many minutes past noon, when one is tried again after ten. */
@@ -671,7 +709,7 @@ final class SiteTest extends TestCase
 
     private function leadsTo(string $slug): ?string
     {
-        return $this->public->contentAt(Slug::fromTrusted($slug), false)?->slug->asString();
+        return $this->public->contentAt(Slug::fromTrusted($slug), AdventureKind::Trip)?->slug->asString();
     }
 
     private function trip(): AdventureId
@@ -727,7 +765,7 @@ final class SiteTest extends TestCase
             $withNotes,
             new DateTimeImmutable(self::NOON),
             $key,
-            $adventure->isTrail ? $source ?? self::club() : null,
+            $adventure->kind === AdventureKind::Trail ? $source ?? self::club() : null,
         );
     }
 

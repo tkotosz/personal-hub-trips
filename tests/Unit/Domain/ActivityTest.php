@@ -10,6 +10,7 @@ use App\Domain\Recording;
 use App\Domain\Span;
 use App\Domain\TimeZone;
 use App\Domain\TrackPoint;
+use App\Tests\Support\InventedLake;
 use PHPUnit\Framework\TestCase;
 use Safe\DateTimeImmutable;
 
@@ -28,6 +29,14 @@ final class ActivityTest extends TestCase
         $short = Recording::of([new TrackPoint(new DateTimeImmutable('2026-05-01T21:00:00Z'), null, null)]);
         self::assertEquals(new DateTimeImmutable('2026-05-01T22:00:00Z'), $activity->endingWith($short)->endedAt);
         self::assertNull($activity->endingWith(null)->endedAt, 'nobody knows');
+    }
+
+    public function testItStaysOffTheSiteWhateverElseIsLearnedOfIt(): void
+    {
+        $ride = InventedLake::ride('r1', '2026-05-01T09:00:00Z', isOffSite: true);
+
+        self::assertTrue($ride->reaching([], [])->isOffSite);
+        self::assertTrue($ride->endingWith(null)->isOffSite);
     }
 
     public function testPhotosMayBeChosenForItFromHalfAnHourBeforeUntilHalfAnHourAfterItEnded(): void

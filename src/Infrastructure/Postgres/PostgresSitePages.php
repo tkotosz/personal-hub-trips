@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Postgres;
 
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\Cover;
 use App\Domain\Photo;
 use App\Domain\PublicCopy;
@@ -86,8 +87,9 @@ final readonly class PostgresSitePages implements SitePages
                 return false;
             }
             $this->database->run(
-                'INSERT INTO site_pages (adventure, trip, trail, is_on, slug, with_notes, published_at, picture_key,'
-                . ' source_name, source_url, state) VALUES (:id, :trip, :trail, 1, :slug, :with_notes, :published_at,'
+                'INSERT INTO site_pages (adventure, trip, trail, lake, is_on, slug, with_notes, published_at,'
+                . ' picture_key, source_name, source_url, state)'
+                . ' VALUES (:id, :trip, :trail, :lake, 1, :slug, :with_notes, :published_at,'
                 . ' :picture_key, :source_name, :source_url, 1)'
                 . ' ON CONFLICT (adventure) DO UPDATE SET is_on = 1, slug = EXCLUDED.slug,'
                 . ' with_notes = EXCLUDED.with_notes, published_at = EXCLUDED.published_at,'
@@ -96,8 +98,9 @@ final readonly class PostgresSitePages implements SitePages
                 . ' tried_at = NULL',
                 [
                     'id' => $id,
-                    'trip' => $page->adventure->isTrail ? null : $id,
-                    'trail' => $page->adventure->isTrail ? $id : null,
+                    'trip' => $page->adventure->kind === AdventureKind::Trip ? $id : null,
+                    'trail' => $page->adventure->kind === AdventureKind::Trail ? $id : null,
+                    'lake' => $page->adventure->kind === AdventureKind::Lake ? $id : null,
                     'slug' => $page->slug->asString(),
                     'with_notes' => (int) $page->withNotes,
                     'published_at' => Times::write($page->publishedAt),
@@ -261,7 +264,11 @@ final readonly class PostgresSitePages implements SitePages
             $source = $row->textOrNull('source_name');
 
             return new SitePage(
-                $row->textOrNull('trail') === null ? AdventureId::trip($id) : AdventureId::trail($id),
+                match (true) {
+                    $row->textOrNull('trail') !== null => AdventureId::trail($id),
+                    $row->textOrNull('lake') !== null => AdventureId::lake($id),
+                    default => AdventureId::trip($id),
+                },
                 Slug::fromTrusted($row->text('slug')),
                 $row->numberOrNull('with_notes') === 1,
                 Times::read($row->text('published_at')) ?? throw new RuntimeException('A page has no time'),
@@ -270,7 +277,7 @@ final readonly class PostgresSitePages implements SitePages
                 $row->numberOrNull('state') ?? throw new RuntimeException('A page has no state'),
             );
         }, $this->database->rows(
-            'SELECT adventure, trail, slug, with_notes, picture_key, source_name, source_url, state, '
+            'SELECT adventure, trail, lake, slug, with_notes, picture_key, source_name, source_url, state, '
             . Times::column('published_at') . " FROM site_pages $which $lock",
             $values,
         ));

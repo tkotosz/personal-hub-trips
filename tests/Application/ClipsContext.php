@@ -9,6 +9,7 @@ use App\Application\OpenPublicClip\OpenPublicClip;
 use App\Application\OpenSharedClip\Data\SharedClipQuery;
 use App\Application\OpenSharedClip\OpenSharedClip;
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\ClipPart;
 use App\Domain\NoSuchPage;
 use App\Domain\NoSuchTrip;
@@ -146,7 +147,7 @@ final class ClipsContext implements Context
         $page = $this->pages->of(AdventureId::trip($trip));
         $content = match (true) {
             $who === 'guests' && $share !== null => $this->shares->contentAt($share->address),
-            $who === 'visitors' && $page !== null => $this->public->contentAt($page->slug, false)?->json,
+            $who === 'visitors' && $page !== null => $this->public->contentAt($page->slug, AdventureKind::Trip)?->json,
             default => null,
         };
 

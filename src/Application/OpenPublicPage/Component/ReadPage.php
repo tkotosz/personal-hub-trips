@@ -20,6 +20,6 @@ final readonly class ReadPage
     {
         $slug = Slug::from($query->slug);
 
-        return ($slug instanceof Slug ? $this->pages->contentAt($slug, $query->isTrail) : null) ?? new NoSuchPage();
+        return ($slug instanceof Slug ? $this->pages->contentAt($slug, $query->kind) : null) ?? new NoSuchPage();
     }
 }

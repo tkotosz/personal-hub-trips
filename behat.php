@@ -16,6 +16,7 @@ use App\Tests\Application\PreviewContext;
 use App\Tests\Application\PublicPlansContext;
 use App\Tests\Application\SharingContext;
 use App\Tests\Application\ShowAdventuresContext;
+use App\Tests\Application\ShowLakesContext;
 use App\Tests\Application\ShowTrailContext;
 use App\Tests\Application\ShowTripContext;
 use App\Tests\Application\ShowTripsContext;
@@ -56,6 +57,7 @@ return new Config()->withProfile(
             ShowTrailContext::class,
             ChangeTrailContext::class,
             ShowAdventuresContext::class,
+            ShowLakesContext::class,
             SiteContext::class,
             PreviewContext::class,
         ),

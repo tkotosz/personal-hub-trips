@@ -33,6 +33,7 @@ use App\Application\SuggestSlug\SuggestSlug;
 use App\Application\TakeOffSite\Data\AdventureToHide;
 use App\Application\TakeOffSite\TakeOffSite;
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\NoSuchAdventure;
 use App\Domain\NoSuchPage;
 use App\Domain\PublicPage;
@@ -206,7 +207,7 @@ final class SiteContext implements Context
         $page = $this->pipelines->run(FindPublicAddress::class, new PublicAddressQuery($slug));
         Assert::isInstanceOf($page, PublicPage::class);
         Assert::same($page->slug->asString(), $other);
-        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, false));
+        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, AdventureKind::Trip));
         Assert::isInstanceOf($page, PublicPage::class);
         Assert::same($page->slug->asString(), $other);
     }
@@ -216,8 +217,8 @@ final class SiteContext implements Context
     {
         $address = $this->pipelines->run(FindPublicAddress::class, new PublicAddressQuery($slug));
         Assert::isInstanceOf($address, NoSuchPage::class);
-        foreach ([false, true] as $isTrail) {
-            $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, $isTrail));
+        foreach (AdventureKind::cases() as $kind) {
+            $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, $kind));
             Assert::isInstanceOf($page, NoSuchPage::class);
         }
     }
@@ -360,7 +361,10 @@ final class SiteContext implements Context
     #[Then('/^visitors (cannot|can) have the photo of "([^"]+)" large$/')]
     public function visitorsCanHaveItLarge(string $can, string $time): void
     {
-        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery('silver-coast-2026', false));
+        $page = $this->pipelines->run(
+            OpenPublicPage::class,
+            new PublicPageQuery('silver-coast-2026', AdventureKind::Trip),
+        );
         Assert::isInstanceOf($page, PublicPage::class);
         // the first photo of the day is the one of that time
         Assert::same($this->trip->timeOf($this->trip->shownDay(1)->photos[0]), $time);
@@ -461,7 +465,7 @@ final class SiteContext implements Context
     #[Then('/^visitors read nothing of "([^"]+)"$/')]
     public function visitorsReadNothingOf(string $name): void
     {
-        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($this->slug(), true));
+        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($this->slug(), AdventureKind::Trail));
         Assert::isInstanceOf($page, PublicPage::class);
         Assert::notContains($page->json . $this->cards()[0]->json, $name);
     }
@@ -496,9 +500,9 @@ final class SiteContext implements Context
     private function page(): Json
     {
         $slug = $this->slug();
-        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, false));
+        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, AdventureKind::Trip));
         if ($page instanceof NoSuchPage) {
-            $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, true));
+            $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, AdventureKind::Trail));
         }
         Assert::isInstanceOf($page, PublicPage::class);
 

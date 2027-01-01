@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Postgres;
 
+use App\Domain\AdventureKind;
 use App\Domain\Plan\PublicPlan;
 use App\Domain\PublicPage;
 use App\Domain\PublicPages;
@@ -52,13 +53,17 @@ final readonly class PostgresPublicPages implements PublicPages
         return $this->at($slug, 'card AS json', 'card IS NOT NULL');
     }
 
-    public function contentAt(Slug $slug, bool $isTrail): ?PublicPage
+    public function contentAt(Slug $slug, AdventureKind $kind): ?PublicPage
     {
         return $this->at(
             $slug,
             'content AS json, (SELECT name FROM site_previews'
             . ' WHERE site_previews.adventure = site_pages.adventure AND jpeg IS NOT NULL) AS preview',
-            'content IS NOT NULL AND trail IS ' . ($isTrail ? 'NOT NULL' : 'NULL'),
+            'content IS NOT NULL AND ' . match ($kind) {
+                AdventureKind::Trip => 'trip',
+                AdventureKind::Trail => 'trail',
+                AdventureKind::Lake => 'lake',
+            } . ' IS NOT NULL',
         );
     }
 

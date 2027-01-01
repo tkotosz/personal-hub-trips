@@ -33,6 +33,7 @@ final readonly class StoredSource
                 'name' => $activity->name,
                 'startedAt' => $activity->startedAt->format('c'),
                 'endedAt' => $activity->endedAt?->format('c'),
+                'isOffSite' => $activity->isOffSite,
                 'durationSeconds' => $activity->durationSeconds,
                 'distanceMeters' => $activity->distanceMeters,
                 'elevationGainMeters' => $activity->elevationGainMeters,
@@ -117,6 +118,8 @@ final readonly class StoredSource
                 $summit->isTrue('isFirst'),
             ), $activity->list('summits')),
             $activity->has('endedAt') ? self::time($activity->text('endedAt')) : null,
+            // one an older release kept does not say it
+            $activity->isTrue('isOffSite'),
         );
     }
 

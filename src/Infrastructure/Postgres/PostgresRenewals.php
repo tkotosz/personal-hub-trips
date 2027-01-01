@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Postgres;
 
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\Renewals;
 use App\Domain\Uuid;
 use DateTimeImmutable;
@@ -21,9 +22,10 @@ final readonly class PostgresRenewals implements Renewals
     public function next(DateTimeImmutable $before, DateTimeImmutable $now): ?AdventureId
     {
         $row = $this->database->rows(
-            'SELECT id, is_trail FROM (SELECT trip AS id, 0 AS is_trail, tried_at, shared_at AS since FROM trip_shares'
+            "SELECT id, kind FROM (SELECT trip AS id, 'TRIP' AS kind, tried_at, shared_at AS since FROM trip_shares"
             . ' WHERE ' . self::IS_DUE
-            . ' UNION ALL SELECT adventure, CASE WHEN trail IS NULL THEN 0 ELSE 1 END, tried_at, published_at'
+            . " UNION ALL SELECT adventure, CASE WHEN trip IS NOT NULL THEN 'TRIP' WHEN trail IS NOT NULL THEN 'TRAIL'"
+            . " ELSE 'LAKE' END, tried_at, published_at"
             . ' FROM site_pages WHERE is_on = 1 AND ' . self::IS_DUE
             . ') AS waiting ORDER BY tried_at NULLS FIRST, since LIMIT 1',
             ['before' => Times::write($before)],
@@ -37,6 +39,6 @@ final readonly class PostgresRenewals implements Renewals
         $this->database->run('UPDATE trip_shares SET tried_at = :now WHERE trip = :id', $tried);
         $this->database->run('UPDATE site_pages SET tried_at = :now WHERE adventure = :id', $tried);
 
-        return $row->numberOrNull('is_trail') === 1 ? AdventureId::trail($id) : AdventureId::trip($id);
+        return AdventureId::ofKind(AdventureKind::from($row->text('kind')), $id);
     }
 }

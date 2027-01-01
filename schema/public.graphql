@@ -106,6 +106,8 @@ type PublicTrip {
   "Null while it goes on: then only days that are over are here."
   to: String
   cover: PublicPhoto
+  "A picture of its cover for link previews: a JPEG of 1200 × 630, below 300 KB. Null while there is no cover, or it is not made yet."
+  preview: String
   distanceMeters: Float!
   "Elapsed time of its activities."
   durationSeconds: Int!
@@ -212,6 +214,8 @@ type PublicTrail {
   officialMeters: Int
   doneMeters: Float!
   cover: PublicPhoto
+  "A picture of its cover for link previews: a JPEG of 1200 × 630, below 300 KB. Null while there is no cover, or it is not made yet."
+  preview: String
   stages: [PublicTrailStage!]! @listSize(assumedSize: 40)
   stamps: [PublicStamp!]! @listSize(assumedSize: 250)
   "The first one first."

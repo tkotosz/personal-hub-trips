@@ -6,8 +6,7 @@ namespace App\Application\OpenPublicPicture\Data;
 
 final readonly class OpenedPicture
 {
-    /** @param string $bytes WebP */
-    public function __construct(public string $bytes)
+    public function __construct(public string $bytes, public string $type = 'image/webp')
     {
     }
 }

@@ -8,6 +8,7 @@ use App\Application\SiteTrailCopy;
 use App\Application\SiteTripCopy;
 use App\Domain\Period;
 use App\Domain\PickedPhotos;
+use App\Domain\Previews;
 use App\Domain\SitePages;
 use App\Domain\Trail;
 use App\Domain\Trip;
@@ -72,6 +73,31 @@ final class PublicGraphQLTest extends TestCase
                 . ' { name } c: publicTrail(slug: "silver-coast") { name } d: publicTrail(slug: "silver-way")'
                 . ' { name } }'),
         );
+    }
+
+    public function testThePreviewOfEach(): void
+    {
+        $kernel = self::site(InventedSite::trip(), InventedSite::trail());
+        $query = '{ a: publicTrip(slug: "silver-coast") { preview cover { id } }'
+            . ' b: publicTrail(slug: "silver-way") { preview cover { id } } }';
+        $before = self::ask($kernel, $query);
+        foreach ($before as $page) {
+            self::assertIsArray($page);
+            self::assertNull($page['preview'], 'not made yet');
+        }
+
+        $previews = $kernel->container()->get(Previews::class);
+        $now = InventedSite::later();
+        while (($cover = $previews->next($now->modify('-1 minute'), $now)) !== null) {
+            $previews->put($cover, 'jpeg');
+        }
+
+        foreach (self::ask($kernel, $query) as $page) {
+            self::assertIsArray($page);
+            self::assertIsArray($page['cover']);
+            self::assertIsString($page['cover']['id']);
+            self::assertSame("https://example.org/pictures/{$page['cover']['id']}/preview", $page['preview']);
+        }
     }
 
     public function testNothingOfTheOwnersSideCanBeAsked(): void

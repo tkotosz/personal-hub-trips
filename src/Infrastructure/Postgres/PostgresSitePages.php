@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Postgres;
 
 use App\Domain\AdventureId;
+use App\Domain\Cover;
 use App\Domain\Photo;
 use App\Domain\PublicCopy;
 use App\Domain\SitePage;
@@ -21,7 +22,8 @@ use function Safe\json_encode;
 
 /**
  * The owner's side of the tables `site_pages`, `site_slugs`, `site_pictures` and `site_sources`. `PostgresTrips` and
- * `PostgresTrails` move the state on with every change.
+ * `PostgresTrails` move the state on with every change. Each copy also says which preview there has to be
+ * (`site_previews`): `PostgresPreviews` has them made.
  */
 final readonly class PostgresSitePages implements SitePages
 {
@@ -164,6 +166,7 @@ final readonly class PostgresSitePages implements SitePages
                     ],
                 );
             }
+            $this->onlyPreviewOf($page, $copy?->cover());
             $photos = [];
             foreach ($pictures as $photo) {
                 $photos[$photo->id->asString()] = $photo;
@@ -202,6 +205,7 @@ final readonly class PostgresSitePages implements SitePages
             [...self::copy($copy), ...$id],
         );
         $this->onlyPictures($page, $copy->pictures ?? []);
+        $this->onlyPreviewOf($page, $copy?->cover());
     }
 
     /** @return array{card: ?string, content: ?string, position: ?string} */
@@ -221,6 +225,26 @@ final readonly class PostgresSitePages implements SitePages
             'DELETE FROM site_pictures WHERE adventure = :id'
             . ' AND name NOT IN (SELECT json_array_elements_text(CAST(:names AS json)))',
             ['id' => $page->adventure->asString(), 'names' => json_encode(array_keys($pictures))],
+        );
+    }
+
+    /** One of another cover, or of another picture of it, is gone; the worker makes the one that is missing. */
+    private function onlyPreviewOf(SitePage $page, ?Cover $cover): void
+    {
+        $id = ['id' => $page->adventure->asString()];
+        if ($cover === null) {
+            $this->database->run('DELETE FROM site_previews WHERE adventure = :id', $id);
+
+            return;
+        }
+        $values = [...$id, 'name' => $cover->name, 'file' => $cover->file];
+        $this->database->run(
+            'DELETE FROM site_previews WHERE adventure = :id AND (name <> :name OR file <> :file)',
+            $values,
+        );
+        $this->database->run(
+            'INSERT INTO site_previews (name, adventure, file) VALUES (:name, :id, :file) ON CONFLICT DO NOTHING',
+            $values,
         );
     }
 

@@ -6,6 +6,7 @@ namespace App\Tests\Contract;
 
 use App\Domain\Activity;
 use App\Domain\AdventureId;
+use App\Domain\Cover;
 use App\Domain\Day;
 use App\Domain\DrawnStage;
 use App\Domain\HubId;
@@ -13,6 +14,7 @@ use App\Domain\Name;
 use App\Domain\Period;
 use App\Domain\Photo;
 use App\Domain\Position;
+use App\Domain\Previews;
 use App\Domain\PublicCopy;
 use App\Domain\PublicPage;
 use App\Domain\PublicPages;
@@ -43,6 +45,7 @@ use App\Infrastructure\InMemory\InMemorySite;
 use App\Infrastructure\InMemory\InMemoryTrails;
 use App\Infrastructure\InMemory\InMemoryTrips;
 use App\Infrastructure\Postgres\Database;
+use App\Infrastructure\Postgres\PostgresPreviews;
 use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRenewals;
 use App\Infrastructure\Postgres\PostgresShares;
@@ -63,6 +66,7 @@ final class SiteTest extends TestCase
     private static ?PostgresSchema $schema = null;
     private SitePages $pages;
     private PublicPages $public;
+    private Previews $previews;
     private Renewals $renewals;
     private Shares $shares;
     private Trips $trips;
@@ -413,6 +417,82 @@ final class SiteTest extends TestCase
         self::assertSame('{"content":"one"}', $this->content('silver-coast'));
         self::assertNotNull($this->public->cardAt(Slug::fromTrusted('silver-coast')));
         self::assertNotNull($this->public->picture('n1'));
+        self::assertNull($this->public->preview('n1'));
+    }
+
+    #[DataProvider('stores')]
+    public function testACoverGetsItsPreview(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        [$trip, $trail] = [$this->trip(), $this->trail()];
+        $pictures = ['n1' => self::photo('p1'), 'n2' => self::photo('p2', isFull: false)];
+        $this->publish($this->keep($trip, 'silver-coast'), self::copy('trip', '1', $pictures, 'n1'));
+        $this->publish($this->keep($trail, 'silver-way'), self::copy('trail', '1', ['n3' => self::photo('p3')], 'n3'));
+
+        $covers = [$this->nextCover(0), $this->nextCover(0)];
+        self::assertEqualsCanonicalizing([new Cover('n1', 'large p1'), new Cover('n3', 'large p3')], $covers);
+        self::assertNull($this->nextCover(0), 'both are being made');
+        self::assertSame([null, null], [$this->preview('silver-coast'), $this->public->preview('n1')]);
+
+        $this->previews->put(new Cover('n1', 'large p1'), "\xFF\xD8 jpeg");
+
+        self::assertSame(['n1', "\xFF\xD8 jpeg"], [$this->preview('silver-coast'), $this->public->preview('n1')]);
+        self::assertNull($this->preview('silver-way', isTrail: true), 'each has its own');
+        self::assertNull($this->nextCover(9));
+        self::assertEquals(new Cover('n3', 'large p3'), $this->nextCover(10), 'it is tried again');
+        self::assertNull($this->nextCover(10));
+
+        $this->publish($this->page($trip), self::copy('new', '1', $pictures, 'n1'));
+        self::assertSame('n1', $this->preview('silver-coast'), 'another copy with the same cover');
+        $this->pages->takeOff($trip);
+        self::assertNull($this->public->preview('n1'));
+        $this->previews->put(new Cover('n1', 'large p1'), 'too late');
+        self::assertNull($this->public->preview('n1'));
+        $this->trails->remove($trail->id);
+        self::assertNull($this->nextCover(60));
+    }
+
+    #[DataProvider('stores')]
+    public function testAnotherCoverGetsAnotherPreview(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $trip = $this->trip();
+        $all = ['n1' => self::photo('p1'), 'n2' => self::photo('p2'), 'n3' => self::photo('p3', isFull: false)];
+        $this->publish($this->keep($trip, 'silver-coast'), self::copy('one', '1', $all, 'n1'));
+        $one = $this->nextCover(0);
+        self::assertNotNull($one);
+        $this->previews->put($one, 'one');
+
+        $this->publish($this->page($trip), self::copy('other', '1', $all, 'n2'));
+        self::assertNull($this->preview('silver-coast'));
+        self::assertNull($this->public->preview('n1'), 'that photo is no cover any more');
+        $this->previews->put($one, 'too late');
+        self::assertNull($this->public->preview('n1'));
+        $other = new Cover('n2', 'large p2');
+        self::assertEquals($other, $this->nextCover(0));
+        $this->previews->put($other, 'other');
+        self::assertSame('n2', $this->preview('silver-coast'));
+
+        // its picture is another one
+        $this->publish($this->page($trip), self::copy('same', '1', [...$all, 'n2' => self::photo('p4')], 'n2'));
+        self::assertNull($this->public->preview('n2'));
+        $this->previews->put($other, 'of the old one');
+        self::assertNull($this->public->preview('n2'));
+        $again = new Cover('n2', 'large p4');
+        self::assertEquals($again, $this->nextCover(0));
+        $this->previews->put($again, 'again');
+
+        // the owner takes that photo away
+        $this->rebuild($trip, self::copy('without', '1', ['n1' => $all['n1']], 'n1'));
+        self::assertNull($this->public->preview('n2'));
+        self::assertNull($this->preview('silver-coast'));
+        self::assertEquals(new Cover('n1', 'large p1'), $this->nextCover(0));
+
+        // one without a large picture waits for it
+        $this->publish($this->page($trip), self::copy('small', '1', $all, 'n3'));
+        self::assertNull($this->nextCover(60));
+        $this->publish($this->page($trip), null);
+        self::assertNull($this->nextCover(60));
     }
 
     public function testNobodyCanGuessTheNamesOfPictures(): void
@@ -437,6 +517,7 @@ final class SiteTest extends TestCase
             $database = new Database(self::$schema->pdo);
             $this->pages = new PostgresSitePages($database);
             $this->public = new PostgresPublicPages($database);
+            $this->previews = new PostgresPreviews($database);
             $this->renewals = new PostgresRenewals($database);
             $this->shares = new PostgresShares($database);
             $this->trips = new PostgresTrips($database);
@@ -446,7 +527,7 @@ final class SiteTest extends TestCase
         }
         $site = new InMemorySite();
         $shares = new InMemoryShares();
-        $this->pages = $this->public = $site;
+        $this->pages = $this->public = $this->previews = $site;
         $this->renewals = new InMemoryRenewals($shares, $site);
         $this->shares = $shares;
         $this->trips = new InMemoryTrips($shares, $site);
@@ -518,6 +599,20 @@ final class SiteTest extends TestCase
         return $this->public->contentAt(Slug::fromTrusted($slug), $isTrail)?->json;
     }
 
+    /** @return ?string the name of the preview of a page */
+    private function preview(string $slug, bool $isTrail = false): ?string
+    {
+        return $this->public->contentAt(Slug::fromTrusted($slug), $isTrail)?->preview;
+    }
+
+    /** The cover to be made a preview of at so many minutes past noon, when one is tried again after ten. */
+    private function nextCover(int $minutes): ?Cover
+    {
+        $now = new DateTimeImmutable(self::NOON)->modify("$minutes minutes");
+
+        return $this->previews->next($now->modify('-10 minutes'), $now);
+    }
+
     private function leadsTo(string $slug): ?string
     {
         return $this->public->contentAt(Slug::fromTrusted($slug), false)?->slug->asString();
@@ -586,9 +681,13 @@ final class SiteTest extends TestCase
     }
 
     /** @param array<string, Photo> $pictures */
-    private static function copy(string $what, string $position, array $pictures = []): PublicCopy
-    {
-        return new PublicCopy(['card' => $what], ['content' => $what], $position, $pictures);
+    private static function copy(
+        string $what,
+        string $position,
+        array $pictures = [],
+        ?string $cover = null,
+    ): PublicCopy {
+        return new PublicCopy(['card' => $what], ['content' => $what], $position, $pictures, $cover);
     }
 
     /** What the services say, with everything there is and with as little as there can be. */

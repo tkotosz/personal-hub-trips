@@ -19,8 +19,8 @@ use Turnout\Pipeline\NotAccepted;
 use Turnout\Pipeline\Pipeline;
 
 /**
- * GET /pictures/{name}/{size}: a picture of the owner's site, small or large. Reached from outside. Browsers and the
- * proxy keep it for five minutes at most: what the owner takes away is gone everywhere then.
+ * GET /pictures/{name}/{size}: a picture of the owner's site, small or large, or the preview of a page. Reached from
+ * outside. Browsers and the proxy keep it for five minutes at most: what the owner takes away is gone everywhere then.
  */
 final readonly class SitePictureEndpoint
 {
@@ -38,12 +38,22 @@ final readonly class SitePictureEndpoint
                 $matched->params['size'],
             ))
             ->pipe(OpenPublicPicture::class)
-            // it may be found by a search, unlike what is shared with guests
-            ->pipe(fn (OpenedPicture $picture): ResponseInterface => $this->answer->with(
-                $this->respond->text(200, $picture->bytes),
-                'image/webp',
-                'public, max-age=300',
-            )->withoutHeader('x-robots-tag'))
+            ->pipe($this->shown(...))
             ->pipeError(fn (NoSuchPage $none): ResponseInterface => $this->answer->none());
+    }
+
+    private function shown(OpenedPicture $picture): ResponseInterface
+    {
+        // it may be found by a search, unlike what is shared with guests
+        $answer = $this->answer->with(
+            $this->respond->text(200, $picture->bytes),
+            $picture->type,
+            'public, max-age=300',
+        )->withoutHeader('x-robots-tag');
+
+        // only a preview is a JPEG: other sites show it beside a link, the others are for the owner's site alone
+        return $picture->type === 'image/jpeg'
+            ? $answer->withHeader('cross-origin-resource-policy', 'cross-origin')
+            : $answer;
     }
 }

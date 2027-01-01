@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\EndToEnd;
 
 use App\Domain\Photo;
+use App\Domain\Previews;
 use App\Domain\PublicPages;
 use App\Domain\Renewals;
 use App\Domain\Shares;
@@ -15,6 +16,7 @@ use App\Infrastructure\InMemory\InMemoryActivities;
 use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Infrastructure\Json;
+use App\Infrastructure\Postgres\PostgresPreviews;
 use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRenewals;
 use App\Infrastructure\Postgres\PostgresShares;
@@ -29,7 +31,9 @@ use PDO;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Safe\DateTimeImmutable;
+use Turnout\Console\Console;
 use Turnout\Kernel;
+use Turnout\Testing\CommandLines;
 use Turnout\Testing\Requests;
 use Turnout\Testing\Responses;
 
@@ -49,6 +53,7 @@ final class SiteTest extends TestCase
             Shares::class => PostgresShares::class,
             SitePages::class => PostgresSitePages::class,
             PublicPages::class => PostgresPublicPages::class,
+            Previews::class => PostgresPreviews::class,
             Renewals::class => PostgresRenewals::class,
         ]);
         $source = InventedSite::source(1);
@@ -98,11 +103,28 @@ final class SiteTest extends TestCase
         self::assertSame(200, $this->get("/pictures/$other/small")->getStatusCode());
         self::assertStringContainsString("trips_on_site 1\n", (string) $this->get('/metrics')->getBody());
 
+        $this->admin("changeTrip(input: { id: \"$id\", coverPhotoId: \"secret-photo-0-0\" }) { userErrors { code } }");
+        self::assertFalse($this->hasPreview());
+        // a round for the copy, one for the preview
+        foreach ([1, 2] as $round) {
+            $console = Console::standalone($this->kernel, 'trips', 'test');
+            self::assertSame(0, CommandLines::run($console, ['shares:renew', '--once'])->code, "round $round");
+        }
+        self::assertTrue($this->hasPreview());
+        $preview = $this->get("/pictures/$one/preview");
+        self::assertSame(['preview of large', 'image/jpeg'], [
+            (string) $preview->getBody(),
+            $preview->getHeaderLine('content-type'),
+        ]);
+        self::assertSame(404, $this->get("/pictures/$other/preview")->getStatusCode(), 'it is no cover');
+
         $this->kernel->container()->get(InMemoryPhotos::class)->isReachable = false;
         $this->admin("chooseTripPhotos(input: { tripId: \"$id\", day: \"2026-05-01\","
             . ' photoIds: ["secret-photo-0-1"] }) { userErrors { code } }');
         self::assertSame([$other], $this->photos());
         self::assertSame(404, $this->get("/pictures/$one/small")->getStatusCode());
+        self::assertSame(404, $this->get("/pictures/$one/preview")->getStatusCode());
+        self::assertFalse($this->hasPreview());
 
         $this->admin("takeOffSite(id: \"$id\") { userErrors { code } }");
         self::assertFalse($this->visit('publicTrip(slug: "silver-coast-2026") { name }')->has('publicTrip'));
@@ -143,6 +165,11 @@ final class SiteTest extends TestCase
             static fn (Json $photo): string => $photo->text('id'),
             $trip->in('publicTrip')->list('days')[0]->list('photos'),
         );
+    }
+
+    private function hasPreview(): bool
+    {
+        return $this->visit('publicTrip(slug: "silver-coast-2026") { preview }')->in('publicTrip')->has('preview');
     }
 
     /** @return array{string, float} its state and how many stages it has */

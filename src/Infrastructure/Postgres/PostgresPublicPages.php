@@ -9,7 +9,12 @@ use App\Domain\PublicPages;
 use App\Domain\PublicPicture;
 use App\Domain\Slug;
 
-/** What visitors read, from the tables made for them: `site_pages`, `site_slugs` and `site_pictures`, and no other. */
+use function Safe\base64_decode;
+
+/**
+ * What visitors read, from the tables made for them: `site_pages`, `site_slugs`, `site_pictures` and `site_previews`,
+ * and no other.
+ */
 final readonly class PostgresPublicPages implements PublicPages
 {
     public function __construct(private Database $database)
@@ -26,12 +31,17 @@ final readonly class PostgresPublicPages implements PublicPages
 
     public function cardAt(Slug $slug): ?PublicPage
     {
-        return $this->at($slug, 'card', 'card IS NOT NULL');
+        return $this->at($slug, 'card AS json', 'card IS NOT NULL');
     }
 
     public function contentAt(Slug $slug, bool $isTrail): ?PublicPage
     {
-        return $this->at($slug, 'content', 'content IS NOT NULL AND trail IS ' . ($isTrail ? 'NOT NULL' : 'NULL'));
+        return $this->at(
+            $slug,
+            'content AS json, (SELECT name FROM site_previews'
+            . ' WHERE site_previews.adventure = site_pages.adventure AND jpeg IS NOT NULL) AS preview',
+            'content IS NOT NULL AND trail IS ' . ($isTrail ? 'NOT NULL' : 'NULL'),
+        );
     }
 
     public function picture(string $name): ?PublicPicture
@@ -44,10 +54,20 @@ final readonly class PostgresPublicPages implements PublicPages
         return $row === null ? null : new PublicPicture($row->text('thumbnail'), $row->textOrNull('file'));
     }
 
-    private function at(Slug $slug, string $column, string $where): ?PublicPage
+    public function preview(string $name): ?string
+    {
+        $jpeg = ($this->database->rows(
+            'SELECT jpeg FROM site_previews WHERE name = :name',
+            ['name' => $name],
+        )[0] ?? null)?->textOrNull('jpeg');
+
+        return $jpeg === null ? null : base64_decode($jpeg, true);
+    }
+
+    private function at(Slug $slug, string $columns, string $where): ?PublicPage
     {
         $row = $this->database->rows(
-            "SELECT site_pages.slug, $column AS json FROM site_slugs JOIN site_pages USING (adventure)"
+            "SELECT site_pages.slug, $columns FROM site_slugs JOIN site_pages USING (adventure)"
             . " WHERE site_slugs.slug = :slug AND is_on = 1 AND $where",
             ['slug' => $slug->asString()],
         )[0] ?? null;
@@ -57,6 +77,10 @@ final readonly class PostgresPublicPages implements PublicPages
 
     private static function page(Row $row): PublicPage
     {
-        return new PublicPage(Slug::fromTrusted($row->text('slug')), $row->text('json'));
+        return new PublicPage(
+            Slug::fromTrusted($row->text('slug')),
+            $row->text('json'),
+            $row->textOrNull('preview'),
+        );
     }
 }

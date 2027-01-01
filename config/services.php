@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Domain\Activities;
 use App\Domain\Files;
 use App\Domain\Photos;
+use App\Domain\PreviewMaker;
+use App\Domain\Previews;
 use App\Domain\PublicPages;
 use App\Domain\Recordings;
 use App\Domain\Renewals;
@@ -19,7 +21,9 @@ use App\Infrastructure\Hub\HubActivities;
 use App\Infrastructure\Hub\HubFiles;
 use App\Infrastructure\Hub\HubPhotos;
 use App\Infrastructure\Hub\Subgraph;
+use App\Infrastructure\Pictures\VipsPreviews;
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\PostgresPreviews;
 use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRecordings;
 use App\Infrastructure\Postgres\PostgresRenewals;
@@ -79,6 +83,7 @@ return [
     SitePages::class => PostgresSitePages::class,
     PublicPages::class => PostgresPublicPages::class,
     Renewals::class => PostgresRenewals::class,
+    Previews::class => PostgresPreviews::class,
     Recordings::class => PostgresRecordings::class,
 
     // the activities, the towns they reached and the photos: the platform's own services, asked with this
@@ -107,6 +112,8 @@ return [
         $setting($c, 'FILES_URL', 'http://files:8080'),
         $required($c, 'SERVICE_TOKEN'),
     ),
+    // the pictures for links to the owner's site, made with vips
+    PreviewMaker::class => VipsPreviews::class,
     ClockInterface::class => SystemClock::class,
 
     // where guests open a shared trip

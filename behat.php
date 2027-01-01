@@ -8,6 +8,7 @@ use App\Tests\Application\CreateTrailContext;
 use App\Tests\Application\CreateTripContext;
 use App\Tests\Application\HubContext;
 use App\Tests\Application\PhotosContext;
+use App\Tests\Application\PreviewContext;
 use App\Tests\Application\SharingContext;
 use App\Tests\Application\ShowAdventuresContext;
 use App\Tests\Application\ShowTrailContext;
@@ -44,6 +45,7 @@ return new Config()->withProfile(
             ChangeTrailContext::class,
             ShowAdventuresContext::class,
             SiteContext::class,
+            PreviewContext::class,
         ),
     ),
 );

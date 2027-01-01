@@ -115,6 +115,7 @@ final readonly class SiteTrailCopy
             ],
             SitePosition::of($state, $last),
             SiteParts::pictures($photos, $page),
+            $cover === null ? null : $page->pictureOf($cover->photo->id),
         );
     }
 

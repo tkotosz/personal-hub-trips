@@ -6,7 +6,7 @@ Feature: The laps around a lake on the owner's site
   Background:
     Given it is "2026-12-16T08:00:00Z"
     And the lake "Mirror Lake", 11 km around
-    And these rides:
+    And these rides were recorded:
       | name       | started              | ended                | km |
       | Spring lap | 2026-05-01T07:00:00Z | 2026-05-01T07:40:00Z | 12 |
       | Fog lap    | 2026-10-03T07:00:00Z | 2026-10-03T07:35:00Z | 13 |
@@ -56,7 +56,7 @@ Feature: The laps around a lake on the owner's site
   Rule: A lap is on the site once its rides and their days have been over for 24 hours
 
     Scenario: A lap of yesterday
-      Given these rides:
+      Given these rides were recorded:
         | name      | started              | ended                | km |
         | Quick lap | 2026-12-15T07:00:00Z | 2026-12-15T07:30:00Z | 12 |
       And "Quick lap" was a lap around "Mirror Lake"
@@ -69,7 +69,7 @@ Feature: The laps around a lake on the owner's site
       Then visitors see the laps "Spring lap, Fog lap, Quick lap*" around it, 37 km in all
 
     Scenario: A lap that went on past midnight
-      Given these rides:
+      Given these rides were recorded:
         | name      | started              | ended                | km |
         | Night lap | 2026-12-14T21:00:00Z | 2026-12-15T10:00:00Z | 12 |
       And "Night lap" was a lap around "Mirror Lake"
@@ -81,7 +81,7 @@ Feature: The laps around a lake on the owner's site
       Then visitors see the laps "Spring lap, Fog lap*, Night lap" around it, 37 km in all
 
     Scenario: A lap of several days is there as a whole or not at all
-      Given these rides:
+      Given these rides were recorded:
         | name     | started              | ended                | km |
         | West bay | 2026-12-13T07:00:00Z | 2026-12-13T07:20:00Z | 6  |
         | East bay | 2026-12-14T07:00:00Z | 2026-12-14T07:20:00Z | 6  |
@@ -95,7 +95,7 @@ Feature: The laps around a lake on the owner's site
       Then visitors see the laps "Spring lap, Fog lap*, West bay" around it, 37 km in all
 
     Scenario: While nobody knows when a ride ended
-      Given these rides:
+      Given these rides were recorded:
         | name      | started              | ended | km |
         | Quick lap | 2026-12-10T07:00:00Z |       | 12 |
       And "Quick lap" was a lap around "Mirror Lake"
@@ -104,7 +104,7 @@ Feature: The laps around a lake on the owner's site
 
     Scenario: The only lap was yesterday
       Given the lake "Lantern Lake", 40 km around
-      And these rides:
+      And these rides were recorded:
         | name     | started              | ended                | km |
         | Long lap | 2026-12-15T07:00:00Z | 2026-12-15T09:00:00Z | 41 |
       And "Long lap" was a lap around "Lantern Lake"
@@ -120,7 +120,7 @@ Feature: The laps around a lake on the owner's site
       And visitors read nothing of "Fog lap", "2026-10-03" or "2100"
 
     Scenario: One ride of several
-      Given these rides:
+      Given these rides were recorded:
         | name     | started              | ended                | km |
         | West bay | 2026-07-01T07:00:00Z | 2026-07-01T07:20:00Z | 6  |
         | East bay | 2026-07-02T07:00:00Z | 2026-07-02T07:20:00Z | 6  |
@@ -225,7 +225,7 @@ Feature: The laps around a lake on the owner's site
       Then visitors find no lakes
 
     Scenario: The lake
-      When the owner removes "Mirror Lake"
+      When the owner removes the lake "Mirror Lake"
       Then visitors find no lakes
       And the address "around-mirror-lake" leads nowhere
       And visitors can have none of the pictures there were
@@ -255,7 +255,7 @@ Feature: The laps around a lake on the owner's site
       And visitors can have none of the pictures there were
 
     Scenario: The lake
-      Given while the services answer, the owner removes "Mirror Lake"
+      Given while the services answer, the owner removes the lake "Mirror Lake"
       When the site is renewed
       Then visitors find no lakes
       And visitors can have none of the pictures there were
@@ -274,7 +274,7 @@ Feature: The laps around a lake on the owner's site
       Given the owner puts "Mirror Lake" on the site
       And the site is renewed
       Then nothing on the site has to be renewed
-      Given these rides:
+      Given these rides were recorded:
         | name     | started              | ended                | km |
         | Late lap | 2026-11-01T07:00:00Z | 2026-11-01T07:50:00Z | 12 |
       When the owner adds "Late lap" as a lap around "Mirror Lake"

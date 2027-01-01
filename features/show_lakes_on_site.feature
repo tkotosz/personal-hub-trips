@@ -6,7 +6,7 @@ Feature: The list of the lakes on the owner's site
     Given it is "2026-12-16T08:00:00Z"
     And the lake "Lantern Lake", 40 km around
     And the lake "Mirror Lake", 11 km around
-    And these rides:
+    And these rides were recorded:
       | name       | started              | ended                | km |
       | Spring lap | 2026-05-01T07:00:00Z | 2026-05-01T07:40:00Z | 12 |
       | Fog lap    | 2026-10-03T07:00:00Z | 2026-10-03T07:35:00Z | 13 |
@@ -35,8 +35,8 @@ Feature: The list of the lakes on the owner's site
 
     Scenario: There are no lakes
       Given the list "Lakes of Northland" is on the site
-      When the owner removes "Mirror Lake"
-      And the owner removes "Lantern Lake"
+      When the owner removes the lake "Mirror Lake"
+      And the owner removes the lake "Lantern Lake"
       Then visitors see no list of lakes
 
     Scenario Outline: What the list can't be called
@@ -53,7 +53,7 @@ Feature: The list of the lakes on the owner's site
   Rule: It counts only laps visitors may see
 
     Scenario: A lap of yesterday
-      Given these rides:
+      Given these rides were recorded:
         | name     | started              | ended                | km |
         | Long lap | 2026-12-15T07:00:00Z | 2026-12-15T09:00:00Z | 41 |
       And "Long lap" was a lap around "Lantern Lake"
@@ -109,7 +109,7 @@ Feature: The list of the lakes on the owner's site
       And the list says nothing of "2026-10-03", "13000" or "2100"
 
     Scenario: A lake
-      When the owner removes "Mirror Lake"
+      When the owner removes the lake "Mirror Lake"
       Then visitors see the list "Lakes of Northland" with "Lantern Lake 0"
 
     Scenario: Another title
@@ -132,7 +132,7 @@ Feature: The list of the lakes on the owner's site
       Then visitors see the list "Lakes of Northland" with "Lantern Lake 0, Mirror Lake 1"
 
     Scenario: A lake
-      Given while the services answer, the owner removes "Mirror Lake"
+      Given while the services answer, the owner removes the lake "Mirror Lake"
       When the list of the lakes is renewed
       Then visitors see the list "Lakes of Northland" with "Lantern Lake 0"
 

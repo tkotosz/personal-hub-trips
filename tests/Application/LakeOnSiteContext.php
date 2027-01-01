@@ -64,7 +64,7 @@ final class LakeOnSiteContext implements Context
     ) {
     }
 
-    #[Given('these rides:')]
+    #[Given('these rides were recorded:')]
     public function theseRides(TableNode $table): void
     {
         foreach ($table->getHash() as $row) {
@@ -202,7 +202,7 @@ final class LakeOnSiteContext implements Context
         $this->when($while, fn () => $this->choose($ride, $count));
     }
 
-    #[When('/^(while the services answer, )?the owner removes "([^"]+)"$/')]
+    #[When('/^(while the services answer, )?the owner removes the lake "([^"]+)"$/')]
     public function theOwnerRemoves(string $while, string $lake): void
     {
         $this->when($while, fn () => $this->lakes->remove($lake));

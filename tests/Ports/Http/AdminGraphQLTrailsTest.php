@@ -76,7 +76,7 @@ final class AdminGraphQLTrailsTest extends TestCase
 {
     private const string ID = '0198c2a0-0000-4000-8000-000000000001';
     private const string PAGE = '{ trail(id: "x") { id name kind state timeZone text distanceMeters officialMeters'
-        . ' doneMeters cover { id thumbnail large { id } }'
+        . ' doneMeters cover { id thumbnailPath large { id } }'
         . ' stages { number name distanceMeters climbMeters isDone doneParts { from to } route heights }'
         . ' stamps { name latitude longitude stage alongMeters stampedOn }'
         . ' outings { activity { id name startedAt route heights } day note stages onTrailMeters towns { name }'
@@ -120,7 +120,7 @@ final class AdminGraphQLTrailsTest extends TestCase
                 'from' => '2026-05-01',
                 'to' => '2026-05-02',
                 'state' => 'FINISHED',
-                'cover' => ['id' => 'p1', 'thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
+                'cover' => ['id' => 'p1', 'thumbnailPath' => '/thumbnails/t1.webp', 'large' => ['id' => 'f1']],
                 'isShared' => true,
                 'isOnSite' => true,
                 'isPlanned' => true,
@@ -145,7 +145,7 @@ final class AdminGraphQLTrailsTest extends TestCase
             ],
         ]]], self::ask(
             '{ adventures { id name trail { kind distanceMeters doneMeters stageCount doneStageCount } from to state'
-            . ' cover { id thumbnail large { id } } isShared isOnSite isPlanned } }',
+            . ' cover { id thumbnailPath large { id } } isShared isOnSite isPlanned } }',
             [ShowAdventures::class => StandIn::giving(new ListedAdventures([$trip, $trail]))],
         ));
     }
@@ -167,7 +167,7 @@ final class AdminGraphQLTrailsTest extends TestCase
             'distanceMeters' => 500,
             'officialMeters' => 520,
             'doneMeters' => 300,
-            'cover' => ['id' => 'p1', 'thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
+            'cover' => ['id' => 'p1', 'thumbnailPath' => '/thumbnails/t1.webp', 'large' => ['id' => 'f1']],
             'stages' => [
                 [
                     'number' => 6,
@@ -521,7 +521,16 @@ final class AdminGraphQLTrailsTest extends TestCase
     {
         $takenAt = new DateTimeImmutable('2026-05-01T10:00:00Z');
 
-        return new Photo(HubId::fromTrusted('p1'), $takenAt, false, null, 400, 300, 'f1', 'UklGRg==');
+        return new Photo(
+            HubId::fromTrusted('p1'),
+            $takenAt,
+            false,
+            null,
+            400,
+            300,
+            'f1',
+            thumbnailPath: '/thumbnails/t1.webp',
+        );
     }
 
     /**

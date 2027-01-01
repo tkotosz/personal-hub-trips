@@ -30,6 +30,20 @@ final readonly class Subgraph
     }
 
     /**
+     * Questions that go out now and are waited for later. The HTTP client sends as many at the same time as it has
+     * connections for.
+     *
+     * @param list<array{string, array<string, string|list<string>|null>}> $questions each a query and its variables
+     */
+    public function begin(array $questions): StartedQuestions
+    {
+        return new StartedQuestions(
+            array_map(fn (array $question): ResponseInterface => $this->start(...$question), $questions),
+            self::read(...),
+        );
+    }
+
+    /**
      * Several questions, some of them at the same time: each is waited for by someone who looks at a page.
      *
      * @param list<array{string, array<string, string|list<string>|null>}> $questions each a query and its variables

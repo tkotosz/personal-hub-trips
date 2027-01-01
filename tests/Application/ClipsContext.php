@@ -59,7 +59,7 @@ final class ClipsContext implements Context
             $video->width,
             $video->height,
             $video->largeFile,
-            $video->thumbnail,
+            $this->photos->photos[$video->id->asString()]->thumbnail,
             'clip-1',
         );
         $this->clips->clips = ['clip-1' => 'moving', 'clip-2' => 'not of this trip'];

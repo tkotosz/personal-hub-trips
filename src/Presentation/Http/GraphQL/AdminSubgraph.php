@@ -58,10 +58,12 @@ use App\Application\SuggestSlug\Data\SlugQuery;
 use App\Application\SuggestSlug\SuggestSlug;
 use App\Application\TakeOffSite\Data\AdventureToHide;
 use App\Application\TakeOffSite\TakeOffSite;
+use App\Domain\HubId;
 use App\Domain\InvalidValue;
 use App\Domain\NoSuchAdventure;
 use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
+use App\Domain\Photos;
 use App\Domain\Plan\PlanMistakes;
 use App\Domain\Site;
 use App\Domain\SitePage;
@@ -69,6 +71,7 @@ use App\Domain\Trail;
 use App\Domain\TrailKind;
 use App\Domain\TrailSource;
 use App\Domain\Trip;
+use GraphQL\Deferred;
 use RuntimeException;
 use Tkotosz\GraphQLFederation\Subgraph;
 use Turnout\Pipeline\BrokenPipe;
@@ -84,13 +87,18 @@ use function Safe\file_get_contents;
 final class AdminSubgraph
 {
     private ?Subgraph $subgraph = null;
+    /** @var ReadTogether<string> */
+    private readonly ReadTogether $thumbnails;
 
     public function __construct(
         private readonly Pipelines $pipelines,
         private readonly TripFields $fields,
         private readonly PlanResolvers $plans,
         private readonly Site $site,
+        Photos $photos,
     ) {
+        $this->thumbnails = new ReadTogether(static fn (array $ids): array
+            => $photos->thumbnails(array_map(HubId::fromTrusted(...), $ids)));
     }
 
     public function subgraph(): Subgraph
@@ -101,6 +109,9 @@ final class AdminSubgraph
                 ...$this->plans->all(),
                 'Query.trips' => fn (): array => $this->trips(),
                 'Query.trip' => fn (mixed $root, array $args): ?array => $this->trip(self::text($args, 'id')),
+                // only an app that asks for the pictures themselves waits for them
+                'TripCover.thumbnail' => $this->thumbnail(...),
+                'TripPhoto.thumbnail' => $this->thumbnail(...),
                 'Mutation.createTrip' => fn (mixed $root, array $args): array => $this->create(self::input($args)),
                 'Mutation.changeTrip' => fn (mixed $root, array $args): array => $this->change(self::input($args)),
                 'Mutation.changeTripDay' => fn (mixed $root, array $args): array
@@ -141,6 +152,14 @@ final class AdminSubgraph
                     => $this->takeOffSite(self::text($args, 'id')),
             ],
         );
+    }
+
+    /** @param mixed $photo as `TripFields::pictures()` gives it */
+    private function thumbnail(mixed $photo): ?Deferred
+    {
+        return is_array($photo) && is_string($photo['id']) && $photo['thumbnailPath'] !== null
+            ? $this->thumbnails->of($photo['id'], static fn (?string $thumbnail): ?string => $thumbnail)
+            : null;
     }
 
     /** @return list<array<string, mixed>> */

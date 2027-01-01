@@ -61,7 +61,7 @@ final class PhotosContext implements Context
         $chosen = $trip->period->days[$day - 1] ?? throw new LogicException('No such day');
         $this->choose($day, array_map(
             static fn (Photo $photo): string => $photo->id->asString(),
-            $this->photos->in($chosen->in($trip->zone)),
+            $this->photos->in($chosen->in($trip->zone))->answer(),
         ));
     }
 

@@ -6,7 +6,6 @@ namespace App\Tests\Unit\Infrastructure\Hub;
 
 use App\Domain\HubId;
 use App\Domain\Photo;
-use App\Domain\Position;
 use App\Domain\SourceUnavailable;
 use App\Domain\Span;
 use App\Infrastructure\Hub\HubPhotos;
@@ -26,7 +25,7 @@ final class HubPhotosTest extends TestCase
         ]];
         $service = new FakeService($page('p2', false), $page('p1', true));
 
-        $photos = new HubPhotos($service->subgraph())->in(self::day());
+        $photos = new HubPhotos($service->subgraph())->in(self::day())->answer();
 
         self::assertSame(['p1', 'p2'], array_map(static fn (Photo $photo): string => $photo->id->asString(), $photos));
         self::assertSame(
@@ -39,7 +38,7 @@ final class HubPhotosTest extends TestCase
     {
         $service = new FakeService(['s0' => ['totalCount' => 250], 's1' => ['totalCount' => 0]]);
 
-        self::assertSame([250, 0], new HubPhotos($service->subgraph())->count([self::day(), self::day()]));
+        self::assertSame([250, 0], new HubPhotos($service->subgraph())->count([self::day(), self::day()])->answer());
         self::assertSame(1, $service->timesAsked());
         self::assertStringContainsString(
             's0: photos(first: 1, filter: { from: "2026-05-01T00:00:00.000Z", to: "2026-05-02T00:00:00.000Z" })',
@@ -47,65 +46,64 @@ final class HubPhotosTest extends TestCase
         );
     }
 
-    public function testSomeById(): void
+    public function testAClipIsOnlyNeededWhenNoneWasMade(): void
     {
-        $service = new FakeService([
-            'p0' => [
-                ...self::photo('p1'),
-                'kind' => 'VIDEO',
-                'position' => ['latitude' => 10, 'longitude' => 20.5],
-                'width' => 400,
-                'height' => 300,
-                'large' => ['id' => 'f1'],
-                'thumbnail' => 'UklGRg==',
-                'clip' => ['id' => 'c1'],
-                'clipState' => 'READY',
-            ],
-            'p1' => null,
-            'p2' => self::photo('p3'),
-            'p3' => [...self::photo('p4'), 'kind' => 'VIDEO', 'clipState' => 'NONE'],
-            'p4' => [...self::photo('p5'), 'kind' => 'VIDEO', 'clipState' => 'FAILED'],
-        ]);
+        $service = new FakeService(['photosById' => [
+            [...self::photo('p1'), 'kind' => 'VIDEO', 'clip' => ['id' => 'c1'], 'clipState' => 'READY'],
+            [...self::photo('p2'), 'kind' => 'VIDEO', 'clipState' => 'NONE'],
+            [...self::photo('p3'), 'kind' => 'VIDEO', 'clipState' => 'FAILED'],
+        ]]);
 
-        $photos = new HubPhotos($service->subgraph())->of(self::ids('p1', 'gone', 'p3', 'p4', 'p5'));
+        $photos = new HubPhotos($service->subgraph())->of(self::ids('p1', 'p2', 'p3'))->answer();
 
-        $takenAt = new DateTimeImmutable('2026-05-01T09:00:00Z');
-        self::assertEquals([
-            'p1' => new Photo(
-                HubId::fromTrusted('p1'),
-                $takenAt,
-                true,
-                Position::fromTrusted(10.0, 20.5),
-                400,
-                300,
-                'f1',
-                'UklGRg==',
-                'c1',
-            ),
-            'p3' => new Photo(HubId::fromTrusted('p3'), $takenAt, false, null, null, null),
-            'p4' => new Photo(HubId::fromTrusted('p4'), $takenAt, true, null, null, null, needsClip: true),
-            'p5' => new Photo(HubId::fromTrusted('p5'), $takenAt, true, null, null, null),
-        ], $photos);
-        self::assertStringContainsString('p1: photo(id: "gone")', $service->query(0));
+        self::assertSame(
+            ['p1' => false, 'p2' => true, 'p3' => false],
+            array_map(static fn (Photo $photo): bool => $photo->needsClip, $photos),
+        );
+        self::assertSame('c1', $photos['p1']->clipFile);
     }
 
     public function testManyAreAskedForInParts(): void
     {
-        $ids = self::ids(...array_map(static fn (int $n): string => "p$n", range(1, 60)));
+        $ids = self::ids(...array_map(static fn (int $n): string => "p$n", range(1, 401)));
+        $none = ['photosById' => []];
+        $service = new FakeService($none, $none, $none);
+
+        $asked = new HubPhotos($service->subgraph())->of($ids);
+
+        self::assertSame(3, $service->timesAsked(), 'all of them are on their way before the first is waited for');
+        self::assertSame([], $asked->answer());
+        self::assertSame(['ids' => ['p401']], $service->variables(2));
+        self::assertStringNotContainsString('thumbnail ', $service->query(0));
+    }
+
+    public function testThumbnailsAreAskedForAFewAtATime(): void
+    {
+        $service = new FakeService(
+            ['photosById' => [['thumbnail' => 'UklGRg=='], ['thumbnail' => null], null]],
+            ['photosById' => [['thumbnail' => 'UklGRh==']]],
+        );
+
+        self::assertSame(
+            ['p1' => 'UklGRg==', 'p11' => 'UklGRh=='],
+            new HubPhotos($service->subgraph())->thumbnails(
+                self::ids(...array_map(static fn (int $n): string => "p$n", range(1, 11))),
+            ),
+        );
+        self::assertSame(['ids' => ['p11']], $service->variables(1));
+    }
+
+    public function testLargePicturesAreWantedInParts(): void
+    {
         $asked = ['makeLargePictures' => ['photos' => [], 'userErrors' => []]];
-        $service = new FakeService([], [], [], [], [], [], $asked, $asked);
-        $photos = new HubPhotos($service->subgraph());
+        $service = new FakeService($asked, $asked);
 
-        self::assertSame([], $photos->of($ids));
-        self::assertSame(6, $service->timesAsked());
+        new HubPhotos($service->subgraph())->wantLarge(
+            self::ids(...array_map(static fn (int $n): string => "p$n", range(1, 51))),
+        );
 
-        $photos->wantLarge($ids);
-
-        self::assertSame(8, $service->timesAsked());
-        self::assertSame(['photoIds' => array_map(
-            static fn (int $n): string => "p$n",
-            range(51, 60),
-        )], $service->variables(7));
+        self::assertSame(2, $service->timesAsked());
+        self::assertSame(['photoIds' => ['p51']], $service->variables(1));
     }
 
     public function testNothingIsAskedForNothing(): void
@@ -113,8 +111,9 @@ final class HubPhotosTest extends TestCase
         $service = new FakeService();
         $photos = new HubPhotos($service->subgraph());
 
-        self::assertSame([], $photos->of([]));
-        self::assertSame([], $photos->count([]));
+        self::assertSame([], $photos->of([])->answer());
+        self::assertSame([], $photos->count([])->answer());
+        self::assertSame([], $photos->thumbnails([]));
         $photos->wantLarge([]);
         self::assertSame(0, $service->timesAsked());
     }
@@ -166,7 +165,15 @@ final class HubPhotosTest extends TestCase
         $photos = new HubPhotos(FakeService::answering(new MockResponse('', ['http_code' => 502])));
         $this->expectException(SourceUnavailable::class);
 
-        $photos->count([self::day()]);
+        $photos->count([self::day()])->answer();
+    }
+
+    public function testThumbnailsOfAServiceThatIsDown(): void
+    {
+        $photos = new HubPhotos(FakeService::answering(new MockResponse('', ['http_code' => 502])));
+        $this->expectException(SourceUnavailable::class);
+
+        $photos->thumbnails(self::ids('p1'));
     }
 
     private static function day(): Span

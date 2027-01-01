@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ShowTrip;
 
-use App\Application\ShowTrip\Component\CountPhotos;
+use App\Application\ShowTrip\Component\AskServices;
 use App\Application\ShowTrip\Component\FindIt;
 use App\Application\ShowTrip\Component\PutTogether;
 use App\Application\ShowTrip\Component\SuggestPhotos;
@@ -25,7 +25,7 @@ final readonly class ShowTrip
     {
         return Pipeline::for(TripQuery::class, 'Show trip')
             ->pipe(FindIt::class)
-            ->pipe(CountPhotos::class)
+            ->pipe(AskServices::class)
             ->pipe(SuggestPhotos::class)
             ->pipe(PutTogether::class);
     }

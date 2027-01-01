@@ -24,7 +24,7 @@ final readonly class ListThem
         $covers = $this->photos->of(array_values(array_filter(array_map(
             static fn (Trip $trip) => $trip->coverPhoto(),
             $trips,
-        ))));
+        ))))->answer();
 
         $shares = $this->shares->all();
 

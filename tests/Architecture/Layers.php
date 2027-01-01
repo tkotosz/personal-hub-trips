@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use BackedEnum;
+use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
@@ -44,6 +45,8 @@ final class Layers
                 Selector::classname(SafeDateTimeImmutable::class),
                 Selector::classname(DateTimeZone::class),
                 Selector::classname(BackedEnum::class),
+                // an answer that is waited for later (Asked)
+                Selector::classname(Closure::class),
                 // a value that can't be made (InvalidValue) is a domain error, as the pipeline knows them
                 Selector::classname(DomainError::class),
             )
@@ -91,6 +94,7 @@ final class Layers
                 Selector::classname(RuntimeException::class),
                 Selector::classname(InvalidArgumentException::class),
                 Selector::classname(Throwable::class),
+                Selector::classname(Closure::class),
                 Selector::classname(DateTimeImmutable::class),
                 Selector::classname(DateTimeZone::class),
                 // what a change of a trip can give (`Trips::change()`)

@@ -5,16 +5,14 @@ declare(strict_types=1);
 namespace App\Application\ShowTrip\Component;
 
 use App\Application\ReadRecordings;
-use App\Application\ShowTrip\Data\CountedTrip;
+use App\Application\ShowTrip\Data\AskedTrip;
 use App\Application\ShowTrip\ReadModel\ShownActivity;
 use App\Application\ShowTrip\ReadModel\ShownDay;
 use App\Application\ShowTrip\ReadModel\ShownPhoto;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
-use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\HubId;
-use App\Domain\Photos;
 use App\Domain\Recording;
 use App\Domain\Trip;
 use DateTimeImmutable;
@@ -22,18 +20,15 @@ use DateTimeImmutable;
 /** The trip's days with their activities and photos. */
 final readonly class PutTogether
 {
-    public function __construct(
-        private Activities $activities,
-        private ReadRecordings $recordings,
-        private Photos $photos,
-    ) {
+    public function __construct(private ReadRecordings $recordings)
+    {
     }
 
-    public function __invoke(CountedTrip $counted): ShownTrip
+    public function __invoke(AskedTrip $asked): ShownTrip
     {
-        $trip = $counted->trip;
+        $trip = $asked->trip;
         $activities = array_values(array_filter(
-            $this->activities->in($trip->period->in($trip->zone)),
+            $asked->activities,
             static fn (Activity $activity): bool => !$activity->isVirtual(),
         ));
         $part = array_values(array_filter(
@@ -47,9 +42,8 @@ final readonly class PutTogether
         $recordings = $this->recordings->of($part);
         $part = array_map(static fn (Activity $activity): Activity
             => $activity->endingWith($recordings[$activity->id->asString()] ?? null), $part);
-        $photos = $this->photos->of($trip->photos());
         $shown = [];
-        foreach ($photos as $id => $photo) {
+        foreach ($asked->photos->answer() as $id => $photo) {
             $shown[$id] = new ShownPhoto(
                 $photo,
                 $trip->caption($photo->id),
@@ -61,12 +55,12 @@ final readonly class PutTogether
         return new ShownTrip(
             $trip,
             array_map(
-                static fn (Day $day): ShownDay => self::day($day, $counted, $part, $left, $recordings, $shown),
+                static fn (Day $day): ShownDay => self::day($day, $asked, $part, $left, $recordings, $shown),
                 $trip->period->days,
             ),
             self::cover($trip, $shown),
-            $counted->share,
-            $counted->site,
+            $asked->share,
+            $asked->site,
         );
     }
 
@@ -78,14 +72,14 @@ final readonly class PutTogether
      */
     private static function day(
         Day $day,
-        CountedTrip $counted,
+        AskedTrip $asked,
         array $part,
         array $left,
         array $recordings,
         array $photos,
     ): ShownDay {
-        $span = $day->in($counted->trip->zone);
-        $decided = $counted->trip->day($day);
+        $span = $day->in($asked->trip->zone);
+        $decided = $asked->trip->day($day);
 
         return new ShownDay(
             $day,
@@ -106,7 +100,7 @@ final readonly class PutTogether
                 static fn (HubId $id): ?ShownPhoto => $photos[$id->asString()] ?? null,
                 $decided->photos->photos ?? [],
             ))),
-            $counted->photosOn($day),
+            $asked->photosOn($day),
             $decided->photos?->isChosen() === true,
             $decided->mainPhoto,
         );

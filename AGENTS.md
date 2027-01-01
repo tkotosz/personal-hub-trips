@@ -78,6 +78,11 @@ when a release needs a new setting, container or event label, which then changes
   trail are counted from its start through all of its stages (`TrailLine::points()`); those of a stage from 0.
 - The platform's services are asked only through `Activities` and `Photos`. One that does not answer as expected is a
   `SourceUnavailable`, and nothing is shown or changed; only missing recordings leave a trip without its heights.
+- **A page asks for all it needs before it waits.** What `Photos` is asked comes as an `Asked`: the question is on its way,
+  `answer()` waits for it. That works as all services are asked with one HTTP client (`config/services.php`). Never ask in
+  a loop over days, outings or photos. `ManyPhotosTest` counts the questions for 600 photos.
+- **A photo has no picture with it**, only where it is (`thumbnailPath`). The pictures themselves take seconds
+  (`Photos::thumbnails()`): only copies for others read them (`ReadThumbnails`), and a query that selects `thumbnail`.
 - Ids that go into a query as text are `HubId`s, which hold no quotes.
 - **This repository is public:** tests, examples, commit messages and pull requests use invented trips, trails, places
   and dates. No log line says where a trip went, and no exception, as those are logged: `HubFiles::put()` leaves out the

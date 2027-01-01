@@ -36,6 +36,7 @@ use Behat\Step\When;
 use Turnout\Pipelines;
 use Webmozart\Assert\Assert;
 
+use function Safe\base64_decode;
 use function Safe\json_decode;
 
 /** The steps of sharing a trip and of what its guests see (features/share_trip.feature). */
@@ -65,7 +66,7 @@ final class SharingContext implements Context
             $photo->width,
             $photo->height,
             'file-1',
-            $photo->thumbnail,
+            $photos->photos[$photo->id->asString()]->thumbnail,
         );
         $pictures->files = ['file-1' => 'large', 'file-2' => 'not of this trip'];
     }
@@ -185,6 +186,12 @@ final class SharingContext implements Context
     {
         Assert::same($this->day()->list('photos'), []);
         Assert::false($this->page()->has('cover'));
+    }
+
+    #[Then('guests see the photo of :time small')]
+    public function guestsSeeItSmall(string $time): void
+    {
+        Assert::startsWith(base64_decode($this->photoOf($time)->text('thumbnail'), true), 'small ');
     }
 
     #[Then('guests see the photo of :time large')]

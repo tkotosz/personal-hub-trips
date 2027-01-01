@@ -9,21 +9,34 @@ use App\Domain\PhotoSuggestion;
 use App\Domain\PickedPhotos;
 use App\Domain\Span;
 
-/** The hub's suggestion of photos for a page, their large pictures asked for. */
+/** The hub's suggestions of photos for a page, their large pictures asked for. */
 final readonly class PhotosFor
 {
     public function __construct(private Photos $photos)
     {
     }
 
-    /** @param int $count how many were taken then */
-    public function span(Span $span, int $count): PickedPhotos
+    /**
+     * @template K of array-key
+     * @param array<K, array{Span, int}> $spans each with how many photos were taken then
+     * @return array<K, PickedPhotos>
+     */
+    public function spans(array $spans): array
     {
-        $ids = $count === 0 ? [] : PhotoSuggestion::from($this->photos->in($span));
+        $taken = array_map(fn (array $span) => $span[1] === 0 ? null : $this->photos->in($span[0]), $spans);
+        $picked = [];
+        foreach ($spans as $key => [, $count]) {
+            $photos = $taken[$key]?->answer() ?? [];
+            $picked[$key] = PickedPhotos::suggested(PhotoSuggestion::from($photos), $count);
+        }
+        $ids = array_merge(...array_map(
+            static fn (PickedPhotos $suggestion): array => $suggestion->photos,
+            array_values($picked),
+        ));
         if ($ids !== []) {
             $this->photos->wantLarge($ids);
         }
 
-        return PickedPhotos::suggested($ids, $count);
+        return $picked;
     }
 }

@@ -55,7 +55,7 @@ final readonly class ListThem
         $covers = $this->photos->of(array_values(array_filter(array_map(
             static fn (Trip|Trail $adventure) => $adventure->coverPhoto(),
             [...$trips, ...$trails],
-        ))));
+        ))))->answer();
         $shares = $this->shares->all();
         $pages = $this->pages->all();
         $planned = $this->plans->planned();

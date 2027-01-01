@@ -40,6 +40,31 @@ final readonly class ShownTrail
     ) {
     }
 
+    /** @return list<Photo> those of its outings, and the cover once more */
+    public function photos(): array
+    {
+        $photos = $this->cover === null ? [] : [$this->cover];
+        foreach ($this->outings as $outing) {
+            foreach ($outing->photos as $shown) {
+                $photos[] = $shown->photo;
+            }
+        }
+
+        return $photos;
+    }
+
+    /** @param array<string, string> $thumbnails by the photo's id */
+    public function withThumbnails(array $thumbnails): self
+    {
+        return clone($this, [
+            'outings' => array_map(
+                static fn (ShownOuting $outing): ShownOuting => $outing->withThumbnails($thumbnails),
+                $this->outings,
+            ),
+            'cover' => $this->cover?->withThumbnail($thumbnails[$this->cover->id->asString()] ?? null),
+        ]);
+    }
+
     /** The day a stamping point was first reached; null while it is still ahead. */
     public function stampedOn(int $stamp): ?Day
     {

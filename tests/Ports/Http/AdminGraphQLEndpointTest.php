@@ -42,6 +42,7 @@ use App\Domain\Name;
 use App\Domain\NoSuchTrip;
 use App\Domain\Period;
 use App\Domain\Photo;
+use App\Domain\Photos;
 use App\Domain\Position;
 use App\Domain\Share;
 use App\Domain\ShareAddress;
@@ -53,6 +54,7 @@ use App\Domain\Trip;
 use App\Domain\Uuid;
 use App\Domain\Weather;
 use App\Domain\Words;
+use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Presentation\Http\GraphQL\AdminGraphQLEndpoint;
 use App\Tests\TestContainer;
 use LogicException;
@@ -74,8 +76,8 @@ final class AdminGraphQLEndpointTest extends TestCase
 {
     private const string ID = '0198c2a0-0000-4000-8000-000000000001';
 
-    private const string PHOTO = '{ id takenAt isVideo caption position { latitude longitude } width height thumbnail'
-        . ' large { id } clip { id } }';
+    private const string PHOTO = '{ id takenAt isVideo caption position { latitude longitude } width height'
+        . ' thumbnailPath large { id } clip { id } }';
     private const string PAGE = '{ trip(id: "x") { id name from to timeZone text cover { id } distanceMeters'
         . ' durationSeconds elevationGainMeters newTownCount newSummitCount days { number day startsAt endsAt title'
         . ' ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount arePhotosChosen'
@@ -100,7 +102,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'name' => 'Silver Coast',
                 'from' => '2026-05-01',
                 'to' => '2026-05-02',
-                'cover' => ['thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
+                'cover' => ['thumbnailPath' => '/thumbnails/t1.webp', 'large' => ['id' => 'f1']],
                 'isShared' => true,
             ],
             [
@@ -112,7 +114,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'isShared' => false,
             ],
         ]]], self::ask(
-            '{ trips { id name from to cover { thumbnail large { id } } isShared } }',
+            '{ trips { id name from to cover { thumbnailPath large { id } } isShared } }',
             [ShowTrips::class => $show],
         ));
     }
@@ -192,7 +194,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                     'position' => ['latitude' => 10, 'longitude' => 20],
                     'width' => 400,
                     'height' => 300,
-                    'thumbnail' => 'UklGRg==',
+                    'thumbnailPath' => '/thumbnails/t1.webp',
                     'large' => ['id' => 'f1'],
                     'clip' => ['id' => 'c1'],
                 ]],
@@ -219,6 +221,24 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'photos' => [],
             ]],
         ]]], $answer);
+    }
+
+    public function testThePicturesThemselvesAreOnlyReadWhenAskedFor(): void
+    {
+        $photos = new InMemoryPhotos();
+        $useCases = [ShowTrip::class => StandIn::giving(self::shown())];
+        $photos->isReachable = false;
+        self::assertArrayNotHasKey('errors', self::ask(self::PAGE, $useCases, photos: $photos));
+        $query = '{ trip(id: "x") { cover { thumbnail } days { photos { thumbnail } } } }';
+        self::assertArrayHasKey('errors', self::ask($query, $useCases, photos: $photos));
+
+        $photos->isReachable = true;
+        $photos->photos['p1'] = self::photo()->photo->withThumbnail('UklGRg==');
+
+        self::assertSame(['data' => ['trip' => [
+            'cover' => ['thumbnail' => 'UklGRg=='],
+            'days' => [['photos' => [['thumbnail' => 'UklGRg==']]], ['photos' => []]],
+        ]]], self::ask($query, $useCases, photos: $photos));
     }
 
     public function testNoSuchTrip(): void
@@ -496,7 +516,17 @@ final class AdminGraphQLEndpointTest extends TestCase
         $takenAt = new DateTimeImmutable('2026-05-01T10:00:00Z');
 
         return new ShownPhoto(
-            new Photo(HubId::fromTrusted('p1'), $takenAt, true, null, 400, 300, 'f1', 'UklGRg==', 'c1'),
+            new Photo(
+                HubId::fromTrusted('p1'),
+                $takenAt,
+                true,
+                null,
+                400,
+                300,
+                'f1',
+                clipFile: 'c1',
+                thumbnailPath: '/thumbnails/t1.webp',
+            ),
             Words::fromTrusted('Low tide'),
             Position::fromTrusted(10.0, 20.0),
         );
@@ -507,11 +537,16 @@ final class AdminGraphQLEndpointTest extends TestCase
      * @param array<string, mixed> $input
      * @return array<array-key, mixed>
      */
-    private static function ask(string $query, array $useCases, array $input = []): array
-    {
+    private static function ask(
+        string $query,
+        array $useCases,
+        array $input = [],
+        ?InMemoryPhotos $photos = null,
+    ): array {
         // the resolvers run the use cases through the container's Pipelines: the stand-ins go there
         $container = TestContainer::create([
             Pipelines::class => static fn (Container $c): Pipelines => new Pipelines($c)->with($useCases),
+            ...($photos === null ? [] : [Photos::class => $photos]),
         ]);
         $endpoint = $container->get(Pipelines::class)->resolve(AdminGraphQLEndpoint::class);
         $answer = $endpoint(Requests::json('/graphql/admin', [

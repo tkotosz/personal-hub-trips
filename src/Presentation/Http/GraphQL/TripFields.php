@@ -59,12 +59,12 @@ final readonly class TripFields
         ];
     }
 
-    /** @return array{id: string, thumbnail: ?string, large: ?array{id: string}} */
+    /** @return array{id: string, thumbnailPath: ?string, large: ?array{id: string}} */
     public static function pictures(Photo $photo): array
     {
         return [
             'id' => $photo->id->asString(),
-            'thumbnail' => $photo->thumbnail,
+            'thumbnailPath' => $photo->thumbnailPath,
             'large' => $photo->largeFile === null ? null : ['id' => $photo->largeFile],
         ];
     }

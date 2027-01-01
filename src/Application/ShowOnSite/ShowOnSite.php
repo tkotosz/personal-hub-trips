@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ShowOnSite;
 
+use App\Application\ReadThumbnails;
 use App\Application\ShowAdventure\Data\AdventureQuery;
 use App\Application\ShowAdventure\ShowAdventure;
 use App\Application\ShowOnSite\Component\Check;
@@ -42,6 +43,7 @@ final readonly class ShowOnSite
                     ->pipe(static fn (Checked $checked): AdventureQuery
                         => new AdventureQuery($checked->adventure, $checked->photos))
                     ->pipe(ShowAdventure::class)
+                    ->pipe(ReadThumbnails::class)
                     ->pipeError(static fn (BrokenPipe $why): NoAnswer => new NoAnswer($why)),
             ], into: AdventureToPutOn::class))
             ->pipe(PutOn::class)

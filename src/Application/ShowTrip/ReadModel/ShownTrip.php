@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ShowTrip\ReadModel;
 
+use App\Domain\Photo;
 use App\Domain\Share;
 use App\Domain\SitePage;
 use App\Domain\SummitReached;
@@ -25,6 +26,28 @@ final readonly class ShownTrip
         public ?Share $share = null,
         public ?SitePage $site = null,
     ) {
+    }
+
+    /** @return list<Photo> those of its days, and the cover once more */
+    public function photos(): array
+    {
+        $photos = $this->cover === null ? [] : [$this->cover->photo];
+        foreach ($this->days as $day) {
+            foreach ($day->photos as $shown) {
+                $photos[] = $shown->photo;
+            }
+        }
+
+        return $photos;
+    }
+
+    /** @param array<string, string> $thumbnails by the photo's id */
+    public function withThumbnails(array $thumbnails): self
+    {
+        return clone($this, [
+            'days' => array_map(static fn (ShownDay $day): ShownDay => $day->withThumbnails($thumbnails), $this->days),
+            'cover' => $this->cover?->withThumbnail($thumbnails),
+        ]);
     }
 
     public function distanceMeters(): float

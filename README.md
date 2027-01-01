@@ -21,8 +21,9 @@ far it is, what was done and what is ahead.
   one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `chooseMainPhoto`, `captionTripPhoto`,
   `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`; `trail(id)`, and `createTrail`, `changeTrail`,
   `drawTrail`, `answerTrailActivity`, `noteTrailOuting`, `chooseTrailPhotos`, `chooseOutingMainPhoto`, `removeTrail`;
-  `adventures`, trips and trails in one list; `showOnSite`, `takeOffSite` for both and for the page of a lake; `tripYear(year)` and `tripPlan(id)`, and
-  `changeTripPlan`, `saveTripPlanDay`, `drawTripPlanDay`, `choosePlanVersion`, `tickTripTodo`, `setDaysOffAllowance`.
+  `adventures`, trips and trails in one list; `showOnSite`, `takeOffSite` for both and for the page of a lake;
+  `tripYear(year)` and `tripPlan(id)`, and `changeTripPlan`, `saveTripPlanDay`, `drawTripPlanDay`, `choosePlanVersion`,
+  `tickTripTodo`, `setDaysOffAllowance`.
 - **For guests of a shared trip**, reached from outside: `GET /trip/<address>/data` (JSON),
   `GET /trip/<address>/photos/<name>` (WebP) and `GET /trip/<address>/photos/<name>/clip` (MP4). See "Sharing".
 - **For visitors of the owner's site**: public GraphQL at `/graphql/public` (`schema/public.graphql`), asked by the

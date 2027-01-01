@@ -695,6 +695,20 @@ final class SiteTest extends TestCase
         self::assertNotSame($name, self::sitePage($trip, 'silver-coast', $other)->pictureOf($photo));
     }
 
+    public function testWhatAReleaseFromBeforeTheLakesKeptIsStillRead(): void
+    {
+        $this->open(true);
+        $trip = $this->trip();
+        $this->publish($this->keep($trip, 'silver-coast'), self::copy('one', '1'));
+        $changed = self::$schema?->pdo->exec(
+            "UPDATE site_sources SET source = replace(source, '\"isOffSite\":false,', '')"
+            . " WHERE source LIKE '%\"isOffSite\":false,%'",
+        );
+        self::assertSame(1, $changed);
+
+        self::assertEquals(self::source()->activities, $this->rebuild($trip, self::copy('two', '1'))?->activities);
+    }
+
     private function listSeen(): PublicLakeList
     {
         $list = $this->public->lakes();

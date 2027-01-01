@@ -199,6 +199,8 @@ type PublicPhoto {
   "Of this photo on this page only."
   id: ID!
   isVideo: Boolean!
+  "Whether a video can be played: an MP4 at the address of its picture, with /clip in place of /small. False until it is made, and for a photo."
+  hasClip: Boolean!
   caption: String
   position: PublicPosition
   picture: PublicPicture!

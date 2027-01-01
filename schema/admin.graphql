@@ -249,6 +249,8 @@ type TripPhoto {
   thumbnail: String
   "Its longer side at most 1600 pixels. Null until it is made."
   large: File
+  "Of a video: an MP4 every browser plays. Null until it is made, and for a photo."
+  clip: File
 }
 
 "In degrees."

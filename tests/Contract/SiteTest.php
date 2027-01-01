@@ -187,6 +187,7 @@ final class SiteTest extends TestCase
         self::assertNull($this->content('golden-coast'));
         self::assertSame('small p1', $this->public->picture('n1')?->smallBytes());
         self::assertSame('large p1', $this->public->picture('n1')->file);
+        self::assertSame('clip p1', $this->public->picture('n1')?->clip);
         self::assertNull($this->public->picture('n3'));
 
         $this->pages->takeOff($trip);
@@ -216,6 +217,7 @@ final class SiteTest extends TestCase
         self::assertSame('{"content":"new"}', $this->content('silver-coast'));
         self::assertNull($this->public->picture('n1'));
         self::assertSame('large p2', $this->public->picture('n2')?->file, 'it was made in the meantime');
+        self::assertSame('clip p2', $this->public->picture('n2')->clip, 'this too');
         self::assertNotNull($this->public->picture('n3'));
 
         $this->publish($this->page($trip), null);
@@ -773,7 +775,7 @@ final class SiteTest extends TestCase
         );
     }
 
-    /** @param bool $isFull with a large picture, a size and a place */
+    /** @param bool $isFull with a large picture, a clip, a size and a place */
     private static function photo(string $id, bool $isFull = true): Photo
     {
         return new Photo(
@@ -785,6 +787,7 @@ final class SiteTest extends TestCase
             $isFull ? 300 : null,
             $isFull ? "large $id" : null,
             base64_encode("small $id"),
+            $isFull ? "clip $id" : null,
         );
     }
 

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Activities;
+use App\Domain\Clips;
 use App\Domain\Files;
 use App\Domain\Photos;
 use App\Domain\Plan\TripPlans;
@@ -19,6 +20,7 @@ use App\Domain\Trails;
 use App\Domain\Trips;
 use App\Infrastructure\Gpx\GpxTrailFiles;
 use App\Infrastructure\Hub\HubActivities;
+use App\Infrastructure\Hub\HubClips;
 use App\Infrastructure\Hub\HubFiles;
 use App\Infrastructure\Hub\HubPhotos;
 use App\Infrastructure\Hub\Subgraph;
@@ -111,6 +113,12 @@ return [
     // the lines of trails and the large pictures others see: files of the platform's service files
     TrailFiles::class => GpxTrailFiles::class,
     Files::class => static fn (Container $c): Files => new HubFiles(
+        HttpClient::create(),
+        $setting($c, 'FILES_URL', 'http://files:8080'),
+        $required($c, 'SERVICE_TOKEN'),
+    ),
+    // the clips of videos others see, from the same service
+    Clips::class => static fn (Container $c): Clips => new HubClips(
         HttpClient::create(),
         $setting($c, 'FILES_URL', 'http://files:8080'),
         $required($c, 'SERVICE_TOKEN'),

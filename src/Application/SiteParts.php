@@ -67,6 +67,7 @@ final readonly class SiteParts
         return [
             'id' => $page->pictureOf($shown->photo->id),
             'isVideo' => $shown->photo->isVideo,
+            'hasClip' => $shown->photo->clipFile !== null,
             'caption' => $shown->caption->orNull(),
             'position' => $shown->place === null ? null : [
                 'latitude' => $shown->place->latitude,

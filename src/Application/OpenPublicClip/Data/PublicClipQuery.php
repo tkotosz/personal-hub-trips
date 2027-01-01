@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\OpenPublicClip\Data;
+
+use App\Domain\ClipRange;
+
+final readonly class PublicClipQuery
+{
+    /**
+     * @param ?ClipRange $range null: all of it
+     * @param bool $withBytes false: only how large it is
+     */
+    public function __construct(public string $name, public ?ClipRange $range = null, public bool $withBytes = true)
+    {
+    }
+}

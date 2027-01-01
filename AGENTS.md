@@ -47,6 +47,8 @@ when a release needs a new setting, container or event label, which then changes
 - **The previews come after the copies.** A copy names its cover (`PublicCopy::cover()`), and the stores of the pages keep
   `site_previews` in step with it: one of another cover, or of another file, is gone with that. The worker makes the
   missing ones (`MakePreview`) only in a round without a copy to make; no failure of theirs breaks a round.
+- **A clip is streamed, never read as a string** (`Clips`, not `Files`), and no answer to a player is longer than
+  `ClipAnswer::PART`: it has to fit into the connection's buffers, or a few paused players stop the whole service.
 - Every change of a trip moves the state of its share on, and that of a trip or a trail the state of its page on the site
   (`SiteState`, called by `PostgresTrips` and `PostgresTrails`). A copy counts only for the state it was made of.
 - The service publishes and consumes no events: no outbox, no broker connection, no event labels. A

@@ -24,11 +24,14 @@ final readonly class GuestCopy
     public static function of(ShownTrip $shown, Share $share): SharedPage
     {
         $trip = $shown->trip;
-        $pictures = [];
+        $pictures = $clips = [];
         foreach ($share->withPhotos ? $shown->days : [] as $day) {
             foreach ($day->photos as $photo) {
                 if ($photo->photo->largeFile !== null) {
                     $pictures[self::nameOf($photo, $share)] = $photo->photo->largeFile;
+                }
+                if ($photo->photo->clipFile !== null) {
+                    $clips[self::nameOf($photo, $share)] = $photo->photo->clipFile;
                 }
             }
         }
@@ -49,7 +52,7 @@ final readonly class GuestCopy
                 array_keys($shown->days),
                 $shown->days,
             ),
-        ], $pictures);
+        ], $pictures, $clips);
     }
 
     /** @return array<string, mixed> */
@@ -115,6 +118,7 @@ final readonly class GuestCopy
             'height' => $shown->photo->height,
             'thumbnail' => $shown->photo->thumbnail,
             'large' => $shown->photo->largeFile === null ? null : ['id' => $name],
+            'hasClip' => $shown->photo->clipFile !== null,
         ];
     }
 

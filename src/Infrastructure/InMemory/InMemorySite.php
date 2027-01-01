@@ -115,7 +115,11 @@ final class InMemorySite implements SitePages, PublicPages, Previews
         $this->only($id, $copy);
         $photos = [];
         foreach ($copy->pictures ?? [] as $name => $photo) {
-            $this->pictures[$name] = new PublicPicture($photo->thumbnail ?? '', $photo->largeFile);
+            $this->pictures[$name] = new PublicPicture(
+                $photo->thumbnail ?? '',
+                $photo->largeFile,
+                $photo->clipFile,
+            );
             $photos[$photo->id->asString()] = $photo->placedAt($photo->position);
         }
         $this->pages[$id] = self::inState($page, $page->state + 1);

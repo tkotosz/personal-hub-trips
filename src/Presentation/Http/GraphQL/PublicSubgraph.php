@@ -51,6 +51,9 @@ final class PublicSubgraph
                     => is_array($picture) && ($picture['hasLarge'] ?? null) === true
                         ? $this->site->largePicture(self::name($picture))
                         : null,
+                // a copy an older release made does not say it
+                'PublicPhoto.hasClip' => static fn (mixed $photo): bool
+                    => is_array($photo) && ($photo['hasClip'] ?? null) === true,
             ],
         );
     }

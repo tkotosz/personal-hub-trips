@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\RenewCopy;
 
 use App\Application\PublishCopy;
+use App\Application\RenewCopy\Component\AskForClips;
 use App\Application\RenewCopy\Component\FindNext;
 use App\Application\RenewCopy\Data\NextCopy;
 use App\Application\RenewCopy\Error\NothingToRenew;
@@ -21,7 +22,7 @@ use Turnout\Pipeline\Pipeline;
 /**
  * The use case: what guests of a shared trip see, or visitors of the owner's site, is made anew: after a change of the
  * owner's, and once an hour for what nobody tells this service: another name of an activity, a large picture that was
- * made since, a day whose time to appear has come.
+ * made since, a day whose time to appear has come. Clips its videos still need are asked for then.
  */
 final readonly class RenewCopy
 {
@@ -32,6 +33,8 @@ final readonly class RenewCopy
             ->pipe(FindNext::class)
             ->pipe(static fn (AdventureId $next): AdventureQuery => new AdventureQuery($next))
             ->pipe(ShowAdventure::class)
-            ->tee(PublishCopy::class);
+            ->tee(PublishCopy::class)
+            // last: the copy does not wait for them
+            ->tee(AskForClips::class);
     }
 }

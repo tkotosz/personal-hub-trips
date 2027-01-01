@@ -15,7 +15,7 @@ use App\Domain\InvalidValue;
 use App\Domain\NoSuchTrail;
 
 /**
- * Each was taken on that outing, its pauses included, or shortly before or after. Some can be taken away without asking
+ * Each was taken on the day of that outing, or before it ended and shortly after. Some can be taken away without asking
  * any service, also while one is down.
  */
 final readonly class CheckPhotos
@@ -49,7 +49,7 @@ final readonly class CheckPhotos
         $recording = $this->recordings->of([$activity])[$activity->id->asString()] ?? null;
         $picked = $this->check->of(
             $command->photoIds,
-            $activity->endingWith($recording)->spanOfChoice(),
+            $activity->endingWith($recording)->spanOfChoice($trail->zone),
             new InvalidValue('photoIds', 'NOT_OF_OUTING', 'One of them was not taken on this outing.'),
         );
 

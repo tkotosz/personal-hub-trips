@@ -30,22 +30,37 @@ final class ActivityTest extends TestCase
         self::assertNull($activity->endingWith(null)->endedAt, 'nobody knows');
     }
 
-    public function testPhotosMayBeChosenForItFromHalfAnHourBeforeUntilHalfAnHourAfterItEnded(): void
+    public function testPhotosMayBeChosenForItFromItsWholeDay(): void
     {
         $activity = self::activity();
-        $untilItTook = new Span(
-            new DateTimeImmutable('2026-05-01T19:30:00Z'),
-            new DateTimeImmutable('2026-05-01T22:30:01Z'),
+        $day = self::span('2026-05-01T00:00:00Z', '2026-05-02T00:00:00Z');
+
+        self::assertEquals($day, self::choice($activity, 'UTC'), 'nobody knows when it ended');
+        self::assertEquals($day, self::choice($activity->endingWith(Recording::of([])), 'UTC'));
+    }
+
+    public function testAroundMidnightPhotosMayBeChosenForItFromHalfAnHourBeforeUntilHalfAnHourAfterItEnded(): void
+    {
+        $activity = self::activity();
+        $untilMorning = $activity->endingWith(
+            Recording::of([new TrackPoint(new DateTimeImmutable('2026-05-02T08:00:00Z'), null, null)]),
         );
 
-        self::assertEquals($untilItTook, $activity->spanOfChoice(), 'nobody knows when it ended');
-        self::assertEquals($untilItTook, $activity->endingWith(Recording::of([]))->spanOfChoice());
-        self::assertEquals(new Span(
-            new DateTimeImmutable('2026-05-01T19:30:00Z'),
-            new DateTimeImmutable('2026-05-02T08:30:00Z'),
-        ), $activity->endingWith(
-            Recording::of([new TrackPoint(new DateTimeImmutable('2026-05-02T08:00:00Z'), null, null)]),
-        )->spanOfChoice(), 'with its pauses');
+        self::assertEquals(
+            self::span('2026-05-01T00:00:00Z', '2026-05-02T08:30:00Z'),
+            self::choice($untilMorning, 'UTC'),
+            'with its pauses',
+        );
+        self::assertEquals(
+            self::span('2026-04-30T22:00:00Z', '2026-05-01T22:30:01Z'),
+            self::choice($activity, 'Europe/Budapest'),
+            'it ended at midnight by the clocks there',
+        );
+        self::assertEquals(
+            self::span('2026-05-01T19:30:00Z', '2026-05-02T20:00:00Z'),
+            self::choice($activity, 'Asia/Dubai'),
+            'it began at midnight by the clocks there',
+        );
     }
 
     public function testWhileItsEndIsNotKnownItIsNotOverUnlessItBeganLongAgo(): void
@@ -57,6 +72,16 @@ final class ActivityTest extends TestCase
         self::assertTrue(self::isLongOver($unknown, '2026-05-15T20:00:00Z'));
         self::assertFalse(self::isLongOver($known, '2026-05-02T23:59:59Z'), 'its day counts too');
         self::assertTrue(self::isLongOver($known, '2026-05-03T00:00:00Z'));
+    }
+
+    private static function choice(Activity $activity, string $zone): Span
+    {
+        return $activity->spanOfChoice(TimeZone::fromTrusted($zone));
+    }
+
+    private static function span(string $from, string $to): Span
+    {
+        return new Span(new DateTimeImmutable($from), new DateTimeImmutable($to));
     }
 
     private static function isLongOver(Activity $activity, string $now): bool

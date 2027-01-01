@@ -60,14 +60,18 @@ final readonly class Activity
         return new Span($this->startedAt, $this->startedAt->modify('+' . ($this->durationSeconds + 1) . ' seconds'));
     }
 
-    /** When a photo was taken that the owner may choose for it: until it ended, where that is known, and around it. */
-    public function spanOfChoice(): Span
+    /**
+     * When a photo was taken that the owner may choose for it: on its day, what came before and after it included. One
+     * around midnight goes on until it ended, where that is known, and has a while before and after it as well.
+     */
+    public function spanOfChoice(TimeZone $zone): Span
     {
         $span = $this->span();
+        $day = Day::of($this->startedAt, $zone)->in($zone);
 
         return new Span(
-            $span->from->modify('-' . self::AROUND),
-            max($span->to, $this->endedAt ?? $span->to)->modify('+' . self::AROUND),
+            min($day->from, $span->from->modify('-' . self::AROUND)),
+            max($day->to, max($span->to, $this->endedAt ?? $span->to)->modify('+' . self::AROUND)),
         );
     }
 

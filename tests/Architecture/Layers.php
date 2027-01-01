@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use BackedEnum;
+use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
@@ -19,6 +20,7 @@ use RuntimeException;
 use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 use Throwable;
 use Turnout\Pipeline\DomainError;
+use WeakMap;
 use XMLReader;
 
 /**
@@ -44,8 +46,12 @@ final class Layers
                 Selector::classname(SafeDateTimeImmutable::class),
                 Selector::classname(DateTimeZone::class),
                 Selector::classname(BackedEnum::class),
+                // an answer that is waited for later (Asked)
+                Selector::classname(Closure::class),
                 // a value that can't be made (InvalidValue) is a domain error, as the pipeline knows them
                 Selector::classname(DomainError::class),
+                // what was worked out of a value once, for as long as there is that value (LapFinder)
+                Selector::classname(WeakMap::class),
             )
             ->because('the domain is what the other layers build on');
     }
@@ -91,6 +97,7 @@ final class Layers
                 Selector::classname(RuntimeException::class),
                 Selector::classname(InvalidArgumentException::class),
                 Selector::classname(Throwable::class),
+                Selector::classname(Closure::class),
                 Selector::classname(DateTimeImmutable::class),
                 Selector::classname(DateTimeZone::class),
                 // what a change of a trip can give (`Trips::change()`)

@@ -17,7 +17,8 @@ use DateTimeImmutable;
 
 /**
  * What guests get of a trip. Every field is named here, so nothing new reaches them by itself. Never in it: ids of the
- * hub (a photo has a name of its own for each address), activities left out, how many photos there are besides.
+ * hub (a photo has a name of its own for each address), activities left out, how many photos there are besides. Of a
+ * trip of one day also when each activity ended, and how far along the way each photo was taken.
  */
 final readonly class GuestCopy
 {
@@ -45,10 +46,12 @@ final readonly class GuestCopy
             'cover' => $share->withPhotos && $shown->cover !== null ? self::photo($shown->cover, $share) : null,
             'distanceMeters' => $shown->distanceMeters(),
             'elevationGainMeters' => $shown->elevationGainMeters(),
+            'elevationLossMeters' => $shown->elevationLossMeters(),
             'newTownCount' => $shown->newTowns(),
             'newSummitCount' => $shown->newSummits(),
             'days' => array_map(
-                static fn (int $index, ShownDay $day): array => self::day($index + 1, $day, $share),
+                static fn (int $index, ShownDay $day): array
+                    => self::day($index + 1, $day, $share, $trip->isOneDay()),
                 array_keys($shown->days),
                 $shown->days,
             ),
@@ -56,7 +59,7 @@ final readonly class GuestCopy
     }
 
     /** @return array<string, mixed> */
-    private static function day(int $number, ShownDay $day, Share $share): array
+    private static function day(int $number, ShownDay $day, Share $share, bool $isOneDay): array
     {
         $longest = $day->longest();
         $main = $share->withPhotos ? $day->mainPhoto() : null;
@@ -70,10 +73,14 @@ final readonly class GuestCopy
             'distanceMeters' => $day->distanceMeters(),
             'durationSeconds' => $day->durationSeconds(),
             'elevationGainMeters' => $day->elevationGainMeters(),
+            'elevationLossMeters' => $day->elevationLossMeters(),
             'activities' => array_map(static fn (ShownActivity $shown): array => [
                 'sport' => $shown->activity->sport,
                 'name' => $shown->activity->name,
                 'startedAt' => self::time($shown->activity->startedAt),
+                ...($isOneDay ? [
+                    'endedAt' => $shown->activity->endedAt === null ? null : self::time($shown->activity->endedAt),
+                ] : []),
                 'durationSeconds' => $shown->activity->durationSeconds,
                 'distanceMeters' => $shown->activity->distanceMeters,
                 'route' => $shown->activity->route,
@@ -93,7 +100,10 @@ final readonly class GuestCopy
                 'isFirst' => $summit->isFirst,
             ], $day->summits()),
             'photos' => array_map(
-                static fn (ShownPhoto $photo): array => self::photo($photo, $share),
+                static fn (ShownPhoto $photo): array => [
+                    ...self::photo($photo, $share),
+                    ...($isOneDay ? ['alongMeters' => $day->alongMeters($photo)] : []),
+                ],
                 $share->withPhotos ? $day->photos : [],
             ),
             'mainPhotoId' => $main === null ? null : self::nameOf($main, $share),

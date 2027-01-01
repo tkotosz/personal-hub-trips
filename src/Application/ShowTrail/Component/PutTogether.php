@@ -11,15 +11,14 @@ use App\Application\ShowTrail\Data\OnTrail;
 use App\Application\ShowTrail\ReadModel\ShownOuting;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrail\ReadModel\TrailPhoto;
-use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\AdventureState;
 use App\Domain\AlongTrail;
 use App\Domain\Day;
 use App\Domain\HubId;
 use App\Domain\Photo;
-use App\Domain\Photos;
 use App\Domain\Plan\PlannedTrip;
+use App\Domain\Recording;
 use App\Domain\Trail;
 use App\Domain\TrailAnswer;
 use App\Domain\TrailLine;
@@ -30,9 +29,7 @@ use Psr\Clock\ClockInterface;
 final readonly class PutTogether
 {
     public function __construct(
-        private Activities $activities,
         private ReadRecordings $recordings,
-        private Photos $photos,
         private ClockInterface $clock,
     ) {
     }
@@ -43,32 +40,29 @@ final readonly class PutTogether
         $line = $counted->measured->line;
         // the owner may have said no to one in the meantime
         $outings = array_values(array_filter(
-            $counted->measured->outings,
+            $counted->outings,
             static fn (OnTrail $outing): bool => $trail->has($outing->activity->id),
         ));
-        $activities = $this->activities->withPlaces(array_map(
-            static fn (OnTrail $outing): Activity => $outing->activity,
-            $outings,
-        ));
-        // when exactly an older one ended does not matter to anyone: its recording is not read for that
-        $recordings = $this->recordings->of(array_values(array_filter($activities, fn (Activity $activity): bool
-            => !$activity->isFromLongAgo($this->clock->now()))));
-        $activities = array_map(static fn (Activity $activity): Activity
-            => $activity->endingWith($recordings[$activity->id->asString()] ?? null), $activities);
         // what was said about activities that are gone is not on the page
-        $there = $trail->onlyWith($activities);
-        $photos = $this->photos->of($there->photos());
+        $there = $trail->onlyWith(array_map(static fn (OnTrail $outing): Activity => $outing->activity, $outings));
+        $onPage = array_map(static fn (HubId $id): string => $id->asString(), $there->photos());
+        $photos = array_intersect_key($counted->photos->answer(), array_flip($onPage));
+        $recordings = $this->recordingsFor($trail, $outings, $photos);
         $shown = [];
-        foreach ($outings as $number => $outing) {
+        foreach ($outings as $outing) {
+            $recording = $recordings[$outing->activity->id->asString()] ?? null;
             $answer = $trail->answer($outing->activity->id) ?? TrailAnswer::of($outing->activity->id, true);
             $shown[] = new ShownOuting(
-                $activities[$number] ?? $outing->activity,
+                // when exactly an older one ended does not matter to anyone
+                $outing->activity->endingWith(
+                    $outing->activity->isFromLongAgo($this->clock->now()) ? null : $recording,
+                ),
                 Day::of($outing->activity->startedAt, $trail->zone),
                 $outing->passage,
                 $outing->passage->stagesOf($line),
                 $answer->note,
-                $this->photosOf($outing, $answer, $photos, $line),
-                $counted->photos[$outing->activity->id->asString()] ?? 0,
+                self::photosOf($outing, $answer, $photos, $line, $recording),
+                $counted->counts[$outing->activity->id->asString()] ?? 0,
                 $answer->photos?->isChosen() === true,
                 $answer->mainPhoto,
                 PlannedOutings::of($counted->measured->planned, $outing->activity)?->id,
@@ -91,27 +85,60 @@ final readonly class PutTogether
     }
 
     /**
+     * The recordings the page needs, read at once: of outings that may have ended only now, and of those with a photo
+     * that does not say where it was taken.
+     *
+     * @param list<OnTrail> $outings
+     * @param array<string, Photo> $photos by id
+     * @return array<string, Recording> by the activity's id
+     */
+    private function recordingsFor(Trail $trail, array $outings, array $photos): array
+    {
+        $needed = array_filter($outings, fn (OnTrail $outing): bool
+            => !$outing->activity->isFromLongAgo($this->clock->now())
+                || array_any(
+                    self::chosen($trail->answer($outing->activity->id), $photos),
+                    static fn (Photo $photo): bool => $photo->position === null,
+                ));
+
+        return $this->recordings->of(array_values(array_map(
+            static fn (OnTrail $outing): Activity => $outing->activity,
+            $needed,
+        )));
+    }
+
+    /**
      * @param array<string, Photo> $photos those that exist, by id
      * @return list<TrailPhoto>
      */
-    private function photosOf(OnTrail $outing, TrailAnswer $answer, array $photos, TrailLine $line): array
-    {
-        $mine = array_values(array_filter(array_map(
-            static fn (HubId $id): ?Photo => $photos[$id->asString()] ?? null,
-            $answer->photos->photos ?? [],
-        )));
-        // only a photo that does not say where it was taken needs the recording
-        $recordings = array_any($mine, static fn (Photo $photo): bool => $photo->position === null)
-            ? $this->recordings->of([$outing->activity])
-            : [];
-
+    private static function photosOf(
+        OnTrail $outing,
+        TrailAnswer $answer,
+        array $photos,
+        TrailLine $line,
+        ?Recording $recording,
+    ): array {
+        $mine = self::chosen($answer, $photos);
         $along = $mine === [] ? null : new AlongTrail($line, $outing->passage);
+        $recordings = $recording === null ? [] : [$outing->activity->id->asString() => $recording];
 
         return array_map(static function (Photo $photo) use ($recordings, $along): TrailPhoto {
             $place = $photo->place($recordings);
 
             return new TrailPhoto($photo, $place, $place === null ? null : $along?->pointAt($place));
         }, $mine);
+    }
+
+    /**
+     * @param array<string, Photo> $photos those that exist, by id
+     * @return list<Photo> those of an outing
+     */
+    private static function chosen(?TrailAnswer $answer, array $photos): array
+    {
+        return array_values(array_filter(array_map(
+            static fn (HubId $id): ?Photo => $photos[$id->asString()] ?? null,
+            $answer->photos->photos ?? [],
+        )));
     }
 
     /** @param array<string, Photo> $photos */

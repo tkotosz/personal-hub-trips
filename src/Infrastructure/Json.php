@@ -33,6 +33,15 @@ final readonly class Json
         return array_map(self::object(...), array_values($this->in($name)->values));
     }
 
+    /** @return list<?self> a list that says null in place of what is not there */
+    public function listWithGaps(string $name): array
+    {
+        return array_map(
+            static fn (mixed $value): ?self => $value === null ? null : self::object($value),
+            array_values($this->in($name)->values),
+        );
+    }
+
     /** @return list<array<array-key, mixed>> a list of lists, such as points */
     public function rows(string $name): array
     {

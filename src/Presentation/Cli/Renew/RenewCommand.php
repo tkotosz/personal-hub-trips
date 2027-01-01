@@ -14,8 +14,8 @@ use Turnout\Pipeline\Pipeline;
 
 /**
  * `shares:renew`: what the `-worker` container runs: the copies guests of shared trips and visitors of the owner's site
- * see are made anew after the owner's changes, and once an hour, and then the previews of the site's pages, until
- * stopped (Ctrl+C, or SIGTERM).
+ * see are made anew after the owner's changes, and once an hour, then the list of the lakes there, and then the
+ * previews of the site's pages, until stopped (Ctrl+C, or SIGTERM).
  *
  * @implements AnswersQuestions<RenewInput>
  */

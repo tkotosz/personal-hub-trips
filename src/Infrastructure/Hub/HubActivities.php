@@ -31,7 +31,7 @@ final readonly class HubActivities implements Activities
         . ' wind { metersPerSecond gustsMetersPerSecond directionDegrees } }'
         . ' } pageInfo { hasNextPage endCursor } } }';
     private const string ALL = '{ activityOverview {'
-        . ' id sport name startedAt durationSeconds distanceMeters elevationGainMeters route } }';
+        . ' id sport name startedAt endedAt durationSeconds distanceMeters elevationGainMeters route isOffSite } }';
     private const string PLACES = 'query ($ids: [ID!]!) { placesReached(ids: $ids) { activities {'
         . ' id towns { isFirst town { id name country } }'
         . ' summits { isFirst summit { id name kind elevationMeters latitude longitude } } } } }';
@@ -174,6 +174,8 @@ final readonly class HubActivities implements Activities
             $activity->has('weather') ? self::weather($activity->in('weather')) : null,
             array_map(self::town(...), $places?->list('towns') ?? []),
             array_map(self::summit(...), $places?->list('summits') ?? []),
+            $activity->has('endedAt') ? WireTime::read($activity->text('endedAt')) : null,
+            $activity->isTrue('isOffSite'),
         );
     }
 

@@ -40,8 +40,10 @@ use App\Domain\HubId;
 use App\Domain\InvalidValue;
 use App\Domain\Name;
 use App\Domain\NoSuchTrip;
+use App\Domain\OnWay;
 use App\Domain\Period;
 use App\Domain\Photo;
+use App\Domain\Photos;
 use App\Domain\Position;
 use App\Domain\Share;
 use App\Domain\ShareAddress;
@@ -53,6 +55,7 @@ use App\Domain\Trip;
 use App\Domain\Uuid;
 use App\Domain\Weather;
 use App\Domain\Words;
+use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Presentation\Http\GraphQL\AdminGraphQLEndpoint;
 use App\Tests\TestContainer;
 use LogicException;
@@ -74,13 +77,14 @@ final class AdminGraphQLEndpointTest extends TestCase
 {
     private const string ID = '0198c2a0-0000-4000-8000-000000000001';
 
-    private const string PHOTO = '{ id takenAt isVideo caption position { latitude longitude } width height thumbnail'
-        . ' large { id } clip { id } }';
+    private const string PHOTO = '{ id takenAt isVideo caption position { latitude longitude } alongMeters width height'
+        . ' thumbnailPath large { id } clip { id } }';
     private const string PAGE = '{ trip(id: "x") { id name from to timeZone text cover { id } distanceMeters'
-        . ' durationSeconds elevationGainMeters newTownCount newSummitCount days { number day startsAt endsAt title'
-        . ' ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount arePhotosChosen'
-        . ' mainPhotoId'
-        . ' activities { id sport name startedAt durationSeconds distanceMeters elevationGainMeters route heights }'
+        . ' durationSeconds elevationGainMeters elevationLossMeters newTownCount newSummitCount'
+        . ' days { number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds'
+        . ' elevationGainMeters elevationLossMeters photoCount arePhotosChosen mainPhotoId'
+        . ' activities { id sport name startedAt endedAt durationSeconds distanceMeters elevationGainMeters'
+        . ' elevationLossMeters route heights }'
         . ' leftOut { id sport name distanceMeters }'
         . ' weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight'
         . ' wind { metersPerSecond gustsMetersPerSecond directionDegrees } }'
@@ -100,7 +104,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'name' => 'Silver Coast',
                 'from' => '2026-05-01',
                 'to' => '2026-05-02',
-                'cover' => ['thumbnail' => 'UklGRg==', 'large' => ['id' => 'f1']],
+                'cover' => ['thumbnailPath' => '/thumbnails/t1.webp', 'large' => ['id' => 'f1']],
                 'isShared' => true,
             ],
             [
@@ -112,7 +116,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'isShared' => false,
             ],
         ]]], self::ask(
-            '{ trips { id name from to cover { thumbnail large { id } } isShared } }',
+            '{ trips { id name from to cover { thumbnailPath large { id } } isShared } }',
             [ShowTrips::class => $show],
         ));
     }
@@ -135,6 +139,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             'distanceMeters' => 60500.5,
             'durationSeconds' => 7200,
             'elevationGainMeters' => 400,
+            'elevationLossMeters' => 300,
             'newTownCount' => 1,
             'newSummitCount' => 0,
             'days' => [[
@@ -149,6 +154,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'distanceMeters' => 60500.5,
                 'durationSeconds' => 7200,
                 'elevationGainMeters' => 400,
+                'elevationLossMeters' => 300,
                 'photoCount' => 250,
                 'arePhotosChosen' => true,
                 'mainPhotoId' => 'p1',
@@ -157,9 +163,11 @@ final class AdminGraphQLEndpointTest extends TestCase
                     'sport' => 'cycling',
                     'name' => 'Coast road',
                     'startedAt' => '2026-05-01T09:00:00.000Z',
+                    'endedAt' => '2026-05-01T12:30:00.000Z',
                     'durationSeconds' => 7200,
                     'distanceMeters' => 60500.5,
                     'elevationGainMeters' => 400,
+                    'elevationLossMeters' => 300,
                     'route' => ['_p~iF~ps|U_ulLnnqC'],
                     'heights' => [100, 200],
                 ]],
@@ -190,9 +198,10 @@ final class AdminGraphQLEndpointTest extends TestCase
                     'isVideo' => true,
                     'caption' => 'Low tide',
                     'position' => ['latitude' => 10, 'longitude' => 20],
+                    'alongMeters' => 15125,
                     'width' => 400,
                     'height' => 300,
-                    'thumbnail' => 'UklGRg==',
+                    'thumbnailPath' => '/thumbnails/t1.webp',
                     'large' => ['id' => 'f1'],
                     'clip' => ['id' => 'c1'],
                 ]],
@@ -208,6 +217,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'distanceMeters' => 0,
                 'durationSeconds' => 0,
                 'elevationGainMeters' => 0,
+                'elevationLossMeters' => null,
                 'photoCount' => 0,
                 'arePhotosChosen' => false,
                 'mainPhotoId' => null,
@@ -219,6 +229,24 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'photos' => [],
             ]],
         ]]], $answer);
+    }
+
+    public function testThePicturesThemselvesAreOnlyReadWhenAskedFor(): void
+    {
+        $photos = new InMemoryPhotos();
+        $useCases = [ShowTrip::class => StandIn::giving(self::shown())];
+        $photos->isReachable = false;
+        self::assertArrayNotHasKey('errors', self::ask(self::PAGE, $useCases, photos: $photos));
+        $query = '{ trip(id: "x") { cover { thumbnail } days { photos { thumbnail } } } }';
+        self::assertArrayHasKey('errors', self::ask($query, $useCases, photos: $photos));
+
+        $photos->isReachable = true;
+        $photos->photos['p1'] = self::photo()->photo->withThumbnail('UklGRg==');
+
+        self::assertSame(['data' => ['trip' => [
+            'cover' => ['thumbnail' => 'UklGRg=='],
+            'days' => [['photos' => [['thumbnail' => 'UklGRg==']]], ['photos' => []]],
+        ]]], self::ask($query, $useCases, photos: $photos));
     }
 
     public function testNoSuchTrip(): void
@@ -488,6 +516,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             new Weather(14.0, 10.5, 16.5, 12.0, Sky::HeavyRain, true, 4.0, 9.5, 270),
             [new TownReached('relation/1', 'Northtown', 'XW', true)],
             [new SummitReached('node/1', 'Blue Hill', false, 400, Position::fromTrusted(10.5, 20.5), false)],
+            new DateTimeImmutable('2026-05-01T12:30:00Z'),
         );
     }
 
@@ -496,9 +525,20 @@ final class AdminGraphQLEndpointTest extends TestCase
         $takenAt = new DateTimeImmutable('2026-05-01T10:00:00Z');
 
         return new ShownPhoto(
-            new Photo(HubId::fromTrusted('p1'), $takenAt, true, null, 400, 300, 'f1', 'UklGRg==', 'c1'),
+            new Photo(
+                HubId::fromTrusted('p1'),
+                $takenAt,
+                true,
+                null,
+                400,
+                300,
+                'f1',
+                clipFile: 'c1',
+                thumbnailPath: '/thumbnails/t1.webp',
+            ),
             Words::fromTrusted('Low tide'),
             Position::fromTrusted(10.0, 20.0),
+            onWay: new OnWay(HubId::fromTrusted('a1'), 0.25),
         );
     }
 
@@ -507,11 +547,16 @@ final class AdminGraphQLEndpointTest extends TestCase
      * @param array<string, mixed> $input
      * @return array<array-key, mixed>
      */
-    private static function ask(string $query, array $useCases, array $input = []): array
-    {
+    private static function ask(
+        string $query,
+        array $useCases,
+        array $input = [],
+        ?InMemoryPhotos $photos = null,
+    ): array {
         // the resolvers run the use cases through the container's Pipelines: the stand-ins go there
         $container = TestContainer::create([
             Pipelines::class => static fn (Container $c): Pipelines => new Pipelines($c)->with($useCases),
+            ...($photos === null ? [] : [Photos::class => $photos]),
         ]);
         $endpoint = $container->get(Pipelines::class)->resolve(AdminGraphQLEndpoint::class);
         $answer = $endpoint(Requests::json('/graphql/admin', [

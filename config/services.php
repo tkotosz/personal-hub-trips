@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Activities;
 use App\Domain\Clips;
 use App\Domain\Files;
+use App\Domain\Lakes;
 use App\Domain\Photos;
 use App\Domain\Plan\TripPlans;
 use App\Domain\PreviewMaker;
@@ -14,6 +15,7 @@ use App\Domain\Recordings;
 use App\Domain\Renewals;
 use App\Domain\Shares;
 use App\Domain\Site;
+use App\Domain\SiteLakes;
 use App\Domain\SitePages;
 use App\Domain\TrailFiles;
 use App\Domain\Trails;
@@ -26,11 +28,13 @@ use App\Infrastructure\Hub\HubPhotos;
 use App\Infrastructure\Hub\Subgraph;
 use App\Infrastructure\Pictures\VipsPreviews;
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\PostgresLakes;
 use App\Infrastructure\Postgres\PostgresPreviews;
 use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRecordings;
 use App\Infrastructure\Postgres\PostgresRenewals;
 use App\Infrastructure\Postgres\PostgresShares;
+use App\Infrastructure\Postgres\PostgresSiteLakes;
 use App\Infrastructure\Postgres\PostgresSitePages;
 use App\Infrastructure\Postgres\PostgresTrails;
 use App\Infrastructure\Postgres\PostgresTripPlans;
@@ -51,6 +55,7 @@ use PersonalHub\Sdk\Logging\LogContext;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Tkotosz\Container\Container;
 use Turnout\Application;
 use Turnout\Console\Commands;
@@ -78,14 +83,16 @@ return [
     Middlewares::class => Middleware::class,
     Commands::class => Cli::class,
 
-    // its database: the trips and trails, what others see of them (guests, and visitors of the owner's site), and what
-    // was read once from the activities' files
+    // its database: the trips, trails and lakes, what others see of them (guests, and visitors of the owner's site),
+    // and what was read once from the activities' files
     PDO::class => static fn (Container $c): PDO => Connection::fromUrl($required($c, 'DATABASE_URL')),
     Trips::class => PostgresTrips::class,
     TripPlans::class => PostgresTripPlans::class,
     Trails::class => PostgresTrails::class,
+    Lakes::class => PostgresLakes::class,
     Shares::class => PostgresShares::class,
     SitePages::class => PostgresSitePages::class,
+    SiteLakes::class => PostgresSiteLakes::class,
     PublicPages::class => PostgresPublicPages::class,
     Renewals::class => PostgresRenewals::class,
     Previews::class => PostgresPreviews::class,
@@ -93,20 +100,22 @@ return [
 
     // the activities, the towns they reached and the photos: the platform's own services, asked with this
     // service's token
+    // one client for the three, as only the requests of one and the same client run at the same time
+    HttpClientInterface::class => static fn (): HttpClientInterface => HttpClient::create(),
     Activities::class => static fn (Container $c): Activities => new HubActivities(
         new Subgraph(
-            HttpClient::create(),
+            $c->get(HttpClientInterface::class),
             $setting($c, 'ACTIVITIES_URL', 'http://activities:8080/graphql/admin'),
             $required($c, 'SERVICE_TOKEN'),
         ),
         new Subgraph(
-            HttpClient::create(),
+            $c->get(HttpClientInterface::class),
             $setting($c, 'EXPLORE_URL', 'http://explore:8080/graphql/admin'),
             $required($c, 'SERVICE_TOKEN'),
         ),
     ),
     Photos::class => static fn (Container $c): Photos => new HubPhotos(new Subgraph(
-        HttpClient::create(),
+        $c->get(HttpClientInterface::class),
         $setting($c, 'PHOTOS_URL', 'http://photos:8080/graphql/admin'),
         $required($c, 'SERVICE_TOKEN'),
     )),

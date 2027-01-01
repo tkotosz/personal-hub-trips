@@ -11,6 +11,7 @@ use App\Application\ShowTrail\Data\OnTrail;
 use App\Domain\Activities;
 use App\Domain\Corridor;
 use App\Domain\NoSuchTrail;
+use App\Domain\Photos;
 use App\Domain\Plan\TripPlans;
 
 /** Every activity against the trail: those that are part of it, and those that may be. */
@@ -18,6 +19,7 @@ final readonly class Measure
 {
     public function __construct(
         private Activities $activities,
+        private Photos $photos,
         private TripPlans $plans,
         private PlannedOutings $outings,
     ) {
@@ -26,6 +28,8 @@ final readonly class Measure
     public function __invoke(FoundTrail $found): MeasuredTrail|NoSuchTrail
     {
         $corridor = Corridor::of($found->line);
+        // on their way while the activities are read
+        $photos = $this->photos->of($found->trail->photos());
         $activities = $this->activities->all();
         $planned = $this->plans->onTrails()[$found->trail->id->asString()] ?? [];
         $trail = $this->outings->take($found->trail, $planned, $corridor, $activities);
@@ -57,6 +61,7 @@ final readonly class Measure
             $asked,
             $declined,
             $planned,
+            $photos,
             $found->site,
             $found->siteSource,
             $found->photosSeen,

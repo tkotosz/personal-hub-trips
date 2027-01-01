@@ -4,15 +4,30 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Application;
 
+use App\Application\SiteLakeCopy;
+use App\Application\SiteLakeParts;
+use App\Application\SiteLakesCopy;
 use App\Application\SiteTrailCopy;
 use App\Application\SiteTripCopy;
 use App\Domain\Activity;
 use App\Domain\EncodedLine;
+use App\Domain\HubId;
+use App\Domain\Lake;
+use App\Domain\Lap;
+use App\Domain\LapFinder;
+use App\Domain\Name;
+use App\Domain\Photo;
+use App\Domain\PickedPhotos;
+use App\Domain\Position;
 use App\Domain\PublicCopy;
+use App\Domain\SiteLakeList;
 use App\Domain\SitePage;
 use App\Domain\SiteSource;
 use App\Domain\Sky;
 use App\Domain\Weather;
+use App\Domain\Words;
+use App\Tests\Support\InventedLake;
+use App\Tests\Support\InventedLap;
 use App\Tests\Support\InventedSite;
 use App\Tests\Support\InventedTrail;
 use DateTimeImmutable;
@@ -45,12 +60,12 @@ final class SiteCopiesTest extends TestCase
     ];
     private const array TRIP = [
         'state', 'name', 'text', 'from', 'to', 'distanceMeters', 'durationSeconds', 'elevationGainMeters',
-        'newTownCount', 'newSummitCount',
+        'elevationLossMeters', 'newTownCount', 'newSummitCount',
     ];
     private const array DAY = [
         'number', 'day', 'title', 'note', 'sport', 'distanceMeters', 'durationSeconds', 'elevationGainMeters',
-        'activities.sport', 'activities.name', 'activities.distanceMeters', 'activities.durationSeconds',
-        'activities.route', 'activities.heights',
+        'elevationLossMeters', 'activities.sport', 'activities.name', 'activities.distanceMeters',
+        'activities.durationSeconds', 'activities.route', 'activities.heights',
         'weather.temperatureCelsius', 'weather.lowestCelsius', 'weather.highestCelsius', 'weather.sky',
         'weather.daylight', 'weather.windMetersPerSecond', 'weather.gustsMetersPerSecond',
         'weather.windDirectionDegrees', 'mainPhotoId',
@@ -65,6 +80,15 @@ final class SiteCopiesTest extends TestCase
         'number', 'day', 'name', 'sport', 'distanceMeters', 'durationSeconds', 'elevationGainMeters', 'note', 'stages',
         'onTrailMeters', 'photos.stage', 'photos.alongMeters', 'mainPhotoId',
     ];
+    private const array LAKE = [
+        'name', 'loopMeters', 'outline', 'way', 'sums.count', 'sums.distanceMeters', 'sums.durationSeconds',
+        'sums.fastestSeconds', 'sums.elevationGainMeters', 'sums.firstFrom', 'sums.firstTo', 'sums.lastTo',
+        'sums.rideMeters',
+    ];
+    private const array LAP = [
+        'name', 'from', 'to', 'dayCount', 'distanceMeters', 'durationSeconds', 'elevationGainMeters', 'rideMeters',
+        'isFastest', 'notFastestBecause', 'route',
+    ];
 
     public function testTheFieldsOfATripAndNoOther(): void
     {
@@ -74,12 +98,146 @@ final class SiteCopiesTest extends TestCase
             ...self::CARD,
             'trail',
             ...self::within('cover', self::PICTURE),
-        ]), self::fields($copy->card));
+        ]), self::fields(self::cardOf($copy)));
         self::assertSame(self::sorted([
             ...self::TRIP,
             ...self::within('cover', self::PHOTO),
             ...self::within('days', [...self::DAY, ...self::PLACES, ...self::within('photos', self::PHOTO)]),
         ]), self::fields($copy->content));
+    }
+
+    public function testWhatATripOfOneDayTellsBesides(): void
+    {
+        $longer = self::ofTrip();
+        $copy = self::ofOneDay();
+
+        self::assertSame(['heights'], self::more(self::cardOf($longer), self::cardOf($copy)));
+        self::assertSame([
+            'days.activities.endedAt', 'days.activities.startedAt', 'days.photos.alongMeters', 'days.photos.takenAt',
+            'timeZone',
+        ], self::more($longer->content, $copy->content));
+        self::assertSame('Europe/London', $copy->content['timeZone']);
+        $day = self::listOf($copy->content, 'days')[0];
+        $activity = self::listOf($day, 'activities')[0];
+        self::assertSame(
+            ['2026-05-01T07:15Z', '2026-05-01T09:15Z'],
+            [$activity['startedAt'], $activity['endedAt']],
+        );
+        self::assertSame(
+            [['2026-05-01T07:15Z', 3000.0], ['2026-05-01T07:16Z', 3000.0]],
+            array_map(
+                static fn (array $photo): array => [$photo['takenAt'], $photo['alongMeters']],
+                self::listOf($day, 'photos'),
+            ),
+        );
+        self::assertIsArray($activity['heights']);
+        self::assertCount(496, $activity['heights']);
+        $activity = self::listOf(self::listOf($longer->content, 'days')[0], 'activities')[0];
+        self::assertIsArray($activity['heights']);
+        self::assertCount(100, $activity['heights']);
+    }
+
+    public function testATripOfTwoDaysTellsNoTimesWhileOneOfThemIsOver(): void
+    {
+        $one = self::tripAt('2026-05-02T23:00:00Z');
+        self::assertNotNull($one);
+
+        self::assertSame([], self::more(self::cardOf(self::ofTrip()), self::cardOf($one)));
+        self::assertSame([], self::more(self::ofTrip()->content, $one->content));
+    }
+
+    public function testTheTimesAreToTheMinuteAndAnUnknownEndIsNotSaid(): void
+    {
+        [$walk] = InventedSite::source(1)->activities;
+        $at = static fn (string $start, ?string $end): Activity => new Activity(
+            $walk->id,
+            $walk->sport,
+            $walk->name,
+            self::time($start),
+            $walk->durationSeconds,
+            $walk->distanceMeters,
+            null,
+            [],
+            null,
+            [],
+            [],
+            $end === null ? null : self::time($end),
+        );
+        $times = static function (Activity $activity): array {
+            $activities = self::listOf(self::listOf(self::ofOneDay(new SiteSource([$activity], [], []))
+                ->content, 'days')[0], 'activities');
+
+            return [$activities[0]['startedAt'], $activities[0]['endedAt']];
+        };
+
+        self::assertSame(
+            ['2026-05-01T07:15Z', '2026-05-01T17:02Z'],
+            $times($at('2026-05-01T08:15:59+01:00', '2026-05-01T18:02:59+01:00')),
+        );
+        self::assertSame(['2026-05-01T07:15Z', null], $times($at('2026-05-01T07:15:00Z', null)));
+    }
+
+    /** @return iterable<string, array{array<string, array{float, list<int>}>, ?array<int, int>}> */
+    public static function daysOnACard(): iterable
+    {
+        yield 'one activity' => [['a' => [20_000.0, [100, 100, 400]]], [0 => 100, 49 => 100, 99 => 400]];
+        yield 'two, as wide as each was long' => [
+            ['a' => [66_000.0, [100, 100]], 'b' => [33_000.0, [200, 530]]],
+            [0 => 100, 65 => 100, 67 => 210, 82 => 360, 99 => 530],
+        ];
+        yield 'one that went nowhere' => [
+            ['a' => [99_000.0, [0, 990]], 'b' => [0.0, []]],
+            [0 => 0, 33 => 330, 99 => 990],
+        ];
+        yield 'one without heights' => [['a' => [66_000.0, [100, 100]], 'b' => [33_000.0, []]], null];
+        yield 'none that went anywhere' => [['a' => [0.0, []]], null];
+        yield 'no activity' => [[], null];
+    }
+
+    /**
+     * @param array<string, array{float, list<int>}> $activities how far each went, and its heights
+     * @param ?array<int, int> $expected some of them, by their number
+     */
+    #[DataProvider('daysOnACard')]
+    public function testTheHeightsOfADayOnItsCard(array $activities, ?array $expected): void
+    {
+        $source = new SiteSource(array_map(static fn (string $id): Activity => new Activity(
+            HubId::fromTrusted($id),
+            'hiking',
+            'Walk',
+            self::time('2026-05-01T09:00:00Z'),
+            3600,
+            $activities[$id][0],
+            null,
+            [],
+            null,
+            [],
+            [],
+        ), array_keys($activities)), array_column(array_map(
+            static fn (string $id): array => [$id, $activities[$id][1]],
+            array_keys($activities),
+        ), 1, 0), []);
+
+        $heights = self::cardOf(self::ofOneDay($source))['heights'];
+
+        if ($expected === null) {
+            self::assertNull($heights);
+
+            return;
+        }
+        self::assertIsArray($heights);
+        self::assertCount(100, $heights);
+        self::assertSame($expected, array_intersect_key($heights, $expected));
+    }
+
+    public function testWhatWasOnTheWayOfAnActivityTakenAwayIsNotAlongTheWay(): void
+    {
+        $trip = InventedSite::trip(1)->without(HubId::fromTrusted('secret-activity-0'));
+        $copy = SiteTripCopy::of($trip, InventedSite::page($trip), InventedSite::source(1), InventedSite::later());
+
+        self::assertNotNull($copy);
+        $photos = self::listOf(self::listOf($copy->content, 'days')[0], 'photos');
+        self::assertSame([null, null], array_column($photos, 'alongMeters'));
     }
 
     public function testTheFieldsOfATrailAndNoOther(): void
@@ -90,7 +248,7 @@ final class SiteCopiesTest extends TestCase
             ...self::CARD,
             ...self::within('trail', [...self::TRAIL_CARD, ...self::within('lastOuting.picture', self::PICTURE)]),
             ...self::within('cover', self::PICTURE),
-        ]), self::fields($copy->card));
+        ]), self::fields(self::cardOf($copy)));
         self::assertSame(self::sorted([
             ...self::TRAIL,
             ...self::within('cover', self::PHOTO),
@@ -102,18 +260,235 @@ final class SiteCopiesTest extends TestCase
         ]), self::fields($copy->content));
     }
 
+    public function testTheFieldsOfALakeAndNoOther(): void
+    {
+        $copy = self::ofLake();
+
+        self::assertSame([null, null], [$copy->card, $copy->position], 'it is in no list of adventures');
+        self::assertSame(self::sorted([
+            'kind',
+            'text',
+            ...self::LAKE,
+            ...self::within('cover', self::PHOTO),
+            ...self::within('laps', [...self::LAP, ...self::within('photos', self::PHOTO)]),
+        ]), self::fields($copy->content));
+    }
+
+    public function testTheFieldsOfTheListOfLakesAndNoOther(): void
+    {
+        $list = self::listOfLakes();
+
+        self::assertSame(
+            self::sorted(['title', 'text', ...self::within('lakes', ['id', ...self::LAKE])]),
+            self::fields($list),
+        );
+        // where its page is, is looked up with the id; it goes no further (PublicGraphQLTest)
+        self::assertSame(InventedSite::lake()->id->asString(), self::listOf($list, 'lakes')[0]['id']);
+        $id = InventedSite::lake()->id->asString();
+        self::assertSaysNothingOfTheHub(str_replace("\"id\":\"$id\"", '', json_encode($list)), $id);
+    }
+
+    public function testALakeWithoutAPageOfItsOwnHasNone(): void
+    {
+        $lake = InventedSite::lake();
+        $lake = new Lake(
+            $lake->id,
+            $lake->name,
+            $lake->loopMeters,
+            $lake->zone,
+            $lake->text,
+            false,
+            $lake->spot,
+            $lake->outline,
+            $lake->way,
+            $lake->createdAt,
+            $lake->laps,
+        );
+
+        self::assertNull(SiteLakeCopy::of(
+            $lake,
+            InventedSite::page($lake),
+            InventedSite::lakeSource(),
+            new LapFinder(),
+            InventedSite::later(),
+        ));
+    }
+
+    public function testWhatALakeSaysComesFromTheLapsVisitorsMaySee(): void
+    {
+        $copy = self::ofLake();
+
+        self::assertSame(['Fog', 'Walk 1'], array_column(self::listOf($copy->content, 'laps'), 'name'));
+        self::assertSame([false, true], array_column(self::listOf($copy->content, 'laps'), 'isFastest'));
+        self::assertSame(
+            ['The gate was closed', null],
+            array_column(self::listOf($copy->content, 'laps'), 'notFastestBecause'),
+        );
+        foreach ([$copy->content, self::listOf(self::listOfLakes(), 'lakes')[0]] as $lake) {
+            self::assertSame([
+                'count' => 2,
+                'distanceMeters' => 20_000.0,
+                'durationSeconds' => 14_400,
+                'fastestSeconds' => 7200,
+                'elevationGainMeters' => 310.0,
+                'firstFrom' => '2026-05-01',
+                'firstTo' => '2026-05-01',
+                'lastTo' => '2026-05-02',
+                'rideMeters' => null,
+            ], $lake['sums']);
+        }
+
+        // the second lap ends in London at 23:00 of Greenwich, and is a day old a day later
+        $one = self::lakeAt('2026-05-03T22:59:59Z');
+        self::assertNotNull($one);
+        self::assertSame(['Fog'], array_column(self::listOf($one->content, 'laps'), 'name'));
+        self::assertStringNotContainsString('2026-05-02', json_encode($one->content));
+        self::assertCount(2, $one->pictures);
+        self::assertNull(self::lakeAt('2026-05-02T22:59:59Z'));
+    }
+
+    /** Of a longer ride visitors see only the part around the lake: a photo must not say where it came from. */
+    public function testAPhotoFromTheRestOfALongerRideDoesNotSayWhereItWasTaken(): void
+    {
+        $ride = InventedLap::ride(
+            'far',
+            'From home',
+            '2026-07-01T07:00:00Z',
+            150,
+            43,
+            'around the lake, from a door far away',
+        );
+        $ids = ['door', 'lake', 'bridge'];
+        $photos = array_map(static fn (string $id, Position $place): Photo => new Photo(
+            HubId::fromTrusted($id),
+            $ride->startedAt,
+            false,
+            $place,
+            400,
+            300,
+            thumbnail: base64_encode("small $id"),
+        ), $ids, [
+            Position::fromTrusted(9.86, 20.01),
+            Position::fromTrusted(9.9973, 20.01),
+            // 260 meters from the way, and not on the water
+            Position::fromTrusted(9.99495, 20.01),
+        ]);
+        $chosen = PickedPhotos::chosen(array_map(HubId::fromTrusted(...), $ids));
+        self::assertInstanceOf(PickedPhotos::class, $chosen);
+        $places = static function (bool $isPart) use ($ride, $ids, $photos, $chosen): array {
+            $lake = InventedLake::with(InventedLake::lap('far')->asPart($isPart)->showing($chosen));
+            $loop = $isPart ? $lake : InventedLake::named('Mirror Lake', 43_000, ...$lake->laps);
+            $source = new SiteSource([$ride], [], array_combine($ids, $photos));
+            $copy = SiteLakeCopy::of($loop, InventedSite::page($lake), $source, new LapFinder(), InventedSite::later());
+            self::assertNotNull($copy);
+            self::assertCount(3, $copy->pictures);
+            if ($isPart) {
+                self::assertStringNotContainsString('9.86', json_encode([$copy->content, $copy->cover]));
+            }
+
+            return array_map(
+                static fn (array $photo): bool => $photo['position'] !== null,
+                self::listOf(self::listOf($copy->content, 'laps')[0], 'photos'),
+            );
+        };
+
+        self::assertSame([false, true, false], $places(true));
+        self::assertSame([true, true, true], $places(false), 'of a whole ride all of the way is there');
+    }
+
+    public function testThePhotosOfALapAreThoseTheOwnerChose(): void
+    {
+        $lake = InventedSite::lake();
+        $suggested = array_map(
+            static fn (Lap $lap): Lap => $lap->showing(PickedPhotos::suggested($lap->photos->photos ?? [], 2)),
+            $lake->laps,
+        );
+        $copy = SiteLakeCopy::of(
+            $lake->withLaps($suggested),
+            InventedSite::page($lake),
+            InventedSite::lakeSource(),
+            new LapFinder(),
+            InventedSite::later(),
+        );
+
+        self::assertNotNull($copy);
+        self::assertSame([[], null], [$copy->pictures, $copy->cover]);
+    }
+
+    /** @return iterable<string, array{int, float, float}> loop, a bend that is drawn straight, and one that stays */
+    public static function bends(): iterable
+    {
+        yield 'a small lake' => [4_000, 3.0, 8.0];
+        yield 'a middle one' => [80_000, 17.0, 23.0];
+        yield 'a large one' => [400_000, 27.0, 33.0];
+    }
+
+    #[DataProvider('bends')]
+    public function testTheWayIsDrawnAsFinelyAsTheLakeIsLarge(int $loop, float $straight, float $stays): void
+    {
+        $points = static function (float $bend) use ($loop): int {
+            $way = EncodedLine::of([[10.0, 20.0], [10.0 + $bend / 111_195, 20.01], [10.0, 20.02]]);
+            $lake = InventedLake::named('Mirror Lake', $loop);
+            $lake = new Lake(
+                $lake->id,
+                $lake->name,
+                $loop,
+                $lake->zone,
+                $lake->text,
+                true,
+                null,
+                $lake->outline,
+                [$way],
+                $lake->createdAt,
+            );
+            $drawn = SiteLakeParts::seen($lake, new SiteSource([], [], []), new LapFinder(), InventedSite::later());
+
+            return count(EncodedLine::read(SiteLakeParts::drawing($lake, $drawn)['way'][0]));
+        };
+
+        self::assertSame([2, 3], [$points($straight), $points($stays)]);
+    }
+
+    public function testTheLapsThemselvesAreAsTheyWereRidden(): void
+    {
+        $content = self::ofLake()->content;
+        $route = self::listOf($content, 'laps')[1]['route'];
+        self::assertIsArray($route);
+        self::assertIsArray($content['way']);
+        self::assertIsString($route[0]);
+        self::assertIsString($content['way'][0]);
+
+        self::assertSame([41, 2], [
+            count(EncodedLine::read($route[0])),
+            count(EncodedLine::read($content['way'][0])),
+        ], 'the way is straight: its two ends are enough');
+    }
+
+    /** @return array<string, mixed> of a trip or a trail: a lake has none */
+    private static function cardOf(PublicCopy $copy): array
+    {
+        return $copy->card ?? self::fail('It has no card');
+    }
+
     /** @return iterable<string, array{PublicCopy, string}> each with the id of what it is of */
     public static function copies(): iterable
     {
         yield 'a trip' => [self::ofTrip(), InventedSite::trip()->id->asString()];
         yield 'a trail' => [self::ofTrail(), InventedSite::trail()->id->asString()];
+        yield 'a lake' => [self::ofLake(), InventedSite::lake()->id->asString()];
     }
 
     #[DataProvider('copies')]
     public function testNothingInItLeadsBackToTheHubOrSaysWhen(PublicCopy $copy, string $id): void
     {
-        $all = json_encode([$copy->card, $copy->content, array_keys($copy->pictures)]);
+        self::assertSaysNothingOfTheHub(
+            json_encode([$copy->card, $copy->content, array_keys($copy->pictures)]),
+            $id,
+        );
+    }
 
+    private static function assertSaysNothingOfTheHub(string $all, string $id): void
+    {
         self::assertStringNotContainsString('secret', $all, 'ids, files, what was left out, the country of a town');
         self::assertStringNotContainsString($id, $all);
         self::assertStringNotContainsString('-77', $all, 'what it felt like');
@@ -249,10 +624,11 @@ final class SiteCopiesTest extends TestCase
         $one = self::tripAt('2026-05-02T23:00:00Z');
         self::assertNotNull($one);
         self::assertCount(1, self::listOf($one->content, 'days'));
-        self::assertSame(['ONGOING', null, 1], [$one->content['state'], $one->card['to'], $one->card['dayCount']]);
-        self::assertSame([10_000.0, 10_000.0], [$one->card['distanceMeters'], $one->content['distanceMeters']]);
+        $card = self::cardOf($one);
+        self::assertSame(['ONGOING', null, 1], [$one->content['state'], $card['to'], $card['dayCount']]);
+        self::assertSame([10_000.0, 10_000.0], [$card['distanceMeters'], $one->content['distanceMeters']]);
         self::assertCount(2, $one->pictures);
-        self::assertStringNotContainsString('2026-05-02', json_encode([$one->card, $one->content]));
+        self::assertStringNotContainsString('2026-05-02', json_encode([self::cardOf($one), $one->content]));
 
         $both = self::tripAt('2026-05-03T23:00:00Z');
         self::assertNotNull($both);
@@ -263,34 +639,35 @@ final class SiteCopiesTest extends TestCase
     public function testATrailIsAsFarAsItsOutingsThatWereOverFor24Hours(): void
     {
         $none = self::trailAt('2026-05-02T22:59:59Z');
+        $card = self::cardOf($none);
         self::assertSame(['PLANNED', 0.0], [$none->content['state'], $none->content['doneMeters']]);
-        self::assertSame([null, null, 0], [$none->card['from'], $none->card['to'], $none->card['dayCount']]);
-        self::assertSame([], $none->card['done']);
-        self::assertStringNotContainsString('Walk 0', json_encode([$none->card, $none->content]));
+        self::assertSame([null, null, 0], [$card['from'], $card['to'], $card['dayCount']]);
+        self::assertSame([], self::cardOf($none)['done']);
+        self::assertStringNotContainsString('Walk 0', json_encode([self::cardOf($none), $none->content]));
 
         $one = self::trailAt('2026-05-02T23:00:00Z');
-        self::assertSame(['ONGOING', '2026-05-01'], [$one->content['state'], $one->card['from']]);
-        self::assertNull($one->card['to']);
-        self::assertStringNotContainsString('2026-05-02', json_encode([$one->card, $one->content]));
+        self::assertSame(['ONGOING', '2026-05-01'], [$one->content['state'], self::cardOf($one)['from']]);
+        self::assertNull(self::cardOf($one)['to']);
+        self::assertStringNotContainsString('2026-05-02', json_encode([self::cardOf($one), $one->content]));
         self::assertLessThan($one->position, $none->position, 'nothing done of it comes last');
     }
 
     public function testTheLinesOfACardGoFromEndToEnd(): void
     {
         $trip = self::ofTrip();
-        self::assertSame([], $trip->card['ahead']);
+        self::assertSame([], self::cardOf($trip)['ahead']);
         // the way is straight: its two ends are enough
-        self::assertSame(['0.0 to 10.0', '10.0 to 20.0'], self::kilometers($trip->card['done']));
+        self::assertSame(['0.0 to 10.0', '10.0 to 20.0'], self::kilometers(self::cardOf($trip)['done']));
 
         $trail = self::ofTrail();
         // its first two stages, and what an outing did of the next one; what is ahead begins there, without a gap
-        self::assertSame(['0.0 to 20.1'], self::kilometers($trail->card['done']));
-        self::assertSame(['20.1 to 30.0'], self::kilometers($trail->card['ahead']));
+        self::assertSame(['0.0 to 20.1'], self::kilometers(self::cardOf($trail)['done']));
+        self::assertSame(['20.1 to 30.0'], self::kilometers(self::cardOf($trail)['ahead']));
     }
 
     public function testATrailInShort(): void
     {
-        $short = self::ofTrail()->card['trail'];
+        $short = self::cardOf(self::ofTrail())['trail'];
         self::assertIsArray($short);
 
         self::assertSame([2, 3, 2], [$short['doneStageCount'], $short['stampCount'], $short['passedStampCount']]);
@@ -317,9 +694,55 @@ final class SiteCopiesTest extends TestCase
         return $copy;
     }
 
+    private static function ofOneDay(?SiteSource $source = null): PublicCopy
+    {
+        $trip = InventedSite::trip(1);
+        $source ??= InventedSite::source(1);
+        $copy = SiteTripCopy::of($trip, InventedSite::page($trip), $source, InventedSite::later());
+        self::assertNotNull($copy);
+
+        return $copy;
+    }
+
     private static function ofTrail(): PublicCopy
     {
         return self::trailAt(InventedSite::later()->format('c'));
+    }
+
+    private static function ofLake(): PublicCopy
+    {
+        $copy = self::lakeAt(InventedSite::later()->format('c'));
+        self::assertNotNull($copy);
+
+        return $copy;
+    }
+
+    private static function lakeAt(string $time): ?PublicCopy
+    {
+        $lake = InventedSite::lake();
+
+        return SiteLakeCopy::of(
+            $lake,
+            InventedSite::page($lake),
+            InventedSite::lakeSource(),
+            new LapFinder(),
+            self::time($time),
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private static function listOfLakes(): array
+    {
+        $list = SiteLakesCopy::of(
+            new SiteLakeList(Name::fromTrusted('Lakes of Northland'), Words::fromTrusted('Ten of them'), true),
+            [InventedSite::lake()],
+            InventedSite::lakeSource(),
+            new LapFinder(),
+            InventedSite::later(),
+        );
+        self::assertNotNull($list);
+
+        return $list;
     }
 
     private static function tripAt(string $time): ?PublicCopy
@@ -391,6 +814,16 @@ final class SiteCopiesTest extends TestCase
         sort($fields);
 
         return $fields;
+    }
+
+    /**
+     * @param array<string, mixed> $one
+     * @param array<string, mixed> $other
+     * @return list<string> the fields only the other has
+     */
+    private static function more(array $one, array $other): array
+    {
+        return array_values(array_diff(self::fields($other), self::fields($one)));
     }
 
     /**

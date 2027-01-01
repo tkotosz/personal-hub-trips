@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Infrastructure\InMemory;
 
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\Cover;
 use App\Domain\Photo;
 use App\Domain\Plan\PublicPlan;
 use App\Domain\Previews;
 use App\Domain\PublicCopy;
+use App\Domain\PublicLakeList;
 use App\Domain\PublicPage;
 use App\Domain\PublicPages;
 use App\Domain\PublicPicture;
@@ -43,6 +45,10 @@ final class InMemorySite implements SitePages, PublicPages, Previews
     private array $previews = [];
     /** @var array<string, DateTimeImmutable> when each was given to be made anew, by id */
     private array $tried = [];
+
+    public function __construct(private readonly InMemorySiteLakes $lakes = new InMemorySiteLakes())
+    {
+    }
 
     public function nextKey(): string
     {
@@ -147,12 +153,21 @@ final class InMemorySite implements SitePages, PublicPages, Previews
         $this->copies[$id]['copy'] = $copy;
     }
 
+    public function rebuildWith(AdventureId $adventure, array $activities, callable $make): void
+    {
+        $id = $adventure->asString();
+        if (isset($this->copies[$id])) {
+            $this->copies[$id]['source'] = $this->copies[$id]['source']->withActivities($activities);
+            $this->rebuild($adventure, $make);
+        }
+    }
+
     public function cards(): array
     {
         $copies = [];
         foreach ($this->all() as $id => $page) {
             $copy = $this->copies[$id]['copy'] ?? null;
-            if ($copy !== null) {
+            if ($copy?->card !== null) {
                 $card = new PublicPage($page->slug, json_encode($copy->card));
                 $copies[] = [$copy->position, $page->publishedAt, $card];
             }
@@ -178,20 +193,31 @@ final class InMemorySite implements SitePages, PublicPages, Previews
     {
         [$page, $copy] = $this->at($slug);
 
-        return $page === null || $copy === null ? null : new PublicPage($page->slug, json_encode($copy->card));
+        return $page === null || $copy === null
+            ? null
+            : new PublicPage($page->slug, json_encode($copy->card ?? $copy->content));
     }
 
-    public function contentAt(Slug $slug, bool $isTrail): ?PublicPage
+    public function contentAt(Slug $slug, AdventureKind $kind): ?PublicPage
     {
         [$page, $copy] = $this->at($slug);
 
-        return $page === null || $copy === null || $page->adventure->isTrail !== $isTrail
+        return $page === null || $copy === null || $page->adventure->kind !== $kind
             ? null
-            : new PublicPage(
-                $page->slug,
-                json_encode($copy->content),
-                $copy->cover !== null && $this->preview($copy->cover) !== null ? $copy->cover : null,
-            );
+            : $this->content($page, $copy);
+    }
+
+    public function lakes(): ?PublicLakeList
+    {
+        return $this->lakes->content === null ? null : new PublicLakeList(
+            json_encode($this->lakes->content),
+            array_map(static fn (PublicPage $page): Slug => $page->slug, $this->pagesOfLakes()),
+        );
+    }
+
+    public function lakePages(): array
+    {
+        return array_values($this->pagesOfLakes());
     }
 
     public function picture(string $name): ?PublicPicture
@@ -274,6 +300,35 @@ final class InMemorySite implements SitePages, PublicPages, Previews
     public function try(Uuid $adventure, DateTimeImmutable $now): void
     {
         $this->tried[$adventure->asString()] = $now;
+    }
+
+    /** @return array<string, PublicPage> by the lake's id */
+    private function pagesOfLakes(): array
+    {
+        $pages = array_filter(
+            $this->all(),
+            static fn (SitePage $page): bool => $page->adventure->kind === AdventureKind::Lake,
+        );
+        uasort($pages, static fn (SitePage $a, SitePage $b): int
+            => [$a->publishedAt, $a->slug->asString()] <=> [$b->publishedAt, $b->slug->asString()]);
+        $read = [];
+        foreach ($pages as $id => $page) {
+            $copy = $this->copies[$id]['copy'] ?? null;
+            if ($copy !== null) {
+                $read[$id] = $this->content($page, $copy);
+            }
+        }
+
+        return $read;
+    }
+
+    private function content(SitePage $page, PublicCopy $copy): PublicPage
+    {
+        return new PublicPage(
+            $page->slug,
+            json_encode($copy->content),
+            $copy->cover !== null && $this->preview($copy->cover) !== null ? $copy->cover : null,
+        );
     }
 
     /** @return array{?SitePage, ?PublicCopy} */

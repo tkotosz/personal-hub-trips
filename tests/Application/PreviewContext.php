@@ -12,6 +12,7 @@ use App\Application\OpenPublicPage\OpenPublicPage;
 use App\Application\OpenPublicPicture\Data\OpenedPicture;
 use App\Application\OpenPublicPicture\Data\PublicPictureQuery;
 use App\Application\OpenPublicPicture\OpenPublicPicture;
+use App\Domain\AdventureKind;
 use App\Domain\NoSuchPage;
 use App\Domain\Photo;
 use App\Domain\PublicPage;
@@ -117,7 +118,7 @@ final class PreviewContext implements Context
 
     private function page(): PublicPage
     {
-        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery(self::SLUG, false));
+        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery(self::SLUG, AdventureKind::Trip));
         Assert::isInstanceOf($page, PublicPage::class);
 
         return $page;

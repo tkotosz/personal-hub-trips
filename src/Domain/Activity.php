@@ -20,6 +20,7 @@ final readonly class Activity
      * @param list<SummitReached> $summits in the order they were reached
      * @param ?DateTimeImmutable $endedAt with its pauses, as its recording says (`endingWith()`); null while that is
      *     not known
+     * @param bool $isOffSite whether the owner keeps it off their site, as the service activities was told
      */
     public function __construct(
         public HubId $id,
@@ -34,6 +35,7 @@ final readonly class Activity
         public array $towns,
         public array $summits,
         public ?DateTimeImmutable $endedAt = null,
+        public bool $isOffSite = false,
     ) {
     }
 
@@ -94,6 +96,7 @@ final readonly class Activity
             $towns,
             $summits,
             $this->endedAt,
+            $this->isOffSite,
         );
     }
 
@@ -119,6 +122,7 @@ final readonly class Activity
             $recording === null
                 ? null
                 : max($this->startedAt->modify("+$this->durationSeconds seconds"), $recording->end),
+            $this->isOffSite,
         );
     }
 

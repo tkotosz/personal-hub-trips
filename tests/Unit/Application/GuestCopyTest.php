@@ -13,6 +13,7 @@ use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\HubId;
 use App\Domain\Name;
+use App\Domain\OnWay;
 use App\Domain\Period;
 use App\Domain\Photo;
 use App\Domain\Position;
@@ -40,8 +41,8 @@ final class GuestCopyTest extends TestCase
     ];
     private const array DAY = [
         'number', 'day', 'title', 'note', 'sport', 'distanceMeters', 'durationSeconds', 'elevationGainMeters',
-        'activities.sport', 'activities.name', 'activities.startedAt', 'activities.durationSeconds',
-        'activities.distanceMeters', 'activities.route', 'activities.heights',
+        'elevationLossMeters', 'activities.sport', 'activities.name', 'activities.startedAt',
+        'activities.durationSeconds', 'activities.distanceMeters', 'activities.route', 'activities.heights',
         'weather.temperatureCelsius', 'weather.lowestCelsius', 'weather.highestCelsius', 'weather.sky',
         'weather.daylight', 'weather.wind.metersPerSecond', 'weather.wind.gustsMetersPerSecond',
         'weather.wind.directionDegrees',
@@ -53,14 +54,32 @@ final class GuestCopyTest extends TestCase
     public function testTheFieldsGuestsGetAndNoOther(): void
     {
         $expected = [
-            'name', 'from', 'to', 'timeZone', 'text', 'distanceMeters', 'elevationGainMeters', 'newTownCount',
-            'newSummitCount',
+            'name', 'from', 'to', 'timeZone', 'text', 'distanceMeters', 'elevationGainMeters',
+            'elevationLossMeters', 'newTownCount', 'newSummitCount',
             ...array_map(static fn (string $field): string => "cover.$field", self::PHOTO),
             ...array_map(static fn (string $field): string => "days.$field", self::DAY),
             ...array_map(static fn (string $field): string => "days.photos.$field", self::PHOTO),
         ];
 
         self::assertEqualsCanonicalizing($expected, self::fields(GuestCopy::of(self::shown(), self::share())->content));
+    }
+
+    public function testWhatATripOfOneDayTellsBesides(): void
+    {
+        $longer = GuestCopy::of(self::shown(), self::share())->content;
+        $content = GuestCopy::of(self::shown(days: 1), self::share())->content;
+
+        self::assertSame(
+            ['days.activities.endedAt', 'days.photos.alongMeters'],
+            array_values(array_diff(self::fields($content), self::fields($longer))),
+        );
+        self::assertIsArray($content['days']);
+        self::assertIsArray($content['days'][0]);
+        ['activities' => $activities, 'photos' => $photos] = $content['days'][0];
+        self::assertIsArray($activities);
+        self::assertSame(['2026-05-01T12:30:00+00:00'], array_column($activities, 'endedAt'));
+        self::assertIsArray($photos);
+        self::assertSame([15125.0], array_column($photos, 'alongMeters'));
     }
 
     public function testNothingInItLeadsBackToTheHub(): void
@@ -129,7 +148,8 @@ final class GuestCopyTest extends TestCase
         );
     }
 
-    private static function shown(): ShownTrip
+    /** @param int $days all but the first one without anything */
+    private static function shown(int $days = 2): ShownTrip
     {
         $day = Day::fromTrusted('2026-05-01');
         $zone = TimeZone::fromTrusted('Europe/London');
@@ -143,11 +163,14 @@ final class GuestCopyTest extends TestCase
             'secret-file',
             'UklGRg==',
             'secret-clip',
-        ), Words::fromTrusted('Low tide'), Position::fromTrusted(10.0, 20.0));
+        ), Words::fromTrusted('Low tide'), Position::fromTrusted(10.0, 20.0), onWay: new OnWay(
+            HubId::fromTrusted('secret-activity'),
+            0.25,
+        ));
         $trip = new Trip(
             self::share()->trip,
             Name::fromTrusted('Silver Coast'),
-            Period::fromTrusted($day, $day),
+            Period::fromTrusted($day, $days === 1 ? $day : $day->next()),
             $zone,
             Words::fromTrusted('Sun'),
             new DateTimeImmutable('2026-12-10T12:00:00Z'),
@@ -181,6 +204,7 @@ final class GuestCopyTest extends TestCase
             new Weather(14.0, 10.5, 16.5, 12.0, Sky::HeavyRain, true, 4.0, 9.5, 270),
             [new TownReached('relation/1', 'Northtown', 'XW', true)],
             [new SummitReached('node/1', 'Blue Hill', false, 400, Position::fromTrusted(10.5, 20.5), false)],
+            new DateTimeImmutable('2026-05-01T12:30:00Z'),
         );
     }
 }

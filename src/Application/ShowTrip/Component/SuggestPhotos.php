@@ -6,8 +6,10 @@ namespace App\Application\ShowTrip\Component;
 
 use App\Application\FindTrip;
 use App\Application\PhotosFor;
-use App\Application\ShowTrip\Data\CountedTrip;
+use App\Application\ShowTrip\Data\AskedTrip;
+use App\Domain\Day;
 use App\Domain\NoSuchTrip;
+use App\Domain\Photos;
 use App\Domain\Trip;
 
 /**
@@ -17,28 +19,27 @@ use App\Domain\Trip;
  */
 final readonly class SuggestPhotos
 {
-    public function __construct(private PhotosFor $photos, private FindTrip $find)
+    public function __construct(private Photos $photos, private PhotosFor $suggest, private FindTrip $find)
     {
     }
 
-    public function __invoke(CountedTrip $counted): CountedTrip|NoSuchTrip
+    public function __invoke(AskedTrip $asked): AskedTrip|NoSuchTrip
     {
-        $suggestions = [];
-        foreach ($counted->trip->period->days as $day) {
-            if ($counted->trip->day($day)->wantsSuggestion($counted->photosOn($day), $counted->photosSeen)) {
-                $suggestions[] = [
-                    $day,
-                    $this->photos->span($day->in($counted->trip->zone), $counted->photosOn($day)),
-                ];
+        $due = [];
+        foreach ($asked->trip->period->days as $day) {
+            if ($asked->trip->day($day)->wantsSuggestion($asked->photosOn($day), $asked->photosSeen)) {
+                $due[$day->asString()] = [$day->in($asked->trip->zone), $asked->photosOn($day)];
             }
         }
-        if ($suggestions === []) {
-            return $counted;
+        if ($due === []) {
+            return $asked;
         }
+        $suggestions = $this->suggest->spans($due);
 
-        $id = $counted->trip->id->asString();
+        $id = $asked->trip->id->asString();
         $trip = $this->find->change($id, static function (Trip $trip) use ($suggestions): Trip {
-            foreach ($suggestions as [$day, $photos]) {
+            foreach ($suggestions as $day => $photos) {
+                $day = Day::fromTrusted($day);
                 // the owner may have chosen in the meantime
                 if ($trip->day($day)->photos?->isChosen() !== true) {
                     $trip = $trip->withDay($trip->day($day)->showing($photos));
@@ -49,7 +50,7 @@ final readonly class SuggestPhotos
         });
 
         return $trip instanceof Trip
-            ? new CountedTrip($trip, $counted->photos, $counted->share, $counted->site)
+            ? $asked->showing($trip, $this->photos->of($trip->photos()))
             : $trip;
     }
 }

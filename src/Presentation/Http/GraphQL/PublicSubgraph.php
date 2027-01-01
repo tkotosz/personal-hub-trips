@@ -10,10 +10,16 @@ use App\Application\OpenPublicPage\Data\PublicPageQuery;
 use App\Application\OpenPublicPage\OpenPublicPage;
 use App\Application\ShowPublicAdventures\Data\PublicAdventuresQuery;
 use App\Application\ShowPublicAdventures\ShowPublicAdventures;
+use App\Application\ShowPublicLakePages\Data\PublicLakePagesQuery;
+use App\Application\ShowPublicLakePages\ShowPublicLakePages;
+use App\Application\ShowPublicLakes\Data\PublicLakesQuery;
+use App\Application\ShowPublicLakes\ShowPublicLakes;
 use App\Application\ShowPublicPlans\Data\PublicPlansQuery;
 use App\Application\ShowPublicPlans\ShowPublicPlans;
+use App\Domain\AdventureKind;
 use App\Domain\NoSuchPage;
 use App\Domain\Plan\PublicPlan;
+use App\Domain\PublicLakeList;
 use App\Domain\PublicPage;
 use App\Domain\Site;
 use RuntimeException;
@@ -26,7 +32,7 @@ use function Safe\json_decode;
 
 /**
  * The public GraphQL subgraph (`schema/public.graphql`). Its answers are the copies as they were made
- * (`SiteTripCopy`, `SiteTrailCopy`), with their address and those of their pictures.
+ * (`SiteTripCopy`, `SiteTrailCopy`, `SiteLakeCopy`, `SiteLakesCopy`), with their address and those of their pictures.
  */
 final class PublicSubgraph
 {
@@ -43,8 +49,14 @@ final class PublicSubgraph
             resolvers: [
                 'Query.publicAdventures' => fn (): array => $this->adventures(),
                 'Query.publicAddress' => fn (mixed $root, array $args): ?array => $this->address(self::slug($args)),
-                'Query.publicTrip' => fn (mixed $root, array $args): ?array => $this->page(self::slug($args), false),
-                'Query.publicTrail' => fn (mixed $root, array $args): ?array => $this->page(self::slug($args), true),
+                'Query.publicTrip' => fn (mixed $root, array $args): ?array
+                    => $this->page(self::slug($args), AdventureKind::Trip),
+                'Query.publicTrail' => fn (mixed $root, array $args): ?array
+                    => $this->page(self::slug($args), AdventureKind::Trail),
+                'Query.publicLakes' => fn (): ?array => $this->lakes(),
+                'Query.publicLakePages' => fn (): array => $this->lakePages(),
+                'Query.publicLakePage' => fn (mixed $root, array $args): ?array
+                    => $this->page(self::slug($args), AdventureKind::Lake),
                 'Query.publicPlans' => fn (): array => $this->plans(),
                 'PublicPicture.small' => fn (mixed $picture): string => $this->site->smallPicture(self::name($picture)),
                 'PublicPicture.large' => fn (mixed $picture): ?string
@@ -81,18 +93,62 @@ final class PublicSubgraph
     }
 
     /** @return ?array<mixed> */
-    private function page(string $slug, bool $isTrail): ?array
+    private function page(string $slug, AdventureKind $kind): ?array
     {
-        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, $isTrail));
+        $page = $this->pipelines->run(OpenPublicPage::class, new PublicPageQuery($slug, $kind));
 
         return match (true) {
             $page instanceof BrokenPipe => throw self::failure($page),
             $page instanceof NoSuchPage => null,
-            default => [
-                ...self::read($page),
-                'preview' => $page->preview === null ? null : $this->site->preview($page->preview),
-            ],
+            default => $this->withPreview($page),
         };
+    }
+
+    /** @return ?array<mixed> */
+    private function lakes(): ?array
+    {
+        $list = $this->pipelines->run(ShowPublicLakes::class, new PublicLakesQuery());
+
+        return match (true) {
+            $list instanceof BrokenPipe => throw self::failure($list),
+            $list instanceof NoSuchPage => null,
+            default => self::withPages($list),
+        };
+    }
+
+    /** @return list<array<mixed>> */
+    private function lakePages(): array
+    {
+        $shown = $this->pipelines->run(ShowPublicLakePages::class, new PublicLakePagesQuery());
+
+        return $shown instanceof BrokenPipe
+            ? throw self::failure($shown)
+            : array_map($this->withPreview(...), $shown->pages);
+    }
+
+    /** @return array<mixed> */
+    private function withPreview(PublicPage $page): array
+    {
+        return [
+            ...self::read($page),
+            'preview' => $page->preview === null ? null : $this->site->preview($page->preview),
+        ];
+    }
+
+    /** @return array<mixed> each lake with where its page is, in place of its id */
+    private static function withPages(PublicLakeList $list): array
+    {
+        $fields = json_decode($list->json, true);
+        $fields = is_array($fields) ? $fields : [];
+        $lakes = [];
+        foreach (is_array($fields['lakes'] ?? null) ? $fields['lakes'] : [] as $lake) {
+            $lake = is_array($lake) ? $lake : [];
+            $page = is_string($lake['id'] ?? null) ? $list->pages[$lake['id']] ?? null : null;
+            unset($lake['id']);
+            $lakes[] = [...$lake, 'pageSlug' => $page?->asString()];
+        }
+
+        return [...$fields, 'lakes' => $lakes];
     }
 
     /** @return list<array<string, mixed>> */

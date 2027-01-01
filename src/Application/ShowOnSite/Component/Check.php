@@ -9,7 +9,9 @@ use App\Application\ShowOnSite\Data\AdventureToShow;
 use App\Application\ShowOnSite\Data\Checked;
 use App\Application\ShowOnSite\Data\NamedSource;
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\InvalidValue;
+use App\Domain\Lake;
 use App\Domain\NoSuchAdventure;
 use App\Domain\Site;
 use App\Domain\SitePages;
@@ -38,12 +40,18 @@ final readonly class Check
         if ($adventure instanceof NoSuchAdventure) {
             return $adventure;
         }
+        if ($adventure instanceof Lake && !$adventure->hasPage) {
+            return KeepPage::noPage();
+        }
         $slug = $command->slug === null ? null : Slug::from($command->slug);
         if ($slug instanceof InvalidValue) {
             return $slug;
         }
         $id = AdventureId::of($adventure);
-        $source = $id->isTrail ? $this->sourceOf($id, $command->source) : null;
+        $source = match ($id->kind) {
+            AdventureKind::Trail => $this->sourceOf($id, $command->source),
+            AdventureKind::Trip, AdventureKind::Lake => null,
+        };
         if ($source instanceof InvalidValue) {
             return $source;
         }
@@ -51,12 +59,14 @@ final readonly class Check
         // of a trail its way is there also while nothing was done of it, and what is on the site stays on
         $first = $page === null && $adventure instanceof Trip ? $adventure->period->first() : null;
         if ($first?->isLongOver($adventure->zone, $this->clock->now()) === false) {
-            return PutOn::nothing();
+            return PutOn::nothing($id->kind);
         }
+        // what is written about a lake and its laps is written for visitors
+        $withNotes = $command->withNotes || $adventure instanceof Lake;
 
         return $slug === null || $this->pages->isFree($slug, $id)
-            ? new Checked($id, $slug, $command->withNotes, $source, $command->photos ?? [], $page)
-            : PutOn::taken();
+            ? new Checked($id, $slug, $withNotes, $source, $command->photos ?? [], $page)
+            : KeepPage::taken();
     }
 
     private function sourceOf(AdventureId $trail, ?NamedSource $named): TrailSource|InvalidValue

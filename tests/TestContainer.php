@@ -7,6 +7,7 @@ namespace App\Tests;
 use App\Domain\Activities;
 use App\Domain\Clips;
 use App\Domain\Files;
+use App\Domain\Lakes;
 use App\Domain\Photos;
 use App\Domain\Plan\TripPlans;
 use App\Domain\PreviewMaker;
@@ -16,18 +17,21 @@ use App\Domain\Recordings;
 use App\Domain\Renewals;
 use App\Domain\Shares;
 use App\Domain\Site;
+use App\Domain\SiteLakes;
 use App\Domain\SitePages;
 use App\Domain\Trails;
 use App\Domain\Trips;
 use App\Infrastructure\InMemory\InMemoryActivities;
 use App\Infrastructure\InMemory\InMemoryClips;
 use App\Infrastructure\InMemory\InMemoryFiles;
+use App\Infrastructure\InMemory\InMemoryLakes;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Infrastructure\InMemory\InMemoryPreviewMaker;
 use App\Infrastructure\InMemory\InMemoryRecordings;
 use App\Infrastructure\InMemory\InMemoryRenewals;
 use App\Infrastructure\InMemory\InMemoryShares;
 use App\Infrastructure\InMemory\InMemorySite;
+use App\Infrastructure\InMemory\InMemorySiteLakes;
 use App\Infrastructure\InMemory\InMemoryTrails;
 use App\Infrastructure\InMemory\InMemoryTrips;
 use App\Tests\Support\TestClock;
@@ -64,7 +68,8 @@ final class TestContainer
         $activities = new InMemoryActivities();
         $photos = new InMemoryPhotos();
         $shares = new InMemoryShares();
-        $site = new InMemorySite();
+        $siteLakes = new InMemorySiteLakes();
+        $site = new InMemorySite($siteLakes);
         $trips = new InMemoryTrips($shares, $site);
         $files = new InMemoryFiles();
         $clips = new InMemoryClips();
@@ -74,6 +79,9 @@ final class TestContainer
             Trips::class => $trips,
             TripPlans::class => $trips,
             Trails::class => new InMemoryTrails($site),
+            Lakes::class => new InMemoryLakes($site),
+            SiteLakes::class => $siteLakes,
+            InMemorySiteLakes::class => $siteLakes,
             Shares::class => $shares,
             SitePages::class => $site,
             PublicPages::class => $site,

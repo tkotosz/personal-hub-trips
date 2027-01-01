@@ -31,26 +31,41 @@ when a release needs a new setting, container or event label, which then changes
   `src/Presentation/Http/Shared/` and `Site/` are routed from outside, by their exact paths (personal-hub's
   `services/trips.yaml` and `services/site.yaml`).
 - **What visitors of the owner's site get** is named the same way in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`,
-  and again in `SiteCopiesTest`. `PostgresPublicPages` reads only `site_pages`, `site_slugs`, `site_pictures`,
-  `site_previews` and `site_plans` (a test drops the other tables). Whatever a copy says comes from the days and activities that are
-  `isLongOver()`: a number taken from anything else tells where the owner is now. An end that is not known (`Activity::$endedAt`
-  is null) is never taken for an early one. A photo's place comes from
-  `SiteSource::placeOf()`: it may be a point on the way of an activity that was taken away.
+  for lakes in `SiteLakeCopy`, `SiteLakesCopy` and `SiteLakeParts`, and again in `SiteCopiesTest`. `PostgresPublicPages`
+  reads only `site_pages`, `site_slugs`, `site_pictures`, `site_previews`, `site_plans` and `site_lakes` (a test drops the
+  other tables). Whatever a copy says comes from the days and activities that are `isLongOver()`: a number taken from
+  anything else tells where the owner is now. An end that is not known (`Activity::$endedAt` is null) is never taken for an
+  early one. Clock times, and how far along the way a photo was taken, are only in the copy of a trip of one day
+  (`Trip::isOneDay()`, never "one day in the copy": a longer trip under way has one too); that of a longer one has no such
+  key. A photo's place comes from `SiteSource::placeOf()`: it may be a point on the way of an activity that was taken away.
 - **No trail is on the site without the one who made it named** (`TrailSource`): `showOnSite` refuses it, the table too, and
   `SiteTrailCopy` makes no copy of one. It is kept with the page, also while that is off the site.
-- **What the owner takes away is gone from the site within that change**, without asking a service: `FindTrip::change()`
-  and `FindTrail::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip or a trail through these two, and
-  let a use case that takes something away ask no other service first (`ShowOnSite`: `KeepSettings`, and only then the services).
+- **What the owner takes away is gone from the site within that change**, without asking a service: `FindTrip::change()`,
+  `FindTrail::change()` and `FindLake::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip, a trail or a
+  lake through these, and let a use case that takes something away ask no other service first (`ShowOnSite`:
+  `KeepSettings`, and only then the services).
+- **Visitors see a lap only when each of its rides `isLongOver()` and none `isOffSite`** (`SiteLakeParts::seen()`), and every
+  number of a lake is made of those laps. A change of a lake or its laps calls `SiteCopies::follow()` within it, a new lake too,
+  and a removal `SiteCopies::followRemoval()`: the page and the list are both made anew.
+- **Who puts something on the site waits for a change of it, also while it is off** (`SitePages::rebuild()` locks the row either
+  way): else a copy made before the change would be kept after it, and show what was taken away.
+- **A lake gets its page under the lake's lock** (`KeepPage`): one whose `hasPage` goes meanwhile gets none.
+- **When only the photos don't answer, a lake's page still follows its rides** (`FollowRides`, `SitePages::rebuildWith()`).
+- **The list of the lakes has no state** (`SiteLakes`): whoever writes it asks the services first, then locks its row, and only
+  then reads the lakes (`$make`). Read none of them before the lock: what was taken away in between would come back.
+- **A lake's page has no card and no position** (SQL `NULL`): every list of adventures, of a release from before too, leaves out
+  what has none. `PublicSubgraph` takes the id of each lake out of the list (`PublicLakeList`) before it answers.
 - **Only photos the owner saw become chosen**: the app says which (`showOnSite`, `photos`). What is stored as a suggestion is
   not what they saw: the worker and every change of a trip may suggest others. And only once it is on the site (`PutOn`): a
   user error means that nothing changed.
 - **The previews come after the copies.** A copy names its cover (`PublicCopy::cover()`), and the stores of the pages keep
   `site_previews` in step with it: one of another cover, or of another file, is gone with that. The worker makes the
-  missing ones (`MakePreview`) only in a round without a copy to make; no failure of theirs breaks a round.
+  missing ones (`MakePreview`) only in a round without a copy or a list of the lakes to make; no failure of theirs breaks a round.
 - **A clip is streamed, never read as a string** (`Clips`, not `Files`), and no answer to a player is longer than
   `ClipAnswer::PART`: it has to fit into the connection's buffers, or a few paused players stop the whole service.
-- Every change of a trip moves the state of its share on, and that of a trip or a trail the state of its page on the site
-  (`SiteState`, called by `PostgresTrips` and `PostgresTrails`). A copy counts only for the state it was made of.
+- Every change of a trip moves the state of its share on, and that of a trip, a trail or a lake the state of its page on the
+  site (`SiteState`, called by `PostgresTrips`, `PostgresTrails` and `PostgresLakes`). A copy counts only for the state it was
+  made of.
 - The service publishes and consumes no events: no outbox, no broker connection, no event labels. A
   change that needs events takes them from the service template on purpose.
 - **It keeps only what the owner decided.** What an activity or a photo is comes from its service each time; only the
@@ -58,8 +73,9 @@ when a release needs a new setting, container or event label, which then changes
   `PostgresRecordings::FORMAT` up: a migration can't do it, as the older release still writes after it.
 - **The cover and the main photo of a day or an outing are separate choices**: none stands in for the other, in no read model
   and no copy. `mainPhotoId` is null where the owner chose none; which one is large then, the pages decide.
-- A trip is changed only through `Trips::change()`, a trail through `Trails::change()`: it locks it, reads it and keeps the
-  change. Never read one, change it and put it back: the app sends several changes at once.
+- A trip is changed only through `Trips::change()`, a trail through `Trails::change()`, a lake with its laps through
+  `Lakes::change()`: it locks it, reads it and keeps the change. Never read one, change it and put it back: the app sends
+  several changes at once.
 - **A plan is changed only through `TripPlans::changePlan()`**, under the lock of its trip; use cases go through
   `FindPlan`. New files and what is read from the hub come before the lock: `FindPlan::changeAsGiven()` reads what was
   given once to find every mistake, puts the files into the hub, and reads it again under the lock. It may still be
@@ -76,8 +92,30 @@ when a release needs a new setting, container or event label, which then changes
 - What a year shows comes from `StoredPlan::trips()`, two questions to the database. No activity or photo is asked for it.
 - **How far a trail is, is measured each time** (`Corridor`, `TrailProgress`), never kept or declared. The points of a
   trail are counted from its start through all of its stages (`TrailLine::points()`); those of a stage from 0.
+- **A lap around a lake is kept as what was decided about it** (`Lap`): which rides it is made of, and what the owner said.
+  How far, how long and where it went is asked each time. `DrawnLake` makes laps, sums, the fastest one and the way to draw in
+  one place, from the activities it is given: for the owner all of them, for visitors only those they may see.
+- **A lap that was a part of a ride is never taken for all of it** (`Lap::$isPart`, `FoundLap::$isLostPart`): the whole way
+  leads to a door. With another outline or length it may not be found again; then it is not for visitors. The same for where
+  its photos were taken (`SiteLakeCopy::placeOf()`).
+- **The rule for a lap is `LapFinder` with `Shore`**, and looks for the stretch of a ride that closes, as a lake is often
+  ridden around on the way to somewhere else. Its limits and the order in which parts of a ride are tried were found on real
+  routes, which are not in this repository: another order finds other parts. Don't change one without trying it on real ones.
+  Each ride is read once for where it went (`LineBox`), and compared point by point only with the lakes it may be near.
+- **A new lap is kept in `TakeLaps`**, called by whoever has all activities anyway (`ShowLakes`, `SaveLake`). It is looked for
+  outside the lake's lock and kept under it, and only if the lake still has the loop it was looked for with and none of its
+  rides is in a lap by now: the page and the worker ask at the same moment. What the owner said about a lap is never
+  touched by it. Another outline or length takes away only the laps nothing was said about. A lap that lost a ride holds
+  none of its others back (`Lake::withoutLapsThatLostARide()`), and goes only for a lap that has one of them (`withNewLap()`).
+- **What is on the site is of one of three kinds** (`AdventureKind`). Tell them apart with a `match` without a `default`: a
+  lake taken for a trip empties its page.
 - The platform's services are asked only through `Activities` and `Photos`. One that does not answer as expected is a
   `SourceUnavailable`, and nothing is shown or changed; only missing recordings leave a trip without its heights.
+- **A page asks for all it needs before it waits.** What `Photos` is asked comes as an `Asked`: the question is on its way,
+  `answer()` waits for it. That works as all services are asked with one HTTP client (`config/services.php`). Never ask in
+  a loop over days, outings or photos. `ManyPhotosTest` counts the questions for 600 photos.
+- **A photo has no picture with it**, only where it is (`thumbnailPath`). The pictures themselves take seconds
+  (`Photos::thumbnails()`): only copies for others read them (`ReadThumbnails`), and a query that selects `thumbnail`.
 - Ids that go into a query as text are `HubId`s, which hold no quotes.
 - **This repository is public:** tests, examples, commit messages and pull requests use invented trips, trails, places
   and dates. No log line says where a trip went, and no exception, as those are logged: `HubFiles::put()` leaves out the
@@ -150,7 +188,7 @@ extension is missing: harmless here):
   their file and line, the errors each stage gives, what answers them, and `⚡` on a stage that may
   throw. `turnout map <text>` shows only the routes and commands whose name, path or class holds
   the text; `--no-files` leaves the files out. Each GraphQL endpoint is one route: the use cases its
-  resolvers run are in `AdminSubgraph`, `PlanResolvers` and `PublicSubgraph` (`src/Presentation/Http/GraphQL/`).
+  resolvers run are in `AdminSubgraph`, `LakeResolvers`, `PlanResolvers` and `PublicSubgraph` (`src/Presentation/Http/GraphQL/`).
 - `vendor/bin/turnout runs`: the runs kept in `var/traces/`, newest first, one line each: when,
   the label, the outcome (a value, which error, or broken) and the stage that broke. `--failed`
   shows the failed runs only.

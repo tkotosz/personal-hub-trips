@@ -16,12 +16,14 @@ final readonly class SiteSource
      * @param array<string, Photo> $photos by id, each with where it belongs on a map as its position
      * @param array<string, HubId> $placedBy the activity whose recording says where, by the photo's id; none for one
      *     that says so itself
+     * @param array<string, OnWay> $onWay where along the way it was taken, by the photo's id; on a trip of one day
      */
     public function __construct(
         public array $activities,
         public array $heights,
         public array $photos,
         public array $placedBy = [],
+        public array $onWay = [],
     ) {
     }
 
@@ -39,9 +41,15 @@ final readonly class SiteSource
             : null;
     }
 
+    /** @param list<Activity> $activities the first one first */
+    public function withActivities(array $activities): self
+    {
+        return new self($activities, $this->heights, $this->photos, $this->placedBy, $this->onWay);
+    }
+
     /** @param array<string, Photo> $photos */
     public function with(array $photos): self
     {
-        return new self($this->activities, $this->heights, $photos, $this->placedBy);
+        return new self($this->activities, $this->heights, $photos, $this->placedBy, $this->onWay);
     }
 }

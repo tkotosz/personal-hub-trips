@@ -46,7 +46,7 @@ final readonly class MetricsEndpoint
             '# HELP trips_shared Trips everyone with the address can see.',
             '# TYPE trips_shared gauge',
             'trips_shared ' . $this->count('SELECT COUNT(*) FROM trip_shares'),
-            '# HELP trips_on_site Trips and trails on the owner\'s site.',
+            '# HELP trips_on_site Trips, trails and pages of lakes on the owner\'s site.',
             '# TYPE trips_on_site gauge',
             'trips_on_site ' . $this->count('SELECT COUNT(*) FROM site_pages WHERE is_on = 1'),
             '# HELP trips_recordings Activities whose recordings were read and kept.',

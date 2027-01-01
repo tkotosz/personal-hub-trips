@@ -5,6 +5,8 @@ enum PublicAdventureKind {
   TRIP
   TRAIL_ON_FOOT
   TRAIL_BY_BIKE
+  "A lake ridden around again and again: publicLakePage. Only publicAddress says it, publicAdventures never has one."
+  LAKE
 }
 
 enum PublicAdventureState {
@@ -58,6 +60,11 @@ type PublicAdventure {
   ahead: [String!]! @listSize(assumedSize: 60)
   "Null for a trip."
   trail: PublicTrailProgress
+  """
+  Of a trip of one day: meters above sea level at 100 places the same distance apart, from its start to its end. Null for
+  all others, and where they are not known.
+  """
+  heights: [Int!]
 }
 
 "How far a trail is, in short."
@@ -105,13 +112,17 @@ type PublicTrip {
   from: String!
   "Null while it goes on: then only days that are over are here."
   to: String
+  "Of a trip of one day: the one its times are in, such as Europe/London. Null for a longer one, which tells no times."
+  timeZone: String
   cover: PublicPhoto
   "A picture of its cover for link previews: a JPEG of 1200 × 630, below 300 KB. Null while there is no cover, or it is not made yet."
   preview: String
   distanceMeters: Float!
-  "Elapsed time of its activities."
+  "How long its activities took, without their pauses."
   durationSeconds: Int!
   elevationGainMeters: Float!
+  "How far down it went. Null where it is not known."
+  elevationLossMeters: Float
   newTownCount: Int!
   newSummitCount: Int!
   days: [PublicTripDay!]! @listSize(assumedSize: 20)
@@ -128,6 +139,8 @@ type PublicTripDay {
   distanceMeters: Float!
   durationSeconds: Int!
   elevationGainMeters: Float!
+  "How far down it went. Null where it is not known."
+  elevationLossMeters: Float
   activities: [PublicActivity!]! @listSize(assumedSize: 4)
   weather: PublicWeather
   towns: [PublicTown!]! @listSize(assumedSize: 10)
@@ -141,11 +154,16 @@ type PublicTripDay {
 type PublicActivity {
   sport: String!
   name: String!
+  "On a trip of one day, to the minute, such as 2026-05-01T07:15Z. Null on a longer one."
+  startedAt: String
+  "When it ended, with all pauses. On a trip of one day, to the minute. Null on a longer one, and where it is not known."
+  endedAt: String
   distanceMeters: Float!
+  "How long it took, without its pauses."
   durationSeconds: Int!
   "Lines in Google's encoded polyline format (5 decimals, latitude first)."
   route: [String!]!
-  "Meters above sea level at 100 places, the same distance apart. Empty when they are not known."
+  "Meters above sea level at places the same distance apart: 496 of them on a trip of one day, else 100. Empty when they are not known."
   heights: [Int!]!
 }
 
@@ -201,6 +219,10 @@ type PublicPhoto {
   isVideo: Boolean!
   "Whether a video can be played: an MP4 at the address of its picture, with /clip in place of /small. False until it is made, and for a photo."
   hasClip: Boolean!
+  "On a trip of one day, to the minute. Null on a longer one and on a trail."
+  takenAt: String
+  "On a trip of one day: how far along that day's way it was taken, in meters. Null where nobody knows, on a longer trip and on a trail."
+  alongMeters: Float
   caption: String
   position: PublicPosition
   picture: PublicPicture!
@@ -304,6 +326,81 @@ type PublicPlan {
   distanceMeters: Float!
 }
 
+"The lakes worth riding around. Outlines are from OpenStreetMap (ODbL): whoever shows them names '© OpenStreetMap contributors'."
+type PublicLakes {
+  title: String!
+  text: String
+  "The longest loop first."
+  lakes: [PublicLake!]! @listSize(assumedSize: 20)
+}
+
+type PublicLake {
+  name: String!
+  loopMeters: Float!
+  "Closed lines in Google's encoded polyline format (5 decimals, latitude first)."
+  outline: [String!]! @listSize(assumedSize: 5)
+  "A lap once there is one, else a way suggested."
+  way: [String!]! @listSize(assumedSize: 10)
+  sums: PublicLapSums!
+  "Its own page is at /adventures/<pageSlug>. Null when it has none on the site, or nothing to show there."
+  pageSlug: String
+}
+
+"All its laps together."
+type PublicLapSums {
+  "0: still to ride."
+  count: Int!
+  distanceMeters: Float!
+  durationSeconds: Int!
+  "Null when none was ridden in one day as a ride of its own."
+  fastestSeconds: Int
+  "Of the fastest one; when there is none, of the last one. Null when that is not known, or nothing was ridden."
+  elevationGainMeters: Float
+  "The days of the first one, such as 2026-05-01."
+  firstFrom: String
+  firstTo: String
+  "The last day of the last one."
+  lastTo: String
+  "How long the last ride was, when every lap was a part of a longer ride. Else null."
+  rideMeters: Float
+}
+
+"One lake with its laps: its card and its page."
+type PublicLakePage {
+  slug: String!
+  "Such as Around Mirror Lake."
+  name: String!
+  text: String
+  loopMeters: Float!
+  outline: [String!]! @listSize(assumedSize: 5)
+  way: [String!]! @listSize(assumedSize: 10)
+  sums: PublicLapSums!
+  cover: PublicPhoto
+  "As PublicTrip.preview."
+  preview: String
+  "The first one first."
+  laps: [PublicLap!]! @listSize(assumedSize: 40)
+}
+
+type PublicLap {
+  name: String!
+  from: String!
+  to: String!
+  "Days it was ridden on."
+  dayCount: Int!
+  distanceMeters: Float!
+  "Of a part of a longer ride only about: its share of the ride."
+  durationSeconds: Int!
+  elevationGainMeters: Float
+  "How long the whole ride was, when the lap was a part of it. Else null."
+  rideMeters: Float
+  isFastest: Boolean!
+  "Why it does not count as the fastest."
+  notFastestBecause: String
+  route: [String!]! @listSize(assumedSize: 20)
+  photos: [PublicPhoto!]! @listSize(assumedSize: 10)
+}
+
 type Query {
   "Those the owner put on their site: under way first, then the latest first."
   publicAdventures: [PublicAdventure!]! @listSize(assumedSize: 30)
@@ -313,4 +410,9 @@ type Query {
   publicTrail(slug: String!): PublicTrail
   "Trips that are planned and have not begun, the next one first."
   publicPlans: [PublicPlan!]! @listSize(assumedSize: 10)
+  "Null while the owner does not show them."
+  publicLakes: PublicLakes
+  "Those on the site, for their cards."
+  publicLakePages: [PublicLakePage!]! @listSize(assumedSize: 3)
+  publicLakePage(slug: String!): PublicLakePage
 }

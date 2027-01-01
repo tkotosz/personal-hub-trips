@@ -12,17 +12,19 @@ use RuntimeException;
  * @phpstan-import-type Route from PlanRoute
  * @phpstan-import-type Version from PlanVersion
  * @phpstan-import-type Night from PlanVersion
+ * @phpstan-import-type Drive from PlanDrive
  * @phpstan-type OtherWay array{name: string, when: ?string, minutes: ?int, route: Route}
  * @phpstan-type Leg array{minutes: int, rideMeters: ?int, to: ?string, ferry: ?string, everyMinutes: ?int,
  *     departures: list<int>}
  * @phpstan-type Backup array{title: string, text: ?string, note: ?string, tooLate: ?string, legs: list<Leg>,
  *     steps: list<array{what: string, note: ?string, length: ?string}>}
  * @phpstan-type Sight array{name: string, where: ?string, text: ?string, url: ?string, latitude: ?float,
- *     longitude: ?float, credit: ?string, picture: ?string}
+ *     longitude: ?float, alongMeters: ?int, offMeters: ?int, credit: ?string, picture: ?string}
  * @phpstan-type Fields array{kind: string, title: ?string, brief: ?string, lead: ?string, label: ?string,
  *     timeZone: ?string, route: ?Route, versions: list<Version>, chosen: int, timesNote: ?string, night: ?Night,
- *     notes: list<array{what: string, note: ?string}>, open: list<string>, otherWays: list<OtherWay>,
- *     backup: ?Backup, sights: list<Sight>}
+ *     notes: list<array{what: string, note: ?string}>, warnings: list<array{what: string, note: ?string}>,
+ *     drives: list<Drive>, links: list<array{name: string, url: string, note: ?string}>, open: list<string>,
+ *     otherWays: list<OtherWay>, backup: ?Backup, sights: list<Sight>}
  */
 final readonly class PlanDay
 {
@@ -191,6 +193,13 @@ final readonly class PlanDay
             'timesNote' => $given->text('timesNote'),
             'night' => $given->one('night', PlanVersion::night(...)),
             'notes' => $given->each('notes', self::note(...)),
+            'warnings' => $given->each('warnings', self::note(...)),
+            'drives' => $given->each('drives', PlanDrive::read(...), PlanDrive::MOST),
+            'links' => $given->each('links', static fn (Given $link): array => [
+                'name' => $link->lineOf('name'),
+                'url' => $link->url('url') ?? $link->missing('url', ''),
+                'note' => $link->text('note'),
+            ]),
             'open' => $given->texts('open'),
             'otherWays' => $otherWays,
             'backup' => $given->one('backup', self::backup(...)),
@@ -272,6 +281,8 @@ final readonly class PlanDay
             'url' => $given->url('url'),
             'latitude' => $given->amount('latitude', -90, 90),
             'longitude' => $given->amount('longitude', -180, 180),
+            'alongMeters' => $given->number('alongMeters', 0, PlanRoute::LONGEST_METERS),
+            'offMeters' => $given->number('offMeters', 0, PlanRoute::FARTHEST_OFF_METERS),
             'credit' => $given->text('credit'),
             'picture' => $picture($given),
         ];

@@ -17,4 +17,12 @@ final readonly class TrailPhoto
         public ?int $point,
     ) {
     }
+
+    /** @param array<string, string> $thumbnails by the photo's id */
+    public function withThumbnail(array $thumbnails): self
+    {
+        return clone($this, [
+            'photo' => $this->photo->withThumbnail($thumbnails[$this->photo->id->asString()] ?? null),
+        ]);
+    }
 }

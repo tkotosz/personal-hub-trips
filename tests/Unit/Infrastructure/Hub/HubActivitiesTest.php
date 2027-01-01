@@ -123,8 +123,14 @@ final class HubActivitiesTest extends TestCase
             'elevationGainMeters' => 20,
         ];
         $service = new FakeService(['activityOverview' => [
-            ['id' => 'a2', ...$ride, 'route' => ['_p~iF~ps|U_ulLnnqC']],
-            ['id' => 'a1', ...$ride, 'route' => null],
+            [
+                'id' => 'a2',
+                ...$ride,
+                'endedAt' => '2026-05-02T09:30:00.000Z',
+                'route' => ['_p~iF~ps|U_ulLnnqC'],
+                'isOffSite' => true,
+            ],
+            ['id' => 'a1', ...$ride, 'endedAt' => null, 'route' => null, 'isOffSite' => false],
         ]]);
         $explore = new FakeService();
 
@@ -134,6 +140,9 @@ final class HubActivitiesTest extends TestCase
         self::assertSame(['a1', 'a2'], [$all[0]->id->asString(), $all[1]->id->asString()]);
         self::assertSame([[], ['_p~iF~ps|U_ulLnnqC']], [$all[0]->route, $all[1]->route]);
         self::assertSame(20.0, $all[1]->elevationGainMeters);
+        self::assertNull($all[0]->endedAt, 'its file was not read yet');
+        self::assertEquals(new DateTimeImmutable('2026-05-02T09:30:00Z'), $all[1]->endedAt);
+        self::assertSame([false, true], [$all[0]->isOffSite, $all[1]->isOffSite]);
         self::assertSame(0, $explore->timesAsked());
     }
 
@@ -213,7 +222,7 @@ final class HubActivitiesTest extends TestCase
         $recordings = new HubActivities($service->subgraph(), new FakeService()->subgraph())->recordings($ids);
 
         self::assertCount(2, $recordings['a1']->places ?? []);
-        self::assertSame(200, $recordings['a1']->heights[99] ?? null);
+        self::assertSame(200, $recordings['a1']->heights[495] ?? null);
         self::assertEquals(Recording::of([]), $recordings['a2'] ?? null, 'it was written in by hand');
         self::assertSame(['id' => 'a1'], $service->variables(0));
     }

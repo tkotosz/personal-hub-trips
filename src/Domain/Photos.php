@@ -8,24 +8,31 @@ namespace App\Domain;
 interface Photos
 {
     /**
-     * @return list<Photo> those taken then, the first one first, without their pictures
-     * @throws SourceUnavailable
+     * @return Asked<list<Photo>> those taken then, the first one first; whether they have pictures or clips is not said
      */
-    public function in(Span $span): array;
+    public function in(Span $span): Asked;
 
     /**
      * @param list<Span> $spans
-     * @return list<int> how many were taken in each
-     * @throws SourceUnavailable
+     * @return Asked<list<int>> how many were taken in each
      */
-    public function count(array $spans): array;
+    public function count(array $spans): Asked;
 
     /**
      * @param list<HubId> $ids
-     * @return array<string, Photo> by id, with their pictures; one that no longer exists is left out
+     * @return Asked<array<string, Photo>> by id, in the same order, each without its thumbnail itself
+     *     (`thumbnails()`); one that no longer exists is left out
+     */
+    public function of(array $ids): Asked;
+
+    /**
+     * The thumbnails themselves, for the copies others see. They are large: many of them take seconds.
+     *
+     * @param list<HubId> $ids
+     * @return array<string, string> WebP in Base64, by the photo's id; without those that have none
      * @throws SourceUnavailable
      */
-    public function of(array $ids): array;
+    public function thumbnails(array $ids): array;
 
     /**
      * Has the large pictures of some photos made, and the clips of the videos among them, for when they are looked

@@ -72,7 +72,8 @@ Feature: Sharing a trip
     Scenario: A photo of the page, one that was taken off, and any other
       Given the photo of "10:00" has a large picture
       When the owner shares the trip
-      Then guests see the photo of "10:00" large
+      Then guests see the photo of "10:00" small
+      And guests see the photo of "10:00" large
       And guests cannot have another picture
       When the owner chooses the photos of "11:00" for day 1
       And the shared trips are renewed

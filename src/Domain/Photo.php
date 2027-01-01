@@ -18,29 +18,25 @@ final readonly class Photo
         public ?int $height,
         /** The id of its large picture in the hub's files; null while there is none. */
         public ?string $largeFile = null,
-        /** WebP in Base64. */
+        /** WebP in Base64. Only on one that is copied for others (`ReadThumbnails`): a page does without. */
         public ?string $thumbnail = null,
         /** The id of the clip of a video in the hub's files; null while there is none, and for a photo. */
         public ?string $clipFile = null,
         /** Of a video: nobody has asked for its clip yet. */
         public bool $needsClip = false,
+        /** Where the owner's browser gets its small picture, on the admin host; null when there is none. */
+        public ?string $thumbnailPath = null,
     ) {
     }
 
     public function placedAt(?Position $place): self
     {
-        return new self(
-            $this->id,
-            $this->takenAt,
-            $this->isVideo,
-            $place,
-            $this->width,
-            $this->height,
-            $this->largeFile,
-            $this->thumbnail,
-            $this->clipFile,
-            $this->needsClip,
-        );
+        return clone($this, ['position' => $place]);
+    }
+
+    public function withThumbnail(?string $thumbnail): self
+    {
+        return clone($this, ['thumbnail' => $thumbnail]);
     }
 
     /**
@@ -68,5 +64,27 @@ final readonly class Photo
         );
 
         return $id === null ? null : HubId::fromTrusted((string) $id);
+    }
+
+    /**
+     * Where along the way of an activity it was taken. Of two that know it, the one it was taken during: a walk begins
+     * where the ride before it ended.
+     *
+     * @param array<Recording> $recordings by the activity's id
+     */
+    public function onWay(array $recordings): ?OnWay
+    {
+        $nearest = null;
+        $least = PHP_INT_MAX;
+        foreach ($recordings as $id => $recording) {
+            $share = $recording->shareAt($this->takenAt, $this->position);
+            $seconds = $recording->secondsFrom($this->takenAt);
+            if ($share !== null && $seconds < $least) {
+                $least = $seconds;
+                $nearest = new OnWay(HubId::fromTrusted((string) $id), $share);
+            }
+        }
+
+        return $nearest;
     }
 }

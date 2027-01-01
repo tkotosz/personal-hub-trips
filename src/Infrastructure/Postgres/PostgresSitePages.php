@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Postgres;
 
 use App\Domain\AdventureId;
+use App\Domain\AdventureKind;
 use App\Domain\Cover;
 use App\Domain\Photo;
 use App\Domain\PublicCopy;
@@ -21,9 +22,9 @@ use RuntimeException;
 use function Safe\json_encode;
 
 /**
- * The owner's side of the tables `site_pages`, `site_slugs`, `site_pictures` and `site_sources`. `PostgresTrips` and
- * `PostgresTrails` move the state on with every change. Each copy also says which preview there has to be
- * (`site_previews`): `PostgresPreviews` has them made.
+ * The owner's side of the tables `site_pages`, `site_slugs`, `site_pictures` and `site_sources`. `PostgresTrips`,
+ * `PostgresTrails` and `PostgresLakes` move the state on with every change. Each copy also says which preview there has
+ * to be (`site_previews`): `PostgresPreviews` has them made.
  */
 final readonly class PostgresSitePages implements SitePages
 {
@@ -86,8 +87,9 @@ final readonly class PostgresSitePages implements SitePages
                 return false;
             }
             $this->database->run(
-                'INSERT INTO site_pages (adventure, trip, trail, is_on, slug, with_notes, published_at, picture_key,'
-                . ' source_name, source_url, state) VALUES (:id, :trip, :trail, 1, :slug, :with_notes, :published_at,'
+                'INSERT INTO site_pages (adventure, trip, trail, lake, is_on, slug, with_notes, published_at,'
+                . ' picture_key, source_name, source_url, state)'
+                . ' VALUES (:id, :trip, :trail, :lake, 1, :slug, :with_notes, :published_at,'
                 . ' :picture_key, :source_name, :source_url, 1)'
                 . ' ON CONFLICT (adventure) DO UPDATE SET is_on = 1, slug = EXCLUDED.slug,'
                 . ' with_notes = EXCLUDED.with_notes, published_at = EXCLUDED.published_at,'
@@ -96,8 +98,9 @@ final readonly class PostgresSitePages implements SitePages
                 . ' tried_at = NULL',
                 [
                     'id' => $id,
-                    'trip' => $page->adventure->isTrail ? null : $id,
-                    'trail' => $page->adventure->isTrail ? $id : null,
+                    'trip' => $page->adventure->kind === AdventureKind::Trip ? $id : null,
+                    'trail' => $page->adventure->kind === AdventureKind::Trail ? $id : null,
+                    'lake' => $page->adventure->kind === AdventureKind::Lake ? $id : null,
                     'slug' => $page->slug->asString(),
                     'with_notes' => (int) $page->withNotes,
                     'published_at' => Times::write($page->publishedAt),
@@ -173,30 +176,25 @@ final readonly class PostgresSitePages implements SitePages
             foreach ($pictures as $photo) {
                 $photos[$photo->id->asString()] = $photo;
             }
-            $this->database->run(
-                'INSERT INTO site_sources (adventure, source) VALUES (:id, :source)'
-                . ' ON CONFLICT (adventure) DO UPDATE SET source = EXCLUDED.source',
-                ['id' => $page->adventure->asString(), 'source' => StoredSource::write($source->with($photos))],
-            );
+            $this->write($page->adventure, $source->with($photos));
         });
     }
 
     public function rebuild(AdventureId $adventure, callable $make): void
     {
         $id = ['id' => $adventure->asString()];
-        // a copy that is put in place at the same time waits here until this change is kept, and is too old then
-        $page = $this->read('WHERE adventure = :id AND is_on = 1', $id, 'FOR UPDATE')[0] ?? null;
-        $row = $page === null
-            ? null
-            : $this->database->rows('SELECT source FROM site_sources WHERE adventure = :id', $id)[0] ?? null;
-        if ($page === null || $row === null) {
+        // whoever puts a copy in place at the same time waits here until this change is kept, and has one that is too
+        // old then; whoever puts the page on the site waits too, and reads what was changed
+        $this->lock($adventure);
+        $page = $this->read('WHERE adventure = :id AND is_on = 1', $id)[0] ?? null;
+        $source = $page === null ? null : $this->said($adventure);
+        if ($page === null || $source === null) {
             return;
         }
         $names = [];
         foreach ($this->database->rows('SELECT name FROM site_pictures WHERE adventure = :id', $id) as $picture) {
             $names[$picture->text('name')] = true;
         }
-        $source = StoredSource::read($row->text('source'));
         // one that was taken away since comes back when the photos are asked again
         $copy = $make($page, $source->with(array_filter(
             $source->photos,
@@ -210,11 +208,52 @@ final readonly class PostgresSitePages implements SitePages
         $this->onlyPreviewOf($page, $copy?->cover());
     }
 
+    public function rebuildWith(AdventureId $adventure, array $activities, callable $make): void
+    {
+        $this->database->atOnce(function () use ($adventure, $activities, $make): void {
+            $this->lock($adventure);
+            $source = $this->said($adventure);
+            if ($source !== null) {
+                $this->write($adventure, $source->withActivities($activities));
+                $this->rebuild($adventure, $make);
+            }
+        });
+    }
+
+    private function lock(AdventureId $adventure): void
+    {
+        $this->database->rows(
+            'SELECT adventure FROM site_pages WHERE adventure = :id FOR UPDATE',
+            ['id' => $adventure->asString()],
+        );
+    }
+
+    /** What the services said the last time; null while it is off the site, or has no copy yet. */
+    private function said(AdventureId $adventure): ?SiteSource
+    {
+        $row = $this->database->rows(
+            'SELECT source FROM site_sources WHERE adventure = :id',
+            ['id' => $adventure->asString()],
+        )[0] ?? null;
+
+        return $row === null ? null : StoredSource::read($row->text('source'));
+    }
+
+    private function write(AdventureId $adventure, SiteSource $source): void
+    {
+        $this->database->run(
+            'INSERT INTO site_sources (adventure, source) VALUES (:id, :source)'
+            . ' ON CONFLICT (adventure) DO UPDATE SET source = EXCLUDED.source',
+            ['id' => $adventure->asString(), 'source' => StoredSource::write($source)],
+        );
+    }
+
     /** @return array{card: ?string, content: ?string, position: ?string} */
     private static function copy(?PublicCopy $copy): array
     {
         return [
-            'card' => $copy === null ? null : json_encode($copy->card),
+            // SQL's NULL for a lake, never the text null: every card that is there is in the list of adventures
+            'card' => $copy?->card === null ? null : json_encode($copy->card),
             'content' => $copy === null ? null : json_encode($copy->content),
             'position' => $copy?->position,
         ];
@@ -254,14 +293,18 @@ final readonly class PostgresSitePages implements SitePages
      * @param array<string, string> $values
      * @return list<SitePage>
      */
-    private function read(string $which, array $values = [], string $lock = ''): array
+    private function read(string $which, array $values = []): array
     {
         return array_map(static function (Row $row): SitePage {
             $id = Uuid::fromTrusted($row->text('adventure'));
             $source = $row->textOrNull('source_name');
 
             return new SitePage(
-                $row->textOrNull('trail') === null ? AdventureId::trip($id) : AdventureId::trail($id),
+                match (true) {
+                    $row->textOrNull('trail') !== null => AdventureId::trail($id),
+                    $row->textOrNull('lake') !== null => AdventureId::lake($id),
+                    default => AdventureId::trip($id),
+                },
                 Slug::fromTrusted($row->text('slug')),
                 $row->numberOrNull('with_notes') === 1,
                 Times::read($row->text('published_at')) ?? throw new RuntimeException('A page has no time'),
@@ -270,8 +313,8 @@ final readonly class PostgresSitePages implements SitePages
                 $row->numberOrNull('state') ?? throw new RuntimeException('A page has no state'),
             );
         }, $this->database->rows(
-            'SELECT adventure, trail, slug, with_notes, picture_key, source_name, source_url, state, '
-            . Times::column('published_at') . " FROM site_pages $which $lock",
+            'SELECT adventure, trail, lake, slug, with_notes, picture_key, source_name, source_url, state, '
+            . Times::column('published_at') . " FROM site_pages $which",
             $values,
         ));
     }

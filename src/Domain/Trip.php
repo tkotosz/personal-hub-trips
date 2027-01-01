@@ -37,6 +37,12 @@ final readonly class Trip
         return $this->days[$day->asString()] ?? TripDay::untouched($day);
     }
 
+    /** Such a trip tells more: its times, and where along the way its photos were taken. */
+    public function isOneDay(): bool
+    {
+        return count($this->period->days) === 1;
+    }
+
     /** @return list<HubId> the photos on its page, the first day's first */
     public function photos(): array
     {

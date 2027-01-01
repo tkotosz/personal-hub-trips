@@ -11,7 +11,7 @@ use App\Domain\NoSuchAdventure;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The use case: a trip or a trail is gone from the owner's site, with its pictures. Its address stays kept for it. */
+/** The use case: a trip, a trail or the page of a lake is gone from the owner's site, with its pictures. Its address stays kept for it. */
 final readonly class TakeOffSite
 {
     /** @return Pipeline<AdventureToHide, AdventureId, NoSuchAdventure|BrokenPipe> */

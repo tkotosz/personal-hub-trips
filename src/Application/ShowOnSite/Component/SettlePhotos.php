@@ -7,6 +7,7 @@ namespace App\Application\ShowOnSite\Component;
 use App\Application\FindTrail;
 use App\Application\FindTrip;
 use App\Application\ShowOnSite\Data\Checked;
+use App\Domain\AdventureKind;
 use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
 use App\Domain\Trail;
@@ -29,9 +30,18 @@ final readonly class SettlePhotos
             return $checked;
         }
         $id = $checked->adventure->asString();
-        $settled = $checked->adventure->isTrail
-            ? $this->trails->change($id, static fn (Trail $trail): Trail => $trail->withPhotosSeen($checked->photos))
-            : $this->trips->change($id, static fn (Trip $trip): Trip => $trip->withPhotosSeen($checked->photos));
+        $settled = match ($checked->adventure->kind) {
+            AdventureKind::Trip => $this->trips->change(
+                $id,
+                static fn (Trip $trip): Trip => $trip->withPhotosSeen($checked->photos),
+            ),
+            AdventureKind::Trail => $this->trails->change(
+                $id,
+                static fn (Trail $trail): Trail => $trail->withPhotosSeen($checked->photos),
+            ),
+            // no photos are suggested for a lap
+            AdventureKind::Lake => null,
+        };
 
         return $settled instanceof NoSuchTrip || $settled instanceof NoSuchTrail ? $settled : $checked;
     }

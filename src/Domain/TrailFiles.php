@@ -6,10 +6,12 @@ namespace App\Domain;
 
 use App\Domain\Plan\DrawnWay;
 
-/** The files trails are made from: GPX, each track a stage, each waypoint a stamping point. */
+/** The files trails and lakes are made from: GPX. */
 interface TrailFiles
 {
     /**
+     * Each track is a stage, each waypoint a stamping point.
+     *
      * @return TrailLine|InvalidValue an error names the input's `fileId`
      * @throws SourceUnavailable
      */
@@ -29,4 +31,12 @@ interface TrailFiles
      * @param string $gpx what is in it
      */
     public function wayIn(string $gpx): DrawnWay|InvalidValue;
+
+    /**
+     * The water of a lake (tracks named `shore`) and the way suggested around it (tracks named `way`).
+     *
+     * @return DrawnWater|InvalidValue an error names the input's `fileId`
+     * @throws SourceUnavailable
+     */
+    public function lake(HubId $file): DrawnWater|InvalidValue;
 }

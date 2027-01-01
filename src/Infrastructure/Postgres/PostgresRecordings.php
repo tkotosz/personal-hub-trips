@@ -17,9 +17,9 @@ final readonly class PostgresRecordings implements Recordings
     /**
      * Part of each version kept. Another when what is kept of a recording changes: those of before are then read again,
      * also what an older release of this service kept while the new one was starting. 2: with when it ended, and never
-     * of a file that could not be read.
+     * of a file that could not be read. 3: with more heights, and how far along each place is.
      */
-    private const string FORMAT = '2';
+    private const string FORMAT = '3';
 
     public function __construct(private Database $database)
     {
@@ -69,11 +69,11 @@ final readonly class PostgresRecordings implements Recordings
         $places = [];
         foreach ($row->list('places') as $place) {
             $place = is_array($place) ? array_values($place) : [];
-            [$second, $latitude, $longitude] = [$place[0] ?? null, $place[1] ?? null, $place[2] ?? null];
-            if (!is_int($second) || !is_numeric($latitude) || !is_numeric($longitude)) {
+            [$second, $latitude, $longitude, $meters] = [...$place, null, null, null, null];
+            if (!is_int($second) || !is_numeric($latitude) || !is_numeric($longitude) || !is_int($meters)) {
                 throw new RuntimeException('A stored place of a recording is not one');
             }
-            $places[] = [$second, (float) $latitude, (float) $longitude];
+            $places[] = [$second, (float) $latitude, (float) $longitude, $meters];
         }
 
         return Recording::fromStore(

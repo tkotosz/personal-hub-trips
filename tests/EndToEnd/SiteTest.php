@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\EndToEnd;
 
+use App\Domain\HubId;
+use App\Domain\Lakes;
 use App\Domain\Photo;
 use App\Domain\Previews;
 use App\Domain\PublicPages;
 use App\Domain\Renewals;
 use App\Domain\Shares;
+use App\Domain\SiteLakes;
 use App\Domain\SitePages;
 use App\Domain\Trails;
 use App\Domain\Trips;
@@ -17,16 +20,20 @@ use App\Infrastructure\InMemory\InMemoryClips;
 use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Infrastructure\Json;
+use App\Infrastructure\Postgres\PostgresLakes;
 use App\Infrastructure\Postgres\PostgresPreviews;
 use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRenewals;
 use App\Infrastructure\Postgres\PostgresShares;
+use App\Infrastructure\Postgres\PostgresSiteLakes;
 use App\Infrastructure\Postgres\PostgresSitePages;
 use App\Infrastructure\Postgres\PostgresTrails;
 use App\Infrastructure\Postgres\PostgresTrips;
+use App\Tests\Support\InventedLap;
 use App\Tests\Support\InventedSite;
 use App\Tests\Support\InventedTrail;
 use App\Tests\Support\PostgresSchema;
+use App\Tests\Support\TestClock;
 use App\Tests\TestContainer;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +58,8 @@ final class SiteTest extends TestCase
             PDO::class => self::$schema->pdo,
             Trips::class => PostgresTrips::class,
             Trails::class => PostgresTrails::class,
+            Lakes::class => PostgresLakes::class,
+            SiteLakes::class => PostgresSiteLakes::class,
             Shares::class => PostgresShares::class,
             SitePages::class => PostgresSitePages::class,
             PublicPages::class => PostgresPublicPages::class,
@@ -119,10 +128,7 @@ final class SiteTest extends TestCase
         self::assertSame($other, $this->mainPhoto());
         self::assertFalse($this->hasPreview());
         // a round for the copy, one for the preview
-        foreach ([1, 2] as $round) {
-            $console = Console::standalone($this->kernel, 'trips', 'test');
-            self::assertSame(0, CommandLines::run($console, ['shares:renew', '--once'])->code, "round $round");
-        }
+        $this->renew(2);
         self::assertTrue($this->hasPreview());
         $preview = $this->get("/pictures/$one/preview");
         self::assertSame(['preview of large', 'image/jpeg'], [
@@ -176,6 +182,124 @@ final class SiteTest extends TestCase
 
         $this->admin("removeTrail(id: \"$id\") { removedId }");
         self::assertSame([], $this->visit('publicAdventures { slug }')->list('publicAdventures'));
+    }
+
+    /** From its file to the laps visitors see, all of it over HTTP: the hub finds them in the rides. */
+    public function testALake(): void
+    {
+        $container = $this->kernel->container();
+        $container->get(InMemoryFiles::class)->files['mirror.gpx'] = InventedLap::gpx();
+        $rides = $container->get(InMemoryActivities::class);
+        $around = 'around the lake';
+        $rides->activities = [
+            InventedLap::ride('r1', 'Spring lap', '2026-05-01T07:00:00Z', 40, 12.0, $around),
+            InventedLap::ride('r2', 'One half', '2026-06-01T07:00:00Z', 20, 6.0, 'halfway around the lake'),
+            InventedLap::ride('r3', 'The rest', '2026-06-02T07:00:00Z', 20, 6.0, 'around the other half'),
+            InventedLap::ride('r4', 'Fog lap', '2026-10-03T07:00:00Z', 35, 13.0, $around),
+            InventedLap::ride('r5', 'To the mill', '2026-10-10T07:00:00Z', 10, 3.0, 'along one side'),
+            InventedLap::ride('r6', 'Secret lap', '2026-11-01T07:00:00Z', 30, 12.0, $around, isOffSite: true),
+            InventedLap::ride('r7', 'Yesterday', '2026-12-15T07:00:00Z', 25, 12.0, $around),
+        ];
+        $photos = $container->get(InMemoryPhotos::class);
+        $photos->photos = ['fog' => new Photo(
+            HubId::fromTrusted('fog'),
+            new DateTimeImmutable('2026-10-03T07:10:00Z'),
+            false,
+            null,
+            400,
+            300,
+            'secret-file-0-0',
+            base64_encode('small fog'),
+        )];
+
+        $lake = $this->admin('saveLake(input: { name: "Mirror Lake", loopMeters: 11000, timeZone: "Europe/London",'
+            . ' fileId: "mirror.gpx", hasPage: true }) { lake { id siteSlug sums { count fastestSeconds }'
+            . ' laps { id name photoCount } } userErrors { code } }')->in('lake');
+        $id = $lake->text('id');
+        $laps = [];
+        foreach ($lake->list('laps') as $lap) {
+            $laps[$lap->text('name')] = $lap->text('id');
+        }
+        self::assertSame(['Spring lap', 'One half', 'Fog lap', 'Secret lap', 'Yesterday'], array_keys($laps));
+        self::assertSame(1500.0, $lake->in('sums')->number('fastestSeconds'));
+        self::assertSame('around-mirror-lake', $lake->text('siteSlug'));
+        $this->admin("changeLap(input: { lakeId: \"$id\", lapId: \"{$laps['One half']}\", title: \"In two days\" })"
+            . ' { userErrors { code } }');
+        $this->admin("chooseLapPhotos(input: { lakeId: \"$id\", lapId: \"{$laps['Fog lap']}\", photoIds: [\"fog\"] })"
+            . ' { userErrors { code } }');
+
+        self::assertFalse($this->visit('publicLakePage(slug: "around-mirror-lake") { name }')->has('publicLakePage'));
+        $put = $this->admin("showOnSite(input: { id: \"$id\" }) { site { url } userErrors { code } }");
+        self::assertSame('https://example.org/adventures/around-mirror-lake', $put->in('site')->text('url'));
+        self::assertSame(['Spring lap', 'In two days', 'Fog lap*'], $this->laps());
+        $picture = $this->visit('publicLakePage(slug: "around-mirror-lake") { laps { photos { id } } }')
+            ->in('publicLakePage')->list('laps')[2]->list('photos')[0]->text('id');
+        self::assertSame('small fog', (string) $this->get("/pictures/$picture/small")->getBody());
+        $list = $this->admin('saveLakeList(input: { title: "Lakes of Northland", isOnSite: true })'
+            . ' { lakes { title isOnSite lakes { name site { slug } } } userErrors { code } }')->in('lakes');
+        self::assertTrue($list->isTrue('isOnSite'));
+        self::assertFalse($this->visit('publicLakes { title }')->has('publicLakes'), 'its worker makes it');
+        $this->renew(2);
+        self::assertSame([['around-mirror-lake', 3]], $this->lakes());
+
+        // two days later the worker finds a new ride by itself
+        $rides->activities[] = InventedLap::ride('r8', 'Late lap', '2026-12-16T09:00:00Z', 50, 12.0, $around);
+        $container->get(TestClock::class)->set('2026-12-18T08:00:00Z');
+        // the copy is made again after the lap was added, then the list
+        $this->renew(3);
+        self::assertSame(['Spring lap', 'In two days', 'Fog lap', 'Yesterday*', 'Late lap'], $this->laps());
+        self::assertSame([['around-mirror-lake', 5]], $this->lakes());
+
+        // from here on the other services are out of reach: what is taken away is gone all the same
+        $rides->isReachable = false;
+        $photos->isReachable = false;
+        foreach (['Fog lap', 'Yesterday'] as $none) {
+            $this->admin("changeLap(input: { lakeId: \"$id\", lapId: \"$laps[$none]\", isLap: false })"
+                . ' { userErrors { code } }');
+        }
+        self::assertSame(['Spring lap*', 'In two days', 'Late lap'], $this->laps());
+        self::assertSame([['around-mirror-lake', 3]], $this->lakes());
+        self::assertSame(404, $this->get("/pictures/$picture/small")->getStatusCode());
+
+        $this->admin("takeOffSite(id: \"$id\") { userErrors { code } }");
+        self::assertFalse($this->visit('publicLakePage(slug: "around-mirror-lake") { name }')->has('publicLakePage'));
+        self::assertSame([], $this->visit('publicLakePages { name }')->list('publicLakePages'));
+        self::assertSame([[null, 3]], $this->lakes(), 'the lake is still in the list');
+
+        $this->admin("removeLake(id: \"$id\") { removedId userErrors { code } }");
+        self::assertFalse($this->visit('publicLakes { title }')->has('publicLakes'));
+    }
+
+    /** @return list<string> the names of the laps on the page of the lake, a star at the fastest one */
+    private function laps(): array
+    {
+        $page = $this->visit('publicLakePage(slug: "around-mirror-lake") { sums { count } laps { name isFastest } }')
+            ->in('publicLakePage');
+        self::assertSame((float) count($page->list('laps')), $page->in('sums')->number('count'));
+
+        return array_map(
+            static fn (Json $lap): string => $lap->text('name') . ($lap->isTrue('isFastest') ? '*' : ''),
+            $page->list('laps'),
+        );
+    }
+
+    /** @return list<array{?string, int}> the page of each lake of the list, and how many laps it has */
+    private function lakes(): array
+    {
+        $list = $this->visit('publicLakes { lakes { pageSlug sums { count } } }')->in('publicLakes');
+
+        return array_map(static fn (Json $lake): array => [
+            $lake->has('pageSlug') ? $lake->text('pageSlug') : null,
+            (int) $lake->in('sums')->number('count'),
+        ], $list->list('lakes'));
+    }
+
+    private function renew(int $rounds): void
+    {
+        $console = Console::standalone($this->kernel, 'trips', 'test');
+        foreach (range(1, $rounds) as $round) {
+            self::assertSame(0, CommandLines::run($console, ['shares:renew', '--once'])->code, "round $round");
+        }
     }
 
     /** @return list<string> the names of those of the first day */

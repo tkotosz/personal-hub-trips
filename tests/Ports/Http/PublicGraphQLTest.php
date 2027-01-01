@@ -6,16 +6,27 @@ namespace App\Tests\Ports\Http;
 
 use App\Application\ShowPublicPlans\Data\PublicPlans;
 use App\Application\ShowPublicPlans\ShowPublicPlans;
+use App\Application\SiteLakeCopy;
+use App\Application\SiteLakesCopy;
 use App\Application\SiteTrailCopy;
 use App\Application\SiteTripCopy;
+use App\Domain\AdventureId;
+use App\Domain\Lake;
+use App\Domain\LapFinder;
+use App\Domain\Name;
 use App\Domain\Period;
 use App\Domain\PickedPhotos;
 use App\Domain\Plan\PublicPlan;
 use App\Domain\Previews;
 use App\Domain\PublicCopy;
+use App\Domain\SiteLakeList;
+use App\Domain\SiteLakes;
 use App\Domain\SitePages;
+use App\Domain\SiteSource;
 use App\Domain\Trail;
 use App\Domain\Trip;
+use App\Domain\Words;
+use App\Tests\Support\InventedLake;
 use App\Tests\Support\InventedSite;
 use App\Tests\Support\WholeSchema;
 use App\Tests\TestContainer;
@@ -27,6 +38,8 @@ use Turnout\Pipelines;
 use Turnout\Testing\Requests;
 use Turnout\Testing\Responses;
 use Turnout\Testing\StandIn;
+
+use function Safe\json_encode;
 
 /** What visitors of the owner's site can ask, answered from copies made for them. */
 final class PublicGraphQLTest extends TestCase
@@ -107,6 +120,52 @@ final class PublicGraphQLTest extends TestCase
         }
     }
 
+    public function testHowFarDownATripWent(): void
+    {
+        $kernel = self::site(InventedSite::trip());
+        $query = '{ publicTrip(slug: "silver-coast") { elevationLossMeters days { elevationLossMeters } } }';
+        $loss = static fn (?float $meters): array => ['elevationLossMeters' => $meters];
+        self::assertEquals(
+            ['publicTrip' => [...$loss(620.0), 'days' => [$loss(310.0), $loss(310.0)]]],
+            self::ask($kernel, $query),
+        );
+
+        self::publishOlder($kernel, ['days' => [[]]]);
+        self::assertSame(['publicTrip' => [...$loss(null), 'days' => [$loss(null)]]], self::ask($kernel, $query));
+    }
+
+    public function testATripOfOneDayTellsItsTimes(): void
+    {
+        $kernel = self::site(InventedSite::trip(1));
+        $query = '{ publicAdventures { heights } publicTrip(slug: "silver-coast") { timeZone cover { takenAt }'
+            . ' days { activities { startedAt endedAt } photos { takenAt alongMeters } } } }';
+        $told = static fn (?array $heights, ?string $zone, array $activity, array $photos): array => [
+            'publicAdventures' => [['heights' => $heights]],
+            'publicTrip' => [
+                'timeZone' => $zone,
+                'cover' => ['takenAt' => null],
+                'days' => [['activities' => [$activity], 'photos' => $photos]],
+            ],
+        ];
+        self::assertEquals($told(
+            array_fill(0, 100, 120),
+            'Europe/London',
+            ['startedAt' => '2026-05-01T07:15Z', 'endedAt' => '2026-05-01T09:15Z'],
+            [
+                ['takenAt' => '2026-05-01T07:15Z', 'alongMeters' => 3000.0],
+                ['takenAt' => '2026-05-01T07:16Z', 'alongMeters' => 3000.0],
+            ],
+        ), self::ask($kernel, $query));
+
+        self::publishOlder($kernel, ['cover' => [[]], 'days' => [['activities' => [[]], 'photos' => [[]]]]]);
+        self::assertSame($told(
+            null,
+            null,
+            ['startedAt' => null, 'endedAt' => null],
+            [['takenAt' => null, 'alongMeters' => null]],
+        ), self::ask($kernel, $query));
+    }
+
     public function testWhichVideosCanBePlayed(): void
     {
         $kernel = self::site(InventedSite::trip());
@@ -117,13 +176,7 @@ final class PublicGraphQLTest extends TestCase
         ]];
         self::assertSame(['publicTrip' => ['days' => [$day(true), $day(true)]]], self::ask($kernel, $query));
 
-        // a copy of an older release
-        $pages = $kernel->container()->get(SitePages::class);
-        $page = array_last($pages->all());
-        self::assertNotNull($page);
-        $pages->publish($page, null, InventedSite::source(), new PublicCopy([], [
-            'days' => [['photos' => [['isVideo' => true]]]],
-        ], '1', [], null), InventedSite::later());
+        self::publishOlder($kernel, ['days' => [['photos' => [['isVideo' => true]]]]]);
         self::assertSame(
             ['publicTrip' => ['days' => [['photos' => [['isVideo' => true, 'hasClip' => false]]]]]],
             self::ask($kernel, $query),
@@ -172,6 +225,68 @@ final class PublicGraphQLTest extends TestCase
         ]], self::ask($kernel, "{ publicPlans $everything }"));
     }
 
+    public function testWhileNoLakeIsOnTheSite(): void
+    {
+        $schema = WholeSchema::ofPublic();
+
+        self::assertSame(
+            ['publicLakes' => null, 'publicLakePages' => [], 'publicLakePage' => null],
+            self::ask(TestContainer::kernel(), '{ publicLakes ' . $schema->selection('PublicLakes')
+                . ' publicLakePages ' . $schema->selection('PublicLakePage')
+                . ' publicLakePage(slug: "around-mirror-lake") ' . $schema->selection('PublicLakePage') . ' }'),
+        );
+    }
+
+    public function testTheLakes(): void
+    {
+        $kernel = self::withLakes(InventedSite::lake());
+        $schema = WholeSchema::ofPublic();
+
+        $answer = self::ask($kernel, '{ publicLakes ' . $schema->selection('PublicLakes')
+            . ' publicLakePages ' . $schema->selection('PublicLakePage')
+            . ' publicLakePage(slug: "around-mirror-lake") ' . $schema->selection('PublicLakePage')
+            . ' publicAddress(slug: "around-mirror-lake") { slug kind }'
+            . ' publicTrip(slug: "around-mirror-lake") { name } publicTrail(slug: "around-mirror-lake") { name }'
+            . ' publicAdventures { slug } }');
+
+        self::assertIsArray($answer['publicLakes']);
+        self::assertSame(['Lakes of Northland', 'Ten of them'], [
+            $answer['publicLakes']['title'],
+            $answer['publicLakes']['text'],
+        ]);
+        self::assertIsArray($answer['publicLakes']['lakes']);
+        self::assertSame(['around-mirror-lake', null], array_column($answer['publicLakes']['lakes'], 'pageSlug'));
+        self::assertSame(['Mirror Lake', 'Owl Lake'], array_column($answer['publicLakes']['lakes'], 'name'));
+
+        $page = $answer['publicLakePage'];
+        self::assertSame([$page], $answer['publicLakePages'], 'its card is its page');
+        self::assertIsArray($page);
+        self::assertSame('Around Mirror Lake', $page['name']);
+        self::assertIsArray($page['cover']);
+        self::assertIsString($page['cover']['id']);
+        self::assertSame("https://example.org/pictures/{$page['cover']['id']}/preview", $page['preview']);
+        self::assertIsArray($page['laps']);
+        self::assertSame(['Fog', 'Walk 1'], array_column($page['laps'], 'name'));
+
+        self::assertSame(['slug' => 'around-mirror-lake', 'kind' => 'LAKE'], $answer['publicAddress']);
+        self::assertSame([null, null, []], [
+            $answer['publicTrip'],
+            $answer['publicTrail'],
+            $answer['publicAdventures'],
+        ]);
+        self::assertStringNotContainsString('secret', json_encode($answer));
+    }
+
+    public function testNothingLeadsBackFromALakeToItsId(): void
+    {
+        $query = '{ publicLakes { lakes { id } } }';
+        $answer = Responses::json(self::withLakes(InventedSite::lake())
+            ->handle(Requests::json('/graphql/public', ['query' => $query])));
+
+        self::assertIsArray($answer);
+        self::assertArrayNotHasKey('data', $answer);
+    }
+
     public function testNothingOfTheOwnersSideCanBeAsked(): void
     {
         $kernel = self::site(InventedSite::trip());
@@ -213,8 +328,31 @@ final class PublicGraphQLTest extends TestCase
         self::assertCount($outings, $trail['publicTrail']['outings']);
         // the service has 128 MB
         self::assertLessThan(90 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
 
-        $all = self::ask($kernel, '{ publicAdventures ' . $schema->selection('PublicAdventure') . ' }');
+    public function testTheLargestPageOfALake(): void
+    {
+        [$laps, $photos] = [60, PickedPhotos::MOST];
+        $kernel = self::withLakes(InventedSite::lake($laps, $photos), $laps, $photos);
+        $everything = WholeSchema::ofPublic()->selection('PublicLakePage');
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        $answer = self::ask($kernel, "{ publicLakePages $everything }");
+
+        self::assertIsArray($answer['publicLakePages']);
+        self::assertIsArray($answer['publicLakePages'][0]);
+        self::assertIsArray($answer['publicLakePages'][0]['laps']);
+        self::assertCount($laps, $answer['publicLakePages'][0]['laps']);
+        // the service has 128 MB, and the pages of all lakes are asked at once: far more laps than somebody rides
+        self::assertLessThan(45 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
+    public function testEveryFieldOfTheCards(): void
+    {
+        $kernel = self::site(InventedSite::trip(), InventedSite::trail());
+
+        $all = self::ask($kernel, '{ publicAdventures ' . WholeSchema::ofPublic()->selection('PublicAdventure') . ' }');
         self::assertIsArray($all['publicAdventures']);
         self::assertCount(2, $all['publicAdventures']);
     }
@@ -229,10 +367,12 @@ final class PublicGraphQLTest extends TestCase
         $cards = $schema->sizeOf('Query', 'publicAdventures') * $schema->costOf('PublicAdventure');
         self::assertSame(1380, $cards);
         self::assertSame(10, $schema->sizeOf('Query', 'publicPlans') * $schema->costOf('PublicPlan'));
+        self::assertSame(41, $schema->costOf('PublicLakes'));
+        self::assertSame(1245, $schema->costOf('PublicLakePage'));
         // these are numbers and words, which cost nothing
         self::assertEqualsCanonicalizing([
             'PublicTrailProgress.heights', 'PublicStageShare.doneShares', 'PublicActivity.route',
-            'PublicActivity.heights', 'PublicTrailStage.heights', 'PublicOuting.stages',
+            'PublicActivity.heights', 'PublicTrailStage.heights', 'PublicOuting.stages', 'PublicAdventure.heights',
         ], $schema->listsWithoutASize());
     }
 
@@ -272,6 +412,45 @@ final class PublicGraphQLTest extends TestCase
         }
 
         return $kernel;
+    }
+
+    /** The service with the page of this lake on the owner's site, and a list with that one and another. */
+    private static function withLakes(Lake $lake, int $laps = 2, int $photos = 2): Kernel
+    {
+        $kernel = TestContainer::kernel();
+        $container = $kernel->container();
+        $pages = $container->get(SitePages::class);
+        $now = InventedSite::later();
+        $source = InventedSite::lakeSource($laps, $photos);
+        self::assertTrue($pages->keep(InventedSite::page($lake), static fn (): ?PublicCopy => null));
+        $page = $pages->of(AdventureId::of($lake));
+        self::assertNotNull($page);
+        $copy = SiteLakeCopy::of($lake, $page, $source, new LapFinder(), $now);
+        $pages->publish($page, $page->state, $source, $copy, $now);
+        $cover = $copy?->cover();
+        if ($cover !== null) {
+            $container->get(Previews::class)->put($cover, 'jpeg');
+        }
+
+        $list = new SiteLakeList(Name::fromTrusted('Lakes of Northland'), Words::fromTrusted('Ten of them'), true);
+        $lakes = $container->get(SiteLakes::class);
+        $all = [$lake, InventedLake::named('Owl Lake', 9_000)];
+        $make = static fn (SiteSource $source): ?array
+            => SiteLakesCopy::of($list, $all, $source, new LapFinder(), $now);
+        $lakes->save($list, $make);
+        $lakes->publish($source, $make, $now);
+
+        return $kernel;
+    }
+
+    /** @param array<string, mixed> $content of a copy an older release made */
+    private static function publishOlder(Kernel $kernel, array $content): void
+    {
+        $pages = $kernel->container()->get(SitePages::class);
+        $page = array_last($pages->all());
+        self::assertNotNull($page);
+        $copy = new PublicCopy([], $content, '1', [], null);
+        $pages->publish($page, null, InventedSite::source(), $copy, InventedSite::later());
     }
 
     /**

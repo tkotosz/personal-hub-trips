@@ -16,11 +16,19 @@ interface PublicPages
     /** @return list<PublicPlan> trips that are still to come, the next one first */
     public function plans(DateTimeImmutable $now): array;
 
-    /** The card of the page a slug leads to, one it had before too. */
+    /**
+     * The card of the page a slug leads to, one it had before too. A lake has none: its content stands in for it.
+     */
     public function cardAt(Slug $slug): ?PublicPage;
 
-    /** The content of the page of a trip, or of a trail, that a slug leads to. */
-    public function contentAt(Slug $slug, bool $isTrail): ?PublicPage;
+    /** The content of the page a slug leads to, if it is one of this kind. */
+    public function contentAt(Slug $slug, AdventureKind $kind): ?PublicPage;
+
+    /** The list of the lakes. Null while it is off the site, or was not copied yet. */
+    public function lakes(): ?PublicLakeList;
+
+    /** @return list<PublicPage> the content of each page of a lake, the first one that was put on first */
+    public function lakePages(): array;
 
     public function picture(string $name): ?PublicPicture;
 

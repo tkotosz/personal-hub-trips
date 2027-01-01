@@ -42,6 +42,7 @@ final readonly class TripFields
             'distanceMeters' => $shown->distanceMeters(),
             'durationSeconds' => $shown->durationSeconds(),
             'elevationGainMeters' => $shown->elevationGainMeters(),
+            'elevationLossMeters' => $shown->elevationLossMeters(),
             'newTownCount' => $shown->newTowns(),
             'newSummitCount' => $shown->newSummits(),
             'share' => $shown->share === null ? null : $this->share($shown->share),
@@ -59,12 +60,12 @@ final readonly class TripFields
         ];
     }
 
-    /** @return array{id: string, thumbnail: ?string, large: ?array{id: string}} */
+    /** @return array{id: string, thumbnailPath: ?string, large: ?array{id: string}} */
     public static function pictures(Photo $photo): array
     {
         return [
             'id' => $photo->id->asString(),
-            'thumbnail' => $photo->thumbnail,
+            'thumbnailPath' => $photo->thumbnailPath,
             'large' => $photo->largeFile === null ? null : ['id' => $photo->largeFile],
         ];
     }
@@ -88,10 +89,14 @@ final readonly class TripFields
             'distanceMeters' => $day->distanceMeters(),
             'durationSeconds' => $day->durationSeconds(),
             'elevationGainMeters' => $day->elevationGainMeters(),
+            'elevationLossMeters' => $day->elevationLossMeters(),
             'weather' => $longest?->weather === null ? null : self::weather($longest->weather),
             'towns' => array_map(self::town(...), $day->towns()),
             'summits' => array_map(self::summit(...), $day->summits()),
-            'photos' => array_map(self::photo(...), $day->photos),
+            'photos' => array_map(static fn (ShownPhoto $photo): array => [
+                ...self::photo($photo),
+                'alongMeters' => $day->alongMeters($photo),
+            ], $day->photos),
             'photoCount' => $day->photoCount,
             'arePhotosChosen' => $day->arePhotosChosen,
             'mainPhotoId' => $day->mainPhoto()?->photo->id->asString(),
@@ -139,9 +144,11 @@ final readonly class TripFields
             'sport' => $activity->sport,
             'name' => $activity->name,
             'startedAt' => self::time($activity->startedAt),
+            'endedAt' => $activity->endedAt === null ? null : self::time($activity->endedAt),
             'durationSeconds' => $activity->durationSeconds,
             'distanceMeters' => $activity->distanceMeters,
             'elevationGainMeters' => $activity->elevationGainMeters,
+            'elevationLossMeters' => $shown->elevationLossMeters(),
             'route' => $activity->route,
             'heights' => $shown->heights,
         ];

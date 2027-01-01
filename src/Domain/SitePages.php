@@ -6,7 +6,7 @@ namespace App\Domain;
 
 use DateTimeImmutable;
 
-/** The trips and trails on the owner's site, each with the copy visitors get. What visitors read is `PublicPages`. */
+/** The trips, trails and pages of lakes on the owner's site, each with the copy visitors get. What visitors read is `PublicPages`. */
 interface SitePages
 {
     /** One nobody can guess, for the pictures of a page that is put on now. */
@@ -63,4 +63,13 @@ interface SitePages
      * @param callable(SitePage, SiteSource): ?PublicCopy $make
      */
     public function rebuild(AdventureId $adventure, callable $make): void;
+
+    /**
+     * The same with what was just said about the activities, while nobody says anything about the photos. The page
+     * waits for a whole copy as it did before.
+     *
+     * @param list<Activity> $activities the first one first
+     * @param callable(SitePage, SiteSource): ?PublicCopy $make
+     */
+    public function rebuildWith(AdventureId $adventure, array $activities, callable $make): void;
 }

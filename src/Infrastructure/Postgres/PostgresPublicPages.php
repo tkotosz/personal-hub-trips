@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Postgres;
 
+use App\Domain\AdventureKind;
 use App\Domain\Plan\PublicPlan;
+use App\Domain\PublicLakeList;
 use App\Domain\PublicPage;
 use App\Domain\PublicPages;
 use App\Domain\PublicPicture;
@@ -15,11 +17,16 @@ use RuntimeException;
 use function Safe\base64_decode;
 
 /**
- * What visitors read, from the tables made for them: `site_pages`, `site_slugs`, `site_pictures`, `site_previews`
- * and `site_plans`, and no other.
+ * What visitors read, from the tables made for them: `site_pages`, `site_slugs`, `site_pictures`, `site_previews`,
+ * `site_plans` and `site_lakes`, and no other.
  */
 final readonly class PostgresPublicPages implements PublicPages
 {
+    private const string CONTENT = 'content AS json, (SELECT name FROM site_previews'
+        . ' WHERE site_previews.adventure = site_pages.adventure AND jpeg IS NOT NULL) AS preview';
+    /** One that is on can have nothing to show: nobody can open it then. */
+    private const string LAKE_PAGES = 'FROM site_pages WHERE lake IS NOT NULL AND is_on = 1 AND content IS NOT NULL';
+
     public function __construct(private Database $database)
     {
     }
@@ -49,17 +56,43 @@ final readonly class PostgresPublicPages implements PublicPages
 
     public function cardAt(Slug $slug): ?PublicPage
     {
-        return $this->at($slug, 'card AS json', 'card IS NOT NULL');
+        return $this->at($slug, 'COALESCE(card, content) AS json', 'COALESCE(card, content) IS NOT NULL');
     }
 
-    public function contentAt(Slug $slug, bool $isTrail): ?PublicPage
+    public function contentAt(Slug $slug, AdventureKind $kind): ?PublicPage
     {
         return $this->at(
             $slug,
-            'content AS json, (SELECT name FROM site_previews'
-            . ' WHERE site_previews.adventure = site_pages.adventure AND jpeg IS NOT NULL) AS preview',
-            'content IS NOT NULL AND trail IS ' . ($isTrail ? 'NOT NULL' : 'NULL'),
+            self::CONTENT,
+            'content IS NOT NULL AND ' . match ($kind) {
+                AdventureKind::Trip => 'trip',
+                AdventureKind::Trail => 'trail',
+                AdventureKind::Lake => 'lake',
+            } . ' IS NOT NULL',
         );
+    }
+
+    public function lakes(): ?PublicLakeList
+    {
+        $list = $this->database->rows(
+            'SELECT content FROM site_lakes WHERE is_on = 1 AND content IS NOT NULL',
+        )[0] ?? null;
+        if ($list === null) {
+            return null;
+        }
+        $pages = [];
+        foreach ($this->database->rows('SELECT lake, slug ' . self::LAKE_PAGES) as $page) {
+            $pages[$page->text('lake')] = Slug::fromTrusted($page->text('slug'));
+        }
+
+        return new PublicLakeList($list->text('content'), $pages);
+    }
+
+    public function lakePages(): array
+    {
+        return array_map(self::page(...), $this->database->rows(
+            'SELECT slug, ' . self::CONTENT . ' ' . self::LAKE_PAGES . ' ORDER BY published_at, slug',
+        ));
     }
 
     public function picture(string $name): ?PublicPicture

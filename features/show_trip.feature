@@ -92,6 +92,58 @@ Feature: The page of a trip
       Then day 1 has the activities "To the beach, Coast road, To dinner"
       And day 1 left out nothing
 
+  Rule: How far down it went is what was climbed, and how much lower than the start the end was
+
+    Background:
+      Given these activities:
+        | id    | name            | sport   | started              | minutes | km | climb |
+        | ride  | Over the pass   | cycling | 2026-05-01T09:00:00Z | 240     | 60 | 700   |
+        | walk  | To dinner       | walking | 2026-05-01T18:00:00Z | 15      | 2  | 20    |
+        | roll  | Down the valley | cycling | 2026-05-02T09:00:00Z | 60      | 30 | 0     |
+      And these start and end at, in meters:
+        | name            | start | end |
+        | Over the pass   | 400   | 120 |
+        | To dinner       | 120   | 130 |
+        | Down the valley | 900   | 200 |
+
+    Scenario: The days and the trip add it up
+      When the owner opens the trip
+      Then day 1 went 990 m down
+      And day 2 went 700 m down
+      And nobody knows how far down day 3 went
+      And the trip went 1690 m down
+
+    Scenario: The end is higher than the climb says
+      Given these activities:
+        | id   | name    | sport   | started              | minutes | km | climb |
+        | lift | By lift | cycling | 2026-05-03T09:00:00Z | 60      | 5  | 50    |
+      And these start and end at, in meters:
+        | name    | start | end |
+        | By lift | 100   | 600 |
+      When the owner opens the trip
+      Then day 3 went 0 m down
+
+    Scenario: A part of it would be a wrong number
+      Given these activities:
+        | id   | name      | sport   | started              | minutes | km | climb |
+        | last | Last hill | cycling | 2026-05-01T20:00:00Z | 30      | 8  | 90    |
+      When the owner opens the trip
+      Then nobody knows how far down day 1 went
+      And day 2 went 700 m down
+      And nobody knows how far down the trip went
+
+    Scenario: What has no climb takes nothing away
+      Given these activities:
+        | id    | name      | sport    | started              | minutes | km | climb |
+        | swim  | A swim    | swimming | 2026-05-02T17:00:00Z | 30      | 1  | 0     |
+        | beach | The beach | walking  | 2026-05-02T18:00:00Z | 30      | 1  |       |
+      And these start and end at, in meters:
+        | name      | start | end |
+        | The beach | 20    | 0   |
+      When the owner opens the trip
+      Then day 2 went 700 m down
+      And the trip went 1690 m down
+
   Rule: Towns and summits are shown once a day, and those that were new are counted
 
     Scenario: New places
@@ -156,6 +208,67 @@ Feature: The page of a trip
       Then the photo of "10:00" is on the map at 11, 22
       And the photo of "13:00" is not on the map
       And the photo of "10:30" is on the map at 50, 7
+
+  Rule: A trip of one day also tells where along its way a photo was taken
+
+    Background:
+      Given the trip "Up the Hill" from 2026-05-01 to 2026-05-01 in "Europe/London"
+      And these activities:
+        | id   | name       | sport   | started              | minutes | km |
+        | ride | Coast road | cycling | 2026-05-01T08:00:00Z | 120     | 40 |
+        | walk | Hill walk  | hiking  | 2026-05-01T10:30:00Z | 60      | 6  |
+      And "Coast road" went from 10, 20 to 12, 24
+      And "Hill walk" went from 12, 24 to 12.1, 24
+
+    Scenario: The activities of the day are one way
+      Given a photo without a position on 2026-05-01 at 10:00
+      And a photo on 2026-05-01 at 11:40, taken at 12, 24
+      When the owner opens the trip
+      Then the photo of "10:00" was taken after 20 km
+      And the photo of "11:40" was taken after 41 km
+
+    Scenario: The watch was stopped
+      Given a photo on 2026-05-01 at 08:50, taken at 10, 20
+      And a photo on 2026-05-01 at 11:15, taken at 12, 24
+      And a photo on 2026-05-01 at 15:00, taken at 50, 7
+      And a photo without a position on 2026-05-01 at 15:30
+      When the owner opens the trip
+      Then the photo of "08:50" was taken after 0 km
+      And the photo of "11:15" was taken after 40 km
+      And nobody knows how far along the photo of "15:00" was taken
+      And nobody knows how far along the photo of "15:30" was taken
+
+    Scenario: The activity is not part of the trip
+      Given a photo on 2026-05-01 at 10:00, taken at 11, 22
+      When the owner leaves out "Coast road"
+      And the owner opens the trip
+      Then nobody knows how far along the photo of "10:00" was taken
+
+    Scenario: The trip gets a second day
+      Given a photo without a position on 2026-05-01 at 10:00
+      When the owner opens the trip
+      Then "Coast road" is shown with more heights
+      When the owner lets the trip end on 2026-05-02
+      And the owner opens the trip
+      Then nobody knows how far along the photo of "10:00" was taken
+      And "Coast road" is shown with its heights
+
+  Rule: An activity ended when its recording did
+
+    Background:
+      Given these activities:
+        | id   | name       | sport   | started              | minutes | km |
+        | ride | Coast road | cycling | 2026-05-01T09:00:00Z | 120     | 40 |
+      And the recording of "Coast road" goes until "2026-05-01T14:30:00Z"
+
+    Scenario: With its breaks
+      When the owner opens the trip
+      Then "Coast road" ended at "2026-05-01T14:30:00Z"
+
+    Scenario: The recording cannot be read now
+      Given recordings cannot be read
+      When the owner opens the trip
+      Then nobody knows when "Coast road" ended
 
   Rule: What is gone is left out
 

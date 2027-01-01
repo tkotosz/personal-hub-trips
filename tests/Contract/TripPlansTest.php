@@ -90,6 +90,23 @@ final class TripPlansTest extends TestCase
     }
 
     #[DataProvider('stores')]
+    public function testAPlanChangesWithinAChangeOfItsTrip(bool $isPostgres): void
+    {
+        $this->open($isPostgres);
+        $trip = $this->trip();
+        $this->trips->add($trip);
+
+        $this->trips->change($trip->id, function (Trip $trip): Trip {
+            $this->plans->changePlan($trip->id, static fn (): TripPlan => InventedPlan::plan());
+
+            return $trip->named(Name::fromTrusted('Golden Coast'));
+        });
+
+        self::assertSame('Golden Coast', $this->trips->of($trip->id)?->name->asString());
+        self::assertEquals(InventedPlan::plan(), $this->plans->planOf($trip->id));
+    }
+
+    #[DataProvider('stores')]
     public function testAnErrorChangesNothing(bool $isPostgres): void
     {
         $this->open($isPostgres);

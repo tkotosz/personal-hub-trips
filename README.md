@@ -87,12 +87,15 @@ Changes to a trip wait for each other (a lock on its row), so two at once never 
   page, in a copy for guests, or on the page of the trip on the owner's site.
 - **The days are kept by their number**, not by their date: a trip that moves takes them along, and one that gets shorter
   keeps the plan of the days it lost, for when it has them again.
+- **Days off are approved for the dates the trip has:** with another first or last day, whoever changes it, the approval
+  (`areDaysOffApproved`) is taken back within that change. The days off themselves stay.
 - **A plan is a document**, read by one reader (`Given`, `PlanHead`, `PlanDay`), whoever gives it: the app, Claude or the
   console. All that is wrong in it is said at once, each with the way to it (`day.route.line`), and then nothing is kept.
 - **The plan as a whole is changed in parts** (`changeTripPlan`): what is left out stays. **A day is saved as a whole**
   (`saveTripPlanDay`) with the version that was read: when someone else changed it meanwhile, it is refused (`CHANGED`). What
   is heavy stays when it is left out: the line and the file of a way, the picture of a sight. Those of versions, other ways
-  and sights are found by name. An empty text takes one away.
+  and sights are found by name. An empty text takes one away. What stands along a way (`points`) is put in the order of the
+  way, and the departures of a ferry in that of the day.
 - **An outing on a trail** is planned like any trip: its plan names the trail (`trailId`) and the stages it is for
   (`stages`). See "How far a trail is" for what happens once it is done.
 - **A way comes from a GPX file** in this service's own folder of the hub's files, or from one that is given as text

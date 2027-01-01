@@ -70,6 +70,12 @@ final readonly class PlanHead
         return new self($fields);
     }
 
+    /** Its days off have to be asked for again. */
+    public function unapproved(): self
+    {
+        return new self([...$this->fields, 'areDaysOffApproved' => false]);
+    }
+
     /** @return ?self null when there is no such to-do */
     public function ticked(string $todo, bool $isDone): ?self
     {

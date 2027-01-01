@@ -38,6 +38,36 @@ Feature: Changing a trip
       Then day 1 shows 0 of 0 photos
       And day 2 shows 3 of 3 photos
 
+  Rule: Days off are approved for the dates they were asked for
+
+    Background:
+      Given this is planned for the trip:
+        | daysOff            | [1, 3] |
+        | areDaysOffApproved | true   |
+
+    Scenario: On other dates they have to be asked for again
+      When the owner moves the trip to the days from 2026-05-08 to 2026-05-10
+      Then the plan says:
+        | daysOff            | [1, 3] |
+        | areDaysOffApproved | false  |
+
+    Scenario: With another last day, too
+      When the owner lets the trip end on 2026-05-04
+      Then the plan says:
+        | areDaysOffApproved | false |
+
+    Scenario: The same dates again
+      When the owner calls the trip "Golden Coast" and lets it end on 2026-05-03
+      Then the plan says:
+        | areDaysOffApproved | true |
+
+    Scenario: Without days off there is nothing to ask for
+      Given this is planned for the trip:
+        | daysOff | [] |
+      When the owner moves the trip to the days from 2026-05-08 to 2026-05-10
+      Then the plan says:
+        | areDaysOffApproved | true |
+
   Rule: A change that is none changes nothing
 
     Scenario: A name with a wrong day

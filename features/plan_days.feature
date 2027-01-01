@@ -244,6 +244,14 @@ Feature: The days of a plan
         | where  | code      |
         | number | NOT_FOUND |
 
+    Scenario: What stands along a way is kept in its order, whatever order it is given in
+      When the owner saves day 1:
+        | kind   | "RIDE" |
+        | route  | {"distanceMeters": 90000, "climbMeters": 80, "points": [{"alongMeters": 40000, "kind": "WATER", "name": "Mill well", "latitude": 10, "longitude": 20}, {"alongMeters": 12000, "kind": "WATER", "name": "Gate well", "latitude": 10, "longitude": 20}, {"alongMeters": 40000, "kind": "SHOP", "name": "Mill shop", "latitude": 10, "longitude": 20}]} |
+        | backup | {"title": "Around the bay", "legs": [{"minutes": 40, "ferry": "The small one", "departures": [900, 420, 660]}]} |
+      Then along the way of day 1 are "Gate well, Mill well, Mill shop"
+      And the ferry around on day 1 leaves at "420, 660, 900"
+
     Scenario: Times that can't be
       When the owner saves day 1:
         | kind     | "RIDE"                                                                                                                                                         |

@@ -501,6 +501,7 @@ type TripPlanHead {
   areDatesSettled: Boolean!
   "Numbers of the days of the trip that need a day off work."
   daysOff: [Int!]!
+  "For the dates the trip has: on others they have to be asked for again."
   areDaysOffApproved: Boolean!
   "What to know before asking for them."
   daysOffNote: String
@@ -651,6 +652,7 @@ type PlanRoute {
   unpaved: [PlanStretch!]!
   facts: [PlanFact!]!
   towns: [PlanTown!]!
+  "The first one along the way first."
   points: [PlanPoint!]!
   "The name of its file for the bike computer."
   fileName: String
@@ -814,6 +816,7 @@ type PlanLeg {
   to: String
   ferry: String
   everyMinutes: Int
+  "The first one of the day first."
   departures: [Int!]!
 }
 
@@ -1021,6 +1024,7 @@ input ChangeTripPlanInput {
   areDatesSettled: Boolean
   "Numbers of days of the trip."
   daysOff: [Int!]
+  "Taken back when the trip gets other dates (`changeTrip`)."
   areDaysOffApproved: Boolean
   daysOffNote: String
   "Numbers of days of the trip."
@@ -1157,7 +1161,7 @@ input PlanRouteInput {
   unpaved: [PlanStretchInput!]! = []
   facts: [PlanFactInput!]! = []
   towns: [PlanTownInput!]! = []
-  "At most 400."
+  "At most 400, in any order: they are kept in that of the way."
   points: [PlanPointInput!]! = []
   "Needed with `gpx`."
   fileName: String
@@ -1270,6 +1274,7 @@ input PlanLegInput {
   to: String
   ferry: String
   everyMinutes: Int
+  "In any order."
   departures: [Int!]! = []
 }
 
@@ -1300,6 +1305,7 @@ type Query {
 type Mutation {
   "A trip needs a name and its days. The hub finds the activities and suggests photos."
   createTrip(input: CreateTripInput!): TripPayload!
+  "With another first or last day its days off are no longer approved."
   changeTrip(input: ChangeTripInput!): TripPayload!
   "The title or the note of a day."
   changeTripDay(input: ChangeTripDayInput!): TripPayload!

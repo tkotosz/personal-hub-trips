@@ -61,6 +61,16 @@ final readonly class FindPlan
             => $read($trip, $plan, $files));
     }
 
+    /** Within a change of the trip to other dates: its days off were approved for those it had. */
+    public function forgetApproval(Uuid $trip): void
+    {
+        $head = $this->plans->planOf($trip)->head;
+        if ($head->fields['daysOff'] !== [] && $head->fields['areDaysOffApproved']) {
+            $this->plans->changePlan($trip, static fn (Trip $trip, TripPlan $plan): TripPlan
+                => $plan->under($plan->head->unapproved()));
+        }
+    }
+
     public function givenFiles(): GivenFiles
     {
         return new GivenFiles($this->ways, $this->files);

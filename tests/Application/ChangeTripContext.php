@@ -49,6 +49,12 @@ final class ChangeTripContext implements Context
         $this->change(new TripChange($this->open->id(), to: $to));
     }
 
+    #[When('/^the owner moves the trip to the days from (\S+) to (\S+)$/')]
+    public function theOwnerMovesItsDays(string $from, string $to): void
+    {
+        $this->change(new TripChange($this->open->id(), from: $from, to: $to));
+    }
+
     #[When('the owner writes :text about the trip')]
     public function theOwnerWritesAboutIt(string $text): void
     {

@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Postgres;
 
+use App\Domain\Plan\PublicPlan;
 use App\Domain\PublicPage;
 use App\Domain\PublicPages;
 use App\Domain\PublicPicture;
 use App\Domain\Slug;
+use DateTimeImmutable;
+use RuntimeException;
 
 use function Safe\base64_decode;
 
 /**
- * What visitors read, from the tables made for them: `site_pages`, `site_slugs`, `site_pictures` and `site_previews`,
- * and no other.
+ * What visitors read, from the tables made for them: `site_pages`, `site_slugs`, `site_pictures`, `site_previews`
+ * and `site_plans`, and no other.
  */
 final readonly class PostgresPublicPages implements PublicPages
 {
@@ -26,6 +29,21 @@ final readonly class PostgresPublicPages implements PublicPages
         return array_map(self::page(...), $this->database->rows(
             'SELECT slug, card AS json FROM site_pages WHERE is_on = 1 AND card IS NOT NULL'
             . ' ORDER BY position COLLATE "C" DESC, published_at DESC, slug',
+        ));
+    }
+
+    public function plans(DateTimeImmutable $now): array
+    {
+        return array_map(static fn (Row $row): PublicPlan => new PublicPlan(
+            $row->text('name'),
+            $row->textOrNull('summary'),
+            $row->text('month'),
+            $row->number('distance_meters'),
+            Times::read($row->text('begins_at')) ?? throw new RuntimeException('A plan on the site has no beginning'),
+        ), $this->database->rows(
+            'SELECT name, summary, month, distance_meters, ' . Times::column('begins_at')
+            . ' FROM site_plans WHERE site_plans.begins_at > :now ORDER BY site_plans.begins_at, name',
+            ['now' => Times::write($now)],
         ));
     }
 

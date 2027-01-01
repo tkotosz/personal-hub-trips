@@ -10,6 +10,7 @@ use App\Domain\FileNotForUs;
 use App\Domain\Files;
 use App\Domain\HubId;
 use App\Domain\InvalidValue;
+use App\Domain\Plan\DrawnWay;
 use App\Domain\TrailFiles;
 use App\Domain\TrailLine;
 use XMLReader;
@@ -26,23 +27,49 @@ final readonly class GpxTrailFiles implements TrailFiles
 
     public function line(HubId $file): TrailLine|InvalidValue
     {
+        $gpx = $this->text($file);
+        $drawn = $gpx instanceof InvalidValue ? $gpx : self::drawn($gpx);
+
+        return $drawn instanceof InvalidValue ? $drawn : TrailLine::drawn(...$drawn);
+    }
+
+    public function way(HubId $file): DrawnWay|InvalidValue
+    {
+        $gpx = $this->text($file);
+
+        return $gpx instanceof InvalidValue ? $gpx : $this->wayIn($gpx);
+    }
+
+    public function wayIn(string $gpx): DrawnWay|InvalidValue
+    {
+        $drawn = self::drawn($gpx);
+
+        return $drawn instanceof InvalidValue ? $drawn : DrawnWay::along(array_merge(
+            ...array_map(static fn (DrawnStage $track): array => $track->points, $drawn[0]),
+        ));
+    }
+
+    private function text(HubId $file): string|InvalidValue
+    {
         try {
-            $gpx = $this->files->read($file->asString());
+            return $this->files->read($file->asString())
+                ?? new InvalidValue('fileId', 'NOT_FOUND', 'There is no such file.');
         } catch (FileNotForUs) {
             return new InvalidValue('fileId', 'NOT_READABLE', 'The file is not in the folder trips/.');
         }
-        if ($gpx === null) {
-            return new InvalidValue('fileId', 'NOT_FOUND', 'There is no such file.');
-        }
+    }
+
+    /** @return array{list<DrawnStage>, list<DrawnStamp>}|InvalidValue */
+    private static function drawn(string $gpx): array|InvalidValue
+    {
         $isQuiet = libxml_use_internal_errors(true);
         libxml_clear_errors();
         try {
             $drawn = $gpx === '' ? null : self::read($gpx);
-            if ($drawn === null || libxml_get_last_error() !== false) {
-                return new InvalidValue('fileId', 'NO_GPX', 'This is no GPX file.');
-            }
 
-            return TrailLine::drawn(...$drawn);
+            return $drawn === null || libxml_get_last_error() !== false
+                ? new InvalidValue('fileId', 'NO_GPX', 'This is no GPX file.')
+                : $drawn;
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($isQuiet);

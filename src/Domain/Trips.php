@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain;
 
+use App\Domain\Plan\TripPlan;
 use Turnout\Pipeline\DomainError;
 
 /** The trips the owner made. */
@@ -17,7 +18,8 @@ interface Trips
 
     public function of(Uuid $id): ?Trip;
 
-    public function add(Trip $trip): void;
+    /** @param ?TripPlan $plan what is planned for it from the start; both are kept, or neither */
+    public function add(Trip $trip, ?TripPlan $plan = null): void;
 
     /**
      * Changes a trip, one change after the other: two at once would each keep what they knew of the trip, and the

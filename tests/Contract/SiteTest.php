@@ -457,9 +457,11 @@ final class SiteTest extends TestCase
 
         // whatever else the service has could be gone
         self::$schema?->pdo->exec(
-            'DROP TABLE site_sources; DROP TABLE trip_shares; DROP TABLE trips CASCADE; DROP TABLE trails CASCADE',
+            'DROP TABLE trip_plan_days; DROP TABLE trip_plan_pictures; DROP TABLE trip_plans; DROP TABLE days_off;'
+            . ' DROP TABLE site_sources; DROP TABLE trip_shares; DROP TABLE trips CASCADE; DROP TABLE trails CASCADE',
         );
 
+        self::assertSame([], $this->public->plans(new DateTimeImmutable('2026-01-01T00:00:00Z')));
         self::assertCount(1, $this->public->cards());
         self::assertSame('{"content":"one"}', $this->content('silver-coast'));
         self::assertNotNull($this->public->cardAt(Slug::fromTrusted('silver-coast')));

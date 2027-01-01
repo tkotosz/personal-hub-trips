@@ -67,8 +67,8 @@ Changes to a trip wait for each other (a lock on its row), so two at once never 
 - **What was planned is not asked about:** an activity of the right kind that was on a kilometer of the trail or more,
   and began on a day of a trip planned on it, is part of the trail by itself. It becomes so when the trail, or the list
   of adventures, is opened, or when the trail's copy for the site is renewed. An answer of the owner is never changed,
-  so what they take off stays off. Outings that are still to come stand on the trail's page (`planned`), and one that
-  was done names its trip (`tripId`).
+  so what they take off stays off. On the owner's site it stands as every other outing of the trail. Outings that are
+  still to come stand on the trail's page (`planned`), and one that was done names its trip (`tripId`).
 - **The stages of an outing** are those it was about: half of the stage, or a kilometer that was a fifth or more of what it did
   of the trail. Starting a little before a stage counts for how far the trail is, but not as an outing of the stage before.
 - **Nothing of this is kept** but the answers. Each time a page is opened, all activities are asked for in one question and compared with
@@ -91,15 +91,20 @@ Changes to a trip wait for each other (a lock on its row), so two at once never 
   (`stages`). See "How far a trail is" for what happens once it is done.
 - **A way comes from a GPX file** in this service's own folder of the hub's files, or from one that is given as text
   (`gpx`, at most 2 MB): that one is put there as it is, to the last byte (`trips/<trip>/<file name>`), once everything else
-  given with it is right. The page gets at most 600 points of it, the bike computer the file.
-- **A ferry is no riding:** two points more than a kilometer apart, or a line over the sea with a point about every 100
-  meters, each at height 0. A rise of less than 5 meters is none.
+  given with it is right. The page gets at most 600 points of it, the bike computer the file. Given with a line of its own,
+  the file is only kept: it may have no heights, or no track.
+- **No file in the hub is ever replaced**, as a plan may still have it: a new one of the same name gets a number
+  (`mill (2).gpx`). One that a day no longer has, or that came with a change that was refused after all, stays there.
+- **A ferry is no riding:** more than a kilometer between two points, in a file that has them much closer elsewhere, or
+  more than a kilometer over the sea, with a point about every 100 meters, each at height 0, and closer ones on land. A file
+  does not say which it is, so the distance that is given beside it counts more. A rise of less than 5 meters is none.
 - **Versions** are the ways a day can go; one is chosen, and those of other days that go with it are chosen with it.
   Distances of a year (`tripYear`) come from the chosen one. A year is read from sums kept beside the days, without asking
   another service.
 - **Visitors of the owner's site** read only the name, the sentence, the month and the length to ten kilometers
   (`publicPlans`), only of trips the owner allows it for (`isOnSite`), and only until the trip begins. It is a copy of its own
-  (`site_plans`), which every change of the trip and its plan renews.
+  (`site_plans`), which every change of the trip and its plan renews. When a release from before it moves a trip, the
+  database deletes that trip's copy, until the next change.
 
 ### Filling in a plan
 

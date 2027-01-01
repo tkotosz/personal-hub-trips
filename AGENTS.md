@@ -58,10 +58,13 @@ when a release needs a new setting, container or event label, which then changes
   change. Never read one, change it and put it back: the app sends several changes at once.
 - **A plan is changed only through `TripPlans::changePlan()`**, under the lock of its trip; use cases go through
   `FindPlan`. New files and what is read from the hub come before the lock: `FindPlan::changeAsGiven()` reads what was
-  given once to find every mistake, puts the files into the hub, and reads it again under the lock.
+  given once to find every mistake, puts the files into the hub, and reads it again under the lock. It may still be
+  refused there, so a file is only ever added to the hub (`Files::put()`), never replaced.
 - **A plan has one reader**: `Given` with `PlanHead` and `PlanDay`, for GraphQL, the console and the store. A new field goes
   there, into the schema's type and its input, and into `InventedPlan`, which the end-to-end test compares with what is
-  read again. What is kept stays readable: a new field of a stored document is never one that is needed.
+  read again. What is kept stays readable, for the release before too: a new field of a stored document is never one that is
+  needed, and `Given::stored()` passes over what it does not know and all limits. What is accepted passes its own checks
+  when it is read again (`GivenTest`).
 - **What the site says of a plan** is `PublicPlan` and nothing else: four fields and the moment it is no longer said.
   `StoredPlan::follow()` renews it with every change of a trip or its plan. Never say more of a trip that is still to come.
 - **A planned outing becomes part of its trail** in `PlannedOutings::take()`, called by whoever measures all activities
@@ -73,7 +76,8 @@ when a release needs a new setting, container or event label, which then changes
   `SourceUnavailable`, and nothing is shown or changed; only missing recordings leave a trip without its heights.
 - Ids that go into a query as text are `HubId`s, which hold no quotes.
 - **This repository is public:** tests, examples, commit messages and pull requests use invented trips, trails, places
-  and dates. No log line says where a trip went. The files trails are made from are never in it.
+  and dates. No log line says where a trip went, and no exception, as those are logged: `HubFiles::put()` leaves out the
+  address, which has the name of the file. The files trails are made from are never in it.
 - Layers: `src/Domain/` (the model, the interfaces of what it needs), `src/Application/<UseCase>/`
   (a use case: a command in, a domain result or domain errors out; `Data/`, `Component/`,
   `Error/`, and `ReadModel/` for one that only reads), `src/Infrastructure/` (adapters of the

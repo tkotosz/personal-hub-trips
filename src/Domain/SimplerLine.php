@@ -7,8 +7,24 @@ namespace App\Domain;
 /** A line with fewer points that is nowhere farther from the first one than so many meters (Douglas and Peucker). */
 final class SimplerLine
 {
+    /** How far the drawing of a loop may be from the real one: this share of it, and never less or more than that. */
+    private const int SHARE_OF_LOOP = 4000;
+    private const float LEAST_METERS = 5.0;
+    private const float MOST_METERS = 30.0;
+
     private function __construct()
     {
+    }
+
+    /**
+     * As exact as the drawing of a loop that long needs: the water of a lake, and a way around it.
+     *
+     * @param list<array{float, float}> $line latitudes and longitudes
+     * @return list<array{float, float}> both of its ends among them
+     */
+    public static function ofLoop(array $line, int $loopMeters): array
+    {
+        return self::of($line, max(self::LEAST_METERS, min(self::MOST_METERS, $loopMeters / self::SHARE_OF_LOOP)));
     }
 
     /**

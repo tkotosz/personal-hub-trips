@@ -53,6 +53,22 @@ final class SaveLakeContext implements Context
             'a shore that is there and back' => InventedLap::file(
                 InventedLap::track('shore', [$corners[0], $corners[1], $corners[0]]),
             ),
+            'a shore along one way and back' => InventedLap::file(
+                InventedLap::track('shore', [...$corners, $corners[1], $corners[0]]),
+            ),
+            'a shore of one place only' => InventedLap::file(
+                InventedLap::track('shore', array_fill(0, 6, $corners[0])),
+            ),
+            'a shore around a puddle as well' => InventedLap::file(
+                InventedLap::track('shore', [...$corners, $corners[0]]),
+                InventedLap::track('shore', [
+                    [10.01, 20.01],
+                    [10.01, 20.01003],
+                    [10.01003, 20.01003],
+                    [10.01003, 20.01],
+                    [10.01, 20.01],
+                ]),
+            ),
             'a shore that is not on earth' => InventedLap::file(
                 InventedLap::track('shore', [...$corners, $corners[0]], north: 90.0),
             ),

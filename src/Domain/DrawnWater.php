@@ -11,6 +11,8 @@ final readonly class DrawnWater
     private const string WAY = 'way';
     /** A line with fewer points closes around nothing. */
     private const int FEWEST_POINTS = 4;
+    /** Water that is smaller is none: a line there and back, or a pond nobody can see on the map. */
+    private const float LEAST_SQUARE_METERS = 100.0;
 
     /**
      * @param non-empty-list<list<array{float, float}>> $shores closed lines of latitudes and longitudes
@@ -47,6 +49,17 @@ final readonly class DrawnWater
             : new self($lines[self::SHORE], $lines[self::WAY]);
     }
 
+    /**
+     * Each line of the shore has to have water inside, also drawn with fewer points: nothing goes around the others.
+     */
+    public function withWater(int $loopMeters): self|InvalidValue
+    {
+        return array_any($this->shores, static fn (array $shore): bool
+            => self::squareMeters(SimplerLine::ofLoop($shore, $loopMeters)) < self::LEAST_SQUARE_METERS)
+                ? self::invalid('INVALID', 'A track named shore has no water inside.')
+                : $this;
+    }
+
     /** @return list<string> closed encoded lines (`EncodedLine`), as exact as a loop of that length needs */
     public function outline(int $loopMeters): array
     {
@@ -65,16 +78,29 @@ final readonly class DrawnWater
         return count($line) >= self::FEWEST_POINTS && $line[0] === $line[count($line) - 1];
     }
 
+    /** @param list<array{float, float}> $ring a closed line */
+    private static function squareMeters(array $ring): float
+    {
+        $ground = FlatGround::at($ring[0][0]);
+        $twice = 0.0;
+        $before = [0.0, 0.0];
+        foreach ($ring as [$latitude, $longitude]) {
+            $point = $ground->meters($latitude - $ring[0][0], $longitude - $ring[0][1]);
+            $twice += $before[0] * $point[1] - $before[1] * $point[0];
+            $before = $point;
+        }
+
+        return abs($twice) / 2;
+    }
+
     /**
      * @param list<list<array{float, float}>> $lines
      * @return list<string>
      */
     private static function encoded(array $lines, int $loopMeters): array
     {
-        $meters = max(5.0, min(30.0, $loopMeters / 4000));
-
         return array_map(
-            static fn (array $line): string => EncodedLine::of(SimplerLine::of($line, $meters)),
+            static fn (array $line): string => EncodedLine::of(SimplerLine::ofLoop($line, $loopMeters)),
             $lines,
         );
     }

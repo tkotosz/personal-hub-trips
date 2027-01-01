@@ -64,7 +64,7 @@ final readonly class CheckValues
         if ($old instanceof InvalidValue) {
             return $old;
         }
-        $drawn = $command->fileId === null ? null : $this->read($command->fileId);
+        $drawn = $command->fileId === null ? null : $this->read($command->fileId, $loopMeters ?? $old->loopMeters);
 
         return $drawn instanceof InvalidValue ? $drawn : new CheckedLake(
             $old,
@@ -96,11 +96,12 @@ final readonly class CheckValues
         };
     }
 
-    private function read(string $fileId): DrawnWater|InvalidValue
+    private function read(string $fileId, int $loopMeters): DrawnWater|InvalidValue
     {
         $file = HubId::from($fileId, 'fileId');
+        $drawn = $file instanceof InvalidValue ? $file : $this->files->lake($file);
 
-        return $file instanceof InvalidValue ? $file : $this->files->lake($file);
+        return $drawn instanceof InvalidValue ? $drawn : $drawn->withWater($loopMeters);
     }
 
     private static function length(float $meters): int|InvalidValue

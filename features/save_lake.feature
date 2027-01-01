@@ -39,6 +39,9 @@ Feature: Putting a lake on the list, changing it, and taking it off
         | only a way                      | NO_SHORE   |
         | a shore that is not closed      | NOT_CLOSED |
         | a shore that is there and back  | NOT_CLOSED |
+        | a shore along one way and back  | INVALID    |
+        | a shore of one place only       | INVALID    |
+        | a shore around a puddle as well | INVALID    |
         | a shore that is not on earth    | INVALID    |
 
     Scenario: Nothing is put in while its laps can't be looked for

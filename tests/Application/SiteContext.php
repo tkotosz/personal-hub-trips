@@ -390,6 +390,19 @@ final class SiteContext implements Context
         Assert::count($this->page()->list('outings')[$outing - 1]->list('photos'), $count);
     }
 
+    #[Then('/^visitors see (?:no photo|photo (\d+)) of (day|outing) (\d+) as its main one$/')]
+    public function visitorsSeeTheMainOne(string $photo, string $what, int $number): void
+    {
+        $of = $this->page()->list("{$what}s")[$number - 1];
+        if ($photo === '') {
+            Assert::false($of->has('mainPhotoId'));
+
+            return;
+        }
+        $shown = $of->list('photos')[(int) $photo - 1];
+        Assert::same($of->text('mainPhotoId'), ($what === 'day' ? $shown : $shown->in('photo'))->text('id'));
+    }
+
     #[Then('/^visitors read that "([^"]+)" made the trail, with the website "([^"]+)"$/')]
     public function visitorsReadWhoMadeIt(string $name, string $url): void
     {

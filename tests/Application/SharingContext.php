@@ -190,13 +190,20 @@ final class SharingContext implements Context
     #[Then('guests see the photo of :time large')]
     public function guestsSeeItLarge(string $time): void
     {
-        $photo = array_find(
-            $this->day()->list('photos'),
-            static fn (Json $photo): bool => str_contains($photo->text('takenAt'), "T$time:"),
-        );
-        Assert::notNull($photo);
-        $this->picture = $photo->in('large')->text('id');
+        $this->picture = $this->photoOf($time)->in('large')->text('id');
         Assert::eq($this->look($this->picture), new SharedPicture('large'));
+    }
+
+    #[Then('guests see the photo of :time as the main one of the day')]
+    public function guestsSeeItAsTheMainOne(string $time): void
+    {
+        Assert::same($this->day()->text('mainPhotoId'), $this->photoOf($time)->text('id'));
+    }
+
+    #[Then('guests see no main photo of the day')]
+    public function guestsSeeNoMainOne(): void
+    {
+        Assert::false($this->day()->has('mainPhotoId'));
     }
 
     #[Then('guests cannot have another picture')]
@@ -240,5 +247,16 @@ final class SharingContext implements Context
     private function day(): Json
     {
         return $this->page()->list('days')[0];
+    }
+
+    private function photoOf(string $time): Json
+    {
+        $photo = array_find(
+            $this->day()->list('photos'),
+            static fn (Json $photo): bool => str_contains($photo->text('takenAt'), "T$time:"),
+        );
+        Assert::notNull($photo);
+
+        return $photo;
     }
 }

@@ -78,6 +78,7 @@ final class TripsTest extends TestCase
             ->named(Name::fromTrusted('Golden Coast'))
             ->captioned(HubId::fromTrusted('p1'), Words::none())
             ->withAgain(HubId::fromTrusted('a1'))
+            ->withDay($trip->day(Day::fromTrusted('2026-05-01'))->withMainPhoto(null))
             ->withDay($trip->day(Day::fromTrusted('2026-05-02'))->noted(Words::fromTrusted('Sun'))));
 
         self::assertInstanceOf(Trip::class, $changed);
@@ -151,6 +152,23 @@ final class TripsTest extends TestCase
         self::assertTrue($waited, 'it gave up waiting for the lock');
     }
 
+    /** One before 010-main-photos writes the days anew with each change, as `write()` did then. */
+    public function testAnOlderReleaseLosesNoMainPhoto(): void
+    {
+        self::$schema = PostgresSchema::create();
+        $trips = new PostgresTrips(new Database(self::$schema->pdo));
+        $trip = self::full($trips);
+        $trips->add($trip);
+
+        self::$schema->pdo->exec(
+            'CREATE TEMPORARY TABLE read AS SELECT trip, day, title, note, photos, suggested_from FROM trip_days;'
+            . ' DELETE FROM trip_days;'
+            . ' INSERT INTO trip_days (trip, day, title, note, photos, suggested_from) SELECT * FROM read',
+        );
+
+        self::assertEquals($trip, $trips->of($trip->id));
+    }
+
     private static function full(Trips $trips): Trip
     {
         $chosen = PickedPhotos::chosen(array_map(HubId::fromTrusted(...), ['p1', 'p2']));
@@ -166,9 +184,12 @@ final class TripsTest extends TestCase
             ->withDay($trip->day(Day::fromTrusted('2026-05-01'))
                 ->called(Words::fromTrusted('The sea'))
                 ->noted(Words::fromTrusted("Wind\nall day"))
-                ->showing($chosen))
+                ->showing($chosen)
+                ->withMainPhoto(HubId::fromTrusted('p2')))
             ->withDay($trip->day(Day::fromTrusted('2026-05-02'))
-                ->showing(PickedPhotos::suggested([HubId::fromTrusted('p3')], 250)))
+                ->showing(PickedPhotos::suggested([HubId::fromTrusted('p3')], 250))
+                // one that is not among them now
+                ->withMainPhoto(HubId::fromTrusted('p9')))
             ->withDay($trip->day(Day::fromTrusted('2026-05-03'))->showing(PickedPhotos::suggested([], 0)));
     }
 

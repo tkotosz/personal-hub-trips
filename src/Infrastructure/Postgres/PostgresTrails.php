@@ -19,7 +19,7 @@ use App\Infrastructure\RandomUuid;
 use RuntimeException;
 use Turnout\Pipeline\DomainError;
 
-/** The trails in the tables `trails`, `trail_lines` and `trail_answers`. */
+/** The trails in the tables `trails`, `trail_lines`, `trail_answers` and `trail_main_photos`. */
 final readonly class PostgresTrails implements Trails
 {
     public function __construct(private Database $database)
@@ -105,7 +105,8 @@ final readonly class PostgresTrails implements Trails
             $values,
         );
         $answers = [];
-        $sql = 'SELECT trail, activity, is_part, note, photos, suggested_from FROM trail_answers'
+        $sql = 'SELECT trail, activity, is_part, note, photos, suggested_from, photo AS main_photo'
+            . ' FROM trail_answers LEFT JOIN trail_main_photos USING (trail, activity)'
             . ($values === [] ? '' : ' WHERE trail = :id') . ' ORDER BY activity COLLATE "C"';
         foreach ($this->database->rows($sql, $values) as $row) {
             $answers[$row->text('trail')][$row->text('activity')] = TrailAnswer::fromStore(
@@ -113,6 +114,7 @@ final readonly class PostgresTrails implements Trails
                 $row->numberOrNull('is_part') === 1,
                 Words::fromTrusted($row->text('note')),
                 StoredIds::photos($row),
+                StoredIds::mainPhoto($row),
             );
         }
 
@@ -149,6 +151,7 @@ final readonly class PostgresTrails implements Trails
             ],
         );
         $this->database->run('DELETE FROM trail_answers WHERE trail = :trail', ['trail' => $id]);
+        $this->database->run('DELETE FROM trail_main_photos WHERE trail = :trail', ['trail' => $id]);
         foreach ($trail->answers as $answer) {
             $this->database->run(
                 'INSERT INTO trail_answers (trail, activity, is_part, note, photos, suggested_from)'
@@ -162,6 +165,16 @@ final readonly class PostgresTrails implements Trails
                     'suggested_from' => $answer->photos?->suggestedFrom,
                 ],
             );
+            if ($answer->mainPhoto !== null) {
+                $this->database->run(
+                    'INSERT INTO trail_main_photos (trail, activity, photo) VALUES (:trail, :activity, :photo)',
+                    [
+                        'trail' => $id,
+                        'activity' => $answer->activity->asString(),
+                        'photo' => $answer->mainPhoto->asString(),
+                    ],
+                );
+            }
         }
     }
 }

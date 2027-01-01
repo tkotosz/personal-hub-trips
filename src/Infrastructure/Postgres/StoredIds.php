@@ -28,6 +28,14 @@ final readonly class StoredIds
             : throw new RuntimeException('The stored photos are too many');
     }
 
+    /** The large one of them, in the column `main_photo`. */
+    public static function mainPhoto(Row $row): ?HubId
+    {
+        $photo = $row->textOrNull('main_photo');
+
+        return $photo === null ? null : HubId::fromTrusted($photo);
+    }
+
     /** @param list<HubId> $ids */
     public static function write(array $ids): string
     {

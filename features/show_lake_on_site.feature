@@ -254,6 +254,22 @@ Feature: The laps around a lake on the owner's site
       Then visitors find no lakes
       And visitors can have none of the pictures there were
 
+    Scenario: The page of its own
+      Given the owner takes "Mirror Lake" off the site
+      And while the services answer, "Mirror Lake" has no page of its own
+      When the owner puts "Mirror Lake" on the site
+      Then it is refused: "id" is NO_PAGE
+      When "Mirror Lake" has a page of its own
+      Then visitors find no lakes
+      And the address "around-mirror-lake" leads nowhere
+
+    Scenario: The lake, while it is put on the site
+      Given the owner takes "Mirror Lake" off the site
+      And while the services answer, the owner removes the lake "Mirror Lake"
+      When the owner puts "Mirror Lake" on the site
+      Then there is no such trip, trail or lake
+      And visitors find no lakes
+
     Scenario: The lake
       Given while the services answer, the owner removes the lake "Mirror Lake"
       When the site is renewed

@@ -167,7 +167,7 @@ final class SiteContext implements Context
         Assert::same($this->last->value->isPending, $what === 'the rest follows');
     }
 
-    #[Then('there is no such trip or trail')]
+    #[Then('there is no such trip, trail or lake')]
     public function thereIsNone(): void
     {
         Assert::isInstanceOf($this->last->value, NoSuchAdventure::class);

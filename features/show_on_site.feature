@@ -134,9 +134,9 @@ Feature: A trip on the owner's site
     Scenario: A trip that is not there
       When the owner removes the trip
       And the owner puts the trip on the site
-      Then there is no such trip or trail
+      Then there is no such trip, trail or lake
       When the owner takes the trip off the site
-      Then there is no such trip or trail
+      Then there is no such trip, trail or lake
 
   Rule: A day is on the site once it has been over for 24 hours, by the clocks there
 

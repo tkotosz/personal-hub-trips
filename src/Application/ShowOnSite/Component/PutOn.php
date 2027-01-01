@@ -15,6 +15,7 @@ use App\Application\SiteCopies;
 use App\Application\SlugFor;
 use App\Domain\AdventureKind;
 use App\Domain\InvalidValue;
+use App\Domain\NoSuchLake;
 use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
 use App\Domain\SitePage;
@@ -28,12 +29,13 @@ final readonly class PutOn
         private SitePages $pages,
         private SlugFor $slug,
         private SiteCopies $copies,
+        private KeepPage $keep,
         private SettlePhotos $settle,
         private ClockInterface $clock,
     ) {
     }
 
-    public function __invoke(AdventureToPutOn $command): OnSite|InvalidValue|NoSuchTrip|NoSuchTrail|BrokenPipe
+    public function __invoke(AdventureToPutOn $command): OnSite|InvalidValue|NoSuchTrip|NoSuchTrail|NoSuchLake|BrokenPipe
     {
         $shown = $command->shown;
         $page = $command->checked->page;
@@ -43,7 +45,7 @@ final readonly class PutOn
         }
         if ($page === null) {
             $page = $this->putOn($command->checked, $shown);
-            if ($page instanceof InvalidValue) {
+            if (!$page instanceof SitePage) {
                 return $page;
             }
             // only now: until here it could be refused
@@ -57,7 +59,7 @@ final readonly class PutOn
         return new OnSite($page, isPending: false);
     }
 
-    private function putOn(Checked $checked, ShownTrip|ShownTrail|ShownLake $shown): SitePage|InvalidValue
+    private function putOn(Checked $checked, ShownTrip|ShownTrail|ShownLake $shown): SitePage|InvalidValue|NoSuchLake
     {
         // it may have been put on in the meantime
         $before = $this->pages->of($checked->adventure);
@@ -69,12 +71,10 @@ final readonly class PutOn
             $before->key ?? $this->pages->nextKey(),
             $checked->source,
         );
-        if ($this->copies->isEmpty($shown, $page)) {
-            return self::nothing($checked->adventure->kind);
-        }
 
-        // the address may have been given to another in the meantime
-        return $this->copies->keep($page) ? $page : self::taken();
+        return $this->copies->isEmpty($shown, $page)
+            ? self::nothing($checked->adventure->kind)
+            : $this->keep->keep($page);
     }
 
     public static function nothing(AdventureKind $kind): InvalidValue
@@ -87,10 +87,5 @@ final readonly class PutOn
                 => 'A lap is on the site once its rides and their days have been over for 24 hours, when none of them'
                     . ' is kept off the site: this lake has none yet.',
         });
-    }
-
-    public static function taken(): InvalidValue
-    {
-        return new InvalidValue('slug', 'SLUG_TAKEN', 'Another trip, trail or lake has or had this address.');
     }
 }

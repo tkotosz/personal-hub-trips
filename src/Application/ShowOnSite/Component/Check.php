@@ -41,7 +41,7 @@ final readonly class Check
             return $adventure;
         }
         if ($adventure instanceof Lake && !$adventure->hasPage) {
-            return new InvalidValue('id', 'NO_PAGE', 'This lake has no page of its own: only the list shows its laps.');
+            return KeepPage::noPage();
         }
         $slug = $command->slug === null ? null : Slug::from($command->slug);
         if ($slug instanceof InvalidValue) {
@@ -66,7 +66,7 @@ final readonly class Check
 
         return $slug === null || $this->pages->isFree($slug, $id)
             ? new Checked($id, $slug, $withNotes, $source, $command->photos ?? [], $page)
-            : PutOn::taken();
+            : KeepPage::taken();
     }
 
     private function sourceOf(AdventureId $trail, ?NamedSource $named): TrailSource|InvalidValue

@@ -143,10 +143,10 @@ final class LakeOnSiteContext implements Context
         $this->lakes->changeLap($ride, static fn (Lap $lap): Lap => $lap->notTheFastest(Words::fromTrusted($why)));
     }
 
-    #[When('/^"([^"]+)" has (a|no) page of its own$/')]
-    public function itHasAPage(string $lake, string $page): void
+    #[When('/^(while the services answer, )?"([^"]+)" has (a|no) page of its own$/')]
+    public function itHasAPage(string $while, string $lake, string $page): void
     {
-        $this->lakes->change($this->lakes->named($lake), static fn (Lake $lake): Lake
+        $this->when($while, fn () => $this->lakes->change($this->lakes->named($lake), static fn (Lake $lake): Lake
             => new Lake(
                 $lake->id,
                 $lake->name,
@@ -159,7 +159,7 @@ final class LakeOnSiteContext implements Context
                 $lake->way,
                 $lake->createdAt,
                 $lake->laps,
-            ));
+            )));
     }
 
     #[When('/^the owner puts "([^"]+)" on the site( without notes)?$/')]

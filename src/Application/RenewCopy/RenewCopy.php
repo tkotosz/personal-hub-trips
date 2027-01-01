@@ -11,9 +11,11 @@ use App\Application\RenewCopy\Data\NextCopy;
 use App\Application\RenewCopy\Error\NothingToRenew;
 use App\Application\ShowAdventure\Data\AdventureQuery;
 use App\Application\ShowAdventure\ShowAdventure;
+use App\Application\ShowLakes\ReadModel\ShownLake;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Domain\AdventureId;
+use App\Domain\NoSuchLake;
 use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
 use Turnout\Pipeline\BrokenPipe;
@@ -26,7 +28,7 @@ use Turnout\Pipeline\Pipeline;
  */
 final readonly class RenewCopy
 {
-    /** @return Pipeline<NextCopy, ShownTrip|ShownTrail, NothingToRenew|NoSuchTrip|NoSuchTrail|BrokenPipe> */
+    /** @return Pipeline<NextCopy, ShownTrip|ShownTrail|ShownLake, NothingToRenew|NoSuchTrip|NoSuchTrail|NoSuchLake|BrokenPipe> */
     public function __invoke(): Pipeline
     {
         return Pipeline::for(NextCopy::class, 'Renew copy')

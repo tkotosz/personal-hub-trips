@@ -50,7 +50,6 @@ CREATE TABLE site_lakes (
     -- as site_sources.source
     source text,
     -- null when it has to be made anew
-    copied_at timestamptz,
-    tried_at timestamptz
+    copied_at timestamptz
 );
 INSERT INTO site_lakes (title, text, is_on) VALUES ('Lakes', '', 0);

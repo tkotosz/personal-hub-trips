@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application;
 
+use App\Application\ShowLakes\ReadModel\ShownLake;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
 use App\Domain\Photo;
@@ -19,7 +20,7 @@ final readonly class ReadThumbnails
     {
     }
 
-    public function __invoke(ShownTrip|ShownTrail $shown): ShownTrip|ShownTrail
+    public function __invoke(ShownTrip|ShownTrail|ShownLake $shown): ShownTrip|ShownTrail|ShownLake
     {
         return $shown->withThumbnails($this->photos->thumbnails(array_values(array_map(
             static fn (Photo $photo) => $photo->id,

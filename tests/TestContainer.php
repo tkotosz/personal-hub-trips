@@ -68,8 +68,8 @@ final class TestContainer
         $activities = new InMemoryActivities();
         $photos = new InMemoryPhotos();
         $shares = new InMemoryShares();
-        $site = new InMemorySite();
         $siteLakes = new InMemorySiteLakes();
+        $site = new InMemorySite($siteLakes);
         $trips = new InMemoryTrips($shares, $site);
         $files = new InMemoryFiles();
         $clips = new InMemoryClips();

@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 namespace App\Application;
 
+use App\Application\ShowLakes\ReadModel\ShownLake;
+use App\Application\ShowLakes\ReadModel\ShownLakes;
+use App\Application\ShowLakes\ReadModel\ShownLap;
 use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrail\ReadModel\TrailPhoto;
 use App\Application\ShowTrip\ReadModel\ShownPhoto;
 use App\Application\ShowTrip\ReadModel\ShownTrip;
+use App\Domain\Activity;
 use App\Domain\AdventureId;
 use App\Domain\AdventureKind;
 use App\Domain\Lake;
+use App\Domain\Lakes;
+use App\Domain\LapFinder;
 use App\Domain\Photo;
 use App\Domain\PublicCopy;
+use App\Domain\SiteLakeList;
+use App\Domain\SiteLakes;
 use App\Domain\SitePage;
 use App\Domain\SitePages;
 use App\Domain\SiteSource;
@@ -23,8 +31,8 @@ use App\Domain\Trips;
 use Psr\Clock\ClockInterface;
 
 /**
- * Makes the copies visitors of the owner's site get. Always from the trip or the trail as it is at that moment, so
- * nothing the owner took away is in one, however old is what the services said.
+ * Makes the copies visitors of the owner's site get. Always from the trip, the trail or the lake as it is at that
+ * moment, so nothing the owner took away is in one, however old is what the services said.
  */
 final readonly class SiteCopies
 {
@@ -32,6 +40,9 @@ final readonly class SiteCopies
         private SitePages $pages,
         private Trips $trips,
         private Trails $trails,
+        private Lakes $lakes,
+        private SiteLakes $list,
+        private LapFinder $finder,
         private ClockInterface $clock,
     ) {
     }
@@ -56,9 +67,13 @@ final readonly class SiteCopies
      *
      * @param ?int $askedIn the state its page was in before they were asked (`SitePages::publish()`)
      */
-    public function publish(ShownTrip|ShownTrail $shown, ?int $askedIn): void
+    public function publish(ShownTrip|ShownTrail|ShownLake $shown, ?int $askedIn): void
     {
-        $id = AdventureId::of($shown instanceof ShownTrip ? $shown->trip : $shown->trail);
+        $id = AdventureId::of(match (true) {
+            $shown instanceof ShownTrip => $shown->trip,
+            $shown instanceof ShownTrail => $shown->trail,
+            $shown instanceof ShownLake => $shown->lake,
+        });
         // read first: a change in between then makes the copy too old, never too new
         $page = $this->pages->of($id);
         $adventure = $this->read($id);
@@ -75,57 +90,134 @@ final readonly class SiteCopies
     }
 
     /**
-     * At once with a change of the owner's, without asking any service: what was taken away is gone. Of a lake: from
-     * its page and from the list.
+     * At once with a change of the owner's, without asking any service: what was taken away is gone. Of a lake, a new
+     * one too: from its page and from the list. The page of one that no longer has any is off the site.
      */
     public function follow(Trip|Trail|Lake $changed): void
     {
-        if ($changed instanceof Lake) {
-            // nothing of a lake is on the site yet
-            return;
+        $id = AdventureId::of($changed);
+        if ($changed instanceof Lake && !$changed->hasPage) {
+            $this->pages->takeOff($id);
+        } else {
+            $this->pages->rebuild(
+                $id,
+                fn (SitePage $page, SiteSource $source): ?PublicCopy => $this->copy($changed, $page, $source),
+            );
         }
-        $this->pages->rebuild(
-            AdventureId::of($changed),
-            fn (SitePage $page, SiteSource $source): ?PublicCopy => $this->copy($changed, $page, $source),
+        if ($changed instanceof Lake) {
+            $this->list->rebuild(fn (SiteSource $source): ?array => $this->listOf($source, $changed));
+        }
+    }
+
+    /** The list of the lakes, after the removal of one of them. */
+    public function followRemoval(): void
+    {
+        $this->list->rebuild(fn (SiteSource $source): ?array => $this->listOf($source));
+    }
+
+    /** What the list of the lakes is called, and whether it is on the site: at once, without asking any service. */
+    public function keepList(SiteLakeList $list): void
+    {
+        $this->list->save($list, fn (SiteSource $source): ?array => $this->listOf($source));
+    }
+
+    /** The list of the lakes, with what the services just said. */
+    public function publishList(ShownLakes $shown): void
+    {
+        $this->list->publish(
+            new SiteSource(self::ridesOf($shown->lakes), [], []),
+            fn (SiteSource $source): ?array => $this->listOf($source),
+            $this->clock->now(),
         );
     }
 
-    /** The list of the lakes, with the removal of one of them. */
-    public function followRemoval(): void
-    {
-        // it is not on the site yet
-    }
-
     /** Whether visitors would find nothing yet. Of a trail its way is there also while nothing was done of it. */
-    public function isEmpty(ShownTrip|ShownTrail $shown, SitePage $page): bool
+    public function isEmpty(ShownTrip|ShownTrail|ShownLake $shown, SitePage $page): bool
     {
-        return $shown instanceof ShownTrip
-            && SiteTripCopy::of($shown->trip, $page, self::sourceOf($shown), $this->clock->now()) === null;
+        return match (true) {
+            $shown instanceof ShownTrip => $this->copy($shown->trip, $page, self::sourceOf($shown)) === null,
+            $shown instanceof ShownTrail => false,
+            $shown instanceof ShownLake => $this->copy($shown->lake, $page, self::sourceOf($shown)) === null,
+        };
     }
 
-    private function read(AdventureId $id): Trip|Trail|null
+    private function read(AdventureId $id): Trip|Trail|Lake|null
     {
         return match ($id->kind) {
             AdventureKind::Trip => $this->trips->of($id->id),
             AdventureKind::Trail => $this->trails->of($id->id),
-            // no lake has a page on the site yet
-            AdventureKind::Lake => null,
+            AdventureKind::Lake => $this->lakes->of($id->id),
         };
     }
 
-    private function copy(Trip|Trail $adventure, SitePage $page, SiteSource $source): ?PublicCopy
+    private function copy(Trip|Trail|Lake $adventure, SitePage $page, SiteSource $source): ?PublicCopy
     {
         $now = $this->clock->now();
         if ($adventure instanceof Trip) {
             return SiteTripCopy::of($adventure, $page, $source, $now);
+        }
+        if ($adventure instanceof Lake) {
+            return SiteLakeCopy::of($adventure, $page, $source, $this->finder, $now);
         }
         $line = $this->trails->line($adventure->id);
 
         return $line === null ? null : SiteTrailCopy::of($adventure, $line, $page, $source, $now);
     }
 
-    private static function sourceOf(ShownTrip|ShownTrail $shown): SiteSource
+    /**
+     * Called while the list is locked: only now it is read what the owner says.
+     *
+     * @param ?Lake $changed one that is being changed, or added: the store may not have it as it is yet
+     * @return ?array<string, mixed>
+     */
+    private function listOf(SiteSource $source, ?Lake $changed = null): ?array
     {
+        $lakes = $this->lakes->all();
+        if ($changed !== null) {
+            $lakes = array_filter($lakes, static fn (Lake $lake): bool => !$lake->id->equals($changed->id));
+            $lakes[] = $changed;
+            usort($lakes, static fn (Lake $a, Lake $b): int
+                => [$b->loopMeters, $b->id->asString()] <=> [$a->loopMeters, $a->id->asString()]);
+        }
+
+        return SiteLakesCopy::of(
+            $this->list->settings(),
+            $lakes,
+            $source,
+            $this->finder,
+            $this->clock->now(),
+        );
+    }
+
+    /**
+     * Also those of laps the owner said were none: they can say at any time that one was.
+     *
+     * @param list<ShownLake> $lakes
+     * @return list<Activity> each once, the first one first
+     */
+    private static function ridesOf(array $lakes): array
+    {
+        $rides = [];
+        foreach ($lakes as $lake) {
+            foreach ([...$lake->laps, ...$lake->leftOut] as $lap) {
+                foreach ($lap->drawn->found->rides as $ride) {
+                    $rides[$ride->id->asString()] = $ride;
+                }
+            }
+        }
+        usort($rides, static fn (Activity $a, Activity $b): int => $a->startedAt <=> $b->startedAt);
+
+        return $rides;
+    }
+
+    private static function sourceOf(ShownTrip|ShownTrail|ShownLake $shown): SiteSource
+    {
+        if ($shown instanceof ShownLake) {
+            return new SiteSource(self::ridesOf([$shown]), [], self::placed(array_merge(...array_map(
+                static fn (ShownLap $lap): array => $lap->photos,
+                $shown->laps,
+            ))));
+        }
         $activities = $heights = $photos = $placedBy = $onWay = [];
         if ($shown instanceof ShownTrip) {
             foreach ($shown->days as $day) {

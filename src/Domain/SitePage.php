@@ -6,18 +6,18 @@ namespace App\Domain;
 
 use DateTimeImmutable;
 
-/** A trip or a trail that is on the owner's site, and how it is shown there. */
+/** A trip, a trail or the page of a lake that is on the owner's site, and how it is shown there. */
 final readonly class SitePage
 {
     public function __construct(
         public AdventureId $adventure,
         public Slug $slug,
-        /** With the text about it and the notes of its days or outings. */
+        /** With the text about it and the notes of its days or outings. Always true for a lake. */
         public bool $withNotes,
         public DateTimeImmutable $publishedAt,
         /** What the names of its pictures are made with (`SitePages::nextKey()`). */
         public string $key,
-        /** Who made the trail: one is never on the site without. Null for a trip. */
+        /** Who made the trail: one is never on the site without. Null for a trip and a lake. */
         public ?TrailSource $source,
         /** Goes up with every change of the trip or the trail, and of what is shown. */
         public int $state = 0,

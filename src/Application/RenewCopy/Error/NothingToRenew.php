@@ -7,7 +7,7 @@ namespace App\Application\RenewCopy\Error;
 use Tkotosz\NoThrow\NoThrow;
 use Turnout\Pipeline\DomainError;
 
-/** Every copy is as its trip is. */
+/** Every copy is as what it was made of. */
 final readonly class NothingToRenew implements DomainError
 {
     #[NoThrow]

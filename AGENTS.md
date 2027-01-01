@@ -31,8 +31,9 @@ when a release needs a new setting, container or event label, which then changes
   `src/Presentation/Http/Shared/` and `Site/` are routed from outside, by their exact paths (personal-hub's
   `services/trips.yaml` and `services/site.yaml`).
 - **What visitors of the owner's site get** is named the same way in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`,
-  and again in `SiteCopiesTest`. `PostgresPublicPages` reads only `site_pages`, `site_slugs`, `site_pictures`,
-  `site_previews` and `site_plans` (a test drops the other tables). Whatever a copy says comes from the days and activities that are
+  for lakes in `SiteLakeCopy`, `SiteLakesCopy` and `SiteLakeParts`, and again in `SiteCopiesTest`. `PostgresPublicPages`
+  reads only `site_pages`, `site_slugs`, `site_pictures`, `site_previews`, `site_plans` and `site_lakes` (a test drops the
+  other tables). Whatever a copy says comes from the days and activities that are
   `isLongOver()`: a number taken from anything else tells where the owner is now. An end that is not known (`Activity::$endedAt`
   is null) is never taken for an early one. Clock times, and how far along the way a photo was taken, are only in the copy
   of a trip of one day (`Trip::isOneDay()`, never "one day in the copy": a longer trip under way has one too); that of a
@@ -44,12 +45,19 @@ when a release needs a new setting, container or event label, which then changes
   `FindTrail::change()` and `FindLake::change()` have the copy made anew (`SiteCopies::follow()`). Change a trip, a trail or a
   lake through these, and
   let a use case that takes something away ask no other service first (`ShowOnSite`: `KeepSettings`, and only then the services).
+- **Visitors see a lap only when each of its rides `isLongOver()` and none `isOffSite`** (`SiteLakeParts::seen()`), and every
+  number of a lake is made of those laps. A change of a lake or its laps calls `SiteCopies::follow()` within it, a new lake too,
+  and a removal `SiteCopies::followRemoval()`: the page and the list are both made anew.
+- **The list of the lakes has no state** (`SiteLakes`): whoever writes it asks the services first, then locks its row, and only
+  then reads the lakes (`$make`). Read none of them before the lock: what was taken away in between would come back.
+- **A lake's page has no card and no position** (SQL `NULL`): every list of adventures, of a release from before too, leaves out
+  what has none. `PublicSubgraph` takes the id of each lake out of the list (`PublicLakeList`) before it answers.
 - **Only photos the owner saw become chosen**: the app says which (`showOnSite`, `photos`). What is stored as a suggestion is
   not what they saw: the worker and every change of a trip may suggest others. And only once it is on the site (`PutOn`): a
   user error means that nothing changed.
 - **The previews come after the copies.** A copy names its cover (`PublicCopy::cover()`), and the stores of the pages keep
   `site_previews` in step with it: one of another cover, or of another file, is gone with that. The worker makes the
-  missing ones (`MakePreview`) only in a round without a copy to make; no failure of theirs breaks a round.
+  missing ones (`MakePreview`) only in a round without a copy or a list of the lakes to make; no failure of theirs breaks a round.
 - **A clip is streamed, never read as a string** (`Clips`, not `Files`), and no answer to a player is longer than
   `ClipAnswer::PART`: it has to fit into the connection's buffers, or a few paused players stop the whole service.
 - Every change of a trip moves the state of its share on, and that of a trip, a trail or a lake the state of its page on the

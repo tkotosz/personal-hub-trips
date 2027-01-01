@@ -11,6 +11,8 @@ use App\Tests\Application\CreateTripContext;
 use App\Tests\Application\FillPlanContext;
 use App\Tests\Application\FindLapsContext;
 use App\Tests\Application\HubContext;
+use App\Tests\Application\LakeOnSiteContext;
+use App\Tests\Application\LakesOnSiteContext;
 use App\Tests\Application\LapsContext;
 use App\Tests\Application\PhotosContext;
 use App\Tests\Application\PlanDaysContext;
@@ -67,6 +69,8 @@ return new Config()->withProfile(
             SaveLakeContext::class,
             ChangeLapsContext::class,
             SiteContext::class,
+            LakeOnSiteContext::class,
+            LakesOnSiteContext::class,
             PreviewContext::class,
         ),
     ),

@@ -19,6 +19,7 @@ use App\Application\ShowAdventure\ShowAdventure;
 use App\Application\ShowAdventures\Data\AdventuresQuery;
 use App\Application\ShowAdventures\ReadModel\ListedAdventures;
 use App\Application\ShowAdventures\ShowAdventures;
+use App\Application\ShowLakes\ReadModel\ShownLake;
 use App\Application\ShowOnSite\Data\AdventureToShow;
 use App\Application\ShowOnSite\Data\NamedSource;
 use App\Application\ShowOnSite\Data\OnSite;
@@ -148,7 +149,9 @@ final class SiteContext implements Context
     public function itIsRenewed(): void
     {
         $renewed = $this->pipelines->run(RenewCopy::class, new NextCopy());
-        Assert::true($renewed instanceof ShownTrip || $renewed instanceof ShownTrail);
+        Assert::true(
+            $renewed instanceof ShownTrip || $renewed instanceof ShownTrail || $renewed instanceof ShownLake,
+        );
     }
 
     #[Then('nothing on the site has to be renewed')]

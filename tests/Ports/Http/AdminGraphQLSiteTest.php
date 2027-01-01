@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Ports\Http;
 
+use App\Application\SaveLakeList\Data\LakeListToSave;
+use App\Application\SaveLakeList\SaveLakeList;
 use App\Application\ShowOnSite\Data\AdventureToShow;
 use App\Application\ShowOnSite\Data\NamedSource;
 use App\Application\ShowOnSite\Data\OnSite;
@@ -18,6 +20,7 @@ use App\Domain\AdventureId;
 use App\Domain\InvalidValue;
 use App\Domain\NoSuchAdventure;
 use App\Domain\Site;
+use App\Domain\SiteLakeList;
 use App\Domain\TrailProgress;
 use App\Tests\Support\InventedSite;
 use App\Tests\TestContainer;
@@ -115,6 +118,12 @@ final class AdminGraphQLSiteTest extends TestCase
         self::assertSame(['data' => ['showOnSite' => ['userErrors' => [
             ['path' => ['input', 'id'], 'code' => 'NO_SITE'],
         ]]]], $answer);
+        $save = static fn (bool $isOnSite): mixed => $kernel->container()->get(Pipelines::class)
+            ->run(SaveLakeList::class, new LakeListToSave('Lakes', null, $isOnSite));
+        $refused = $save(true);
+        self::assertInstanceOf(InvalidValue::class, $refused);
+        self::assertSame(['isOnSite', 'NO_SITE'], [$refused->field, $refused->code]);
+        self::assertInstanceOf(SiteLakeList::class, $save(false), 'its title can be changed all the same');
     }
 
     public function testTakingItOff(): void

@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\EndToEnd;
 
+use App\Application\SaveLakeList\Data\LakeListToSave;
+use App\Application\SaveLakeList\SaveLakeList;
+use App\Application\SiteCopies;
+use App\Domain\Lake;
+use App\Domain\Lakes;
 use App\Domain\Photo;
 use App\Domain\Previews;
 use App\Domain\PublicPages;
 use App\Domain\Renewals;
 use App\Domain\Shares;
+use App\Domain\SiteLakeList;
+use App\Domain\SiteLakes;
 use App\Domain\SitePages;
 use App\Domain\Trails;
 use App\Domain\Trips;
@@ -17,10 +24,12 @@ use App\Infrastructure\InMemory\InMemoryClips;
 use App\Infrastructure\InMemory\InMemoryFiles;
 use App\Infrastructure\InMemory\InMemoryPhotos;
 use App\Infrastructure\Json;
+use App\Infrastructure\Postgres\PostgresLakes;
 use App\Infrastructure\Postgres\PostgresPreviews;
 use App\Infrastructure\Postgres\PostgresPublicPages;
 use App\Infrastructure\Postgres\PostgresRenewals;
 use App\Infrastructure\Postgres\PostgresShares;
+use App\Infrastructure\Postgres\PostgresSiteLakes;
 use App\Infrastructure\Postgres\PostgresSitePages;
 use App\Infrastructure\Postgres\PostgresTrails;
 use App\Infrastructure\Postgres\PostgresTrips;
@@ -34,6 +43,7 @@ use Psr\Http\Message\ResponseInterface;
 use Safe\DateTimeImmutable;
 use Turnout\Console\Console;
 use Turnout\Kernel;
+use Turnout\Pipelines;
 use Turnout\Testing\CommandLines;
 use Turnout\Testing\Requests;
 use Turnout\Testing\Responses;
@@ -51,6 +61,8 @@ final class SiteTest extends TestCase
             PDO::class => self::$schema->pdo,
             Trips::class => PostgresTrips::class,
             Trails::class => PostgresTrails::class,
+            Lakes::class => PostgresLakes::class,
+            SiteLakes::class => PostgresSiteLakes::class,
             Shares::class => PostgresShares::class,
             SitePages::class => PostgresSitePages::class,
             PublicPages::class => PostgresPublicPages::class,
@@ -176,6 +188,84 @@ final class SiteTest extends TestCase
 
         $this->admin("removeTrail(id: \"$id\") { removedId }");
         self::assertSame([], $this->visit('publicAdventures { slug }')->list('publicAdventures'));
+    }
+
+    /** What the owner says about laps is said here through the store: it comes in over HTTP with its own test. */
+    public function testALake(): void
+    {
+        $container = $this->kernel->container();
+        $source = InventedSite::lakeSource();
+        $rides = $container->get(InMemoryActivities::class);
+        $rides->activities = $source->activities;
+        $container->get(InMemoryPhotos::class)->photos = $source->photos;
+        $lake = InventedSite::lake();
+        $id = $lake->id->asString();
+        $container->get(Lakes::class)->add($lake);
+
+        $put = $this->admin("showOnSite(input: { id: \"$id\" }) { site { url } userErrors { code } }");
+        self::assertSame('https://example.org/adventures/around-mirror-lake', $put->in('site')->text('url'));
+        self::assertSame(['Fog', 'Walk 1'], $this->laps());
+        self::assertFalse($this->visit('publicLakes { title }')->has('publicLakes'));
+        $list = new LakeListToSave('Lakes of Northland', null, true);
+        self::assertInstanceOf(SiteLakeList::class, $container->get(Pipelines::class)->run(SaveLakeList::class, $list));
+        self::assertFalse($this->visit('publicLakes { title }')->has('publicLakes'), 'its worker makes it');
+        $this->renew();
+        self::assertSame([['around-mirror-lake', 2]], $this->lakes());
+
+        // from here on the other services are out of reach: what is taken away is gone all the same
+        $rides->isReachable = false;
+        $container->get(InMemoryPhotos::class)->isReachable = false;
+        $follow = $container->get(SiteCopies::class);
+        $container->get(Lakes::class)->change($lake->id, static function (Lake $lake) use ($follow): Lake {
+            foreach ($lake->laps as $lap) {
+                // that of Walk 1
+                if ($lap->activities[0]->asString() === 'secret-activity-1') {
+                    $lake = $lake->withLap($lap->said(false));
+                }
+            }
+            $follow->follow($lake);
+
+            return $lake;
+        });
+        self::assertSame(['Fog'], $this->laps());
+        self::assertSame([['around-mirror-lake', 1]], $this->lakes());
+
+        $this->admin("takeOffSite(id: \"$id\") { userErrors { code } }");
+        self::assertFalse($this->visit('publicLakePage(slug: "around-mirror-lake") { name }')->has('publicLakePage'));
+        self::assertSame([], $this->visit('publicLakePages { name }')->list('publicLakePages'));
+        self::assertSame([[null, 1]], $this->lakes(), 'the lake is still in the list');
+
+        $container->get(Lakes::class)->remove($lake->id);
+        $follow->followRemoval();
+        self::assertFalse($this->visit('publicLakes { title }')->has('publicLakes'));
+    }
+
+    /** @return list<string> the names of the laps on the page of the lake */
+    private function laps(): array
+    {
+        $page = $this->visit('publicLakePage(slug: "around-mirror-lake") { laps { name } }')->in('publicLakePage');
+
+        return array_map(static fn (Json $lap): string => $lap->text('name'), $page->list('laps'));
+    }
+
+    /** @return list<array{?string, int}> the page of each lake of the list, and how many laps it has */
+    private function lakes(): array
+    {
+        $list = $this->visit('publicLakes { lakes { pageSlug sums { count } } }')->in('publicLakes');
+
+        return array_map(static fn (Json $lake): array => [
+            $lake->has('pageSlug') ? $lake->text('pageSlug') : null,
+            (int) $lake->in('sums')->number('count'),
+        ], $list->list('lakes'));
+    }
+
+    private function renew(): void
+    {
+        $console = Console::standalone($this->kernel, 'trips', 'test');
+        // a round for the copy, one for the list
+        foreach ([1, 2] as $round) {
+            self::assertSame(0, CommandLines::run($console, ['shares:renew', '--once'])->code, "round $round");
+        }
     }
 
     /** @return list<string> the names of those of the first day */

@@ -83,6 +83,9 @@ when a release needs a new setting, container or event label, which then changes
 - **A lap around a lake is kept as what was decided about it** (`Lap`): which rides it is made of, and what the owner said.
   How far, how long and where it went is asked each time. `DrawnLake` makes laps, sums, the fastest one and the way to draw in
   one place, from the activities it is given: for the owner all of them, for visitors only those they may see.
+- **The rule for a lap is `LapFinder` with `Shore`**, and looks for the stretch of a ride that closes, as a lake is often
+  ridden around on the way to somewhere else. Its limits and the order in which parts of a ride are tried were found on real
+  routes, which are not in this repository: another order finds other parts. Don't change one without trying it on real ones.
 - **What is on the site is of one of three kinds** (`AdventureKind`). Tell them apart with a `match` without a `default`: a
   lake taken for a trip empties its page.
 - The platform's services are asked only through `Activities` and `Photos`. One that does not answer as expected is a

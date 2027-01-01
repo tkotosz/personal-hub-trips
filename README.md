@@ -95,6 +95,18 @@ Changes to a trip wait for each other (a lock on its row), so two at once never 
   the line, which takes a tenth of a second for hundreds of them.
 - **Photos** of an outing are suggested and chosen as those of a day of a trip, its main photo too.
 
+## What is a lap around a lake
+
+Found in the routes of the rides, without their recordings (`LapFinder`). A way goes around a lake when 90% of the water
+is inside it, it comes near 75% of the shore, and its ends are close to each other. The outline is only the water the loop
+goes around: where the lake goes on behind a bridge, it is cut there. In this order, a lap is:
+
+- **a ride** about as long as the loop, with its own numbers;
+- **a part of a longer ride**: the stretch of it that closes. How long it took and what was climbed are its share of those of
+  the ride, so it is never the fastest. Two laps in one ride are one;
+- **rides on days in a row**, each beginning near where the last one ended. Such a lap is found once the day after it is
+  over, as another ride could be a part of it until then. A day without a ride ends it.
+
 ## What is planned
 
 - **A trip has one plan or none.** It gets one with the first thing that is said about it. Nothing of it is on the trip's own

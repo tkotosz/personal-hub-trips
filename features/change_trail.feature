@@ -96,28 +96,28 @@ Feature: Changing a trail
       When the owner opens the trail
       Then the trail has a cover
 
-    Scenario: Photos from shortly before and after it
-      Given a photo 30 minutes before "First walk"
-      And a photo 30 minutes after "First walk"
+    Scenario: Photos of its day from before and after it
+      Given a photo 300 minutes before "First walk"
+      And a photo 600 minutes after "First walk"
       When the owner chooses photos 5 and 6 of "First walk"
       And the owner opens the trail
       Then "First walk" shows 2 of 4 photos
 
-    Scenario: A photo of another time
-      Given a photo 40 minutes after "First walk"
+    Scenario: A photo of another day
+      Given a photo 1000 minutes after "First walk"
       When the owner chooses photos 1 and 5 of "First walk"
       Then it is refused: "photoIds" is NOT_OF_OUTING
 
-    Scenario: An outing goes on after its pauses
-      Given a photo 90 minutes after "First walk"
-      And the recording of "First walk" goes until "2026-05-01T11:30:00Z"
+    Scenario: An outing goes on past midnight
+      Given a photo 1000 minutes after "First walk"
+      And the recording of "First walk" goes until "2026-05-02T03:00:00Z"
       When the owner chooses photos 1 and 5 of "First walk"
       And the owner opens the trail
       Then "First walk" shows 2 of 4 photos
 
-    Scenario: While nobody can say when it ended, the time it took counts
-      Given a photo 90 minutes after "First walk"
-      And the recording of "First walk" goes until "2026-05-01T11:30:00Z"
+    Scenario: While nobody can say when it ended, it is over with its day
+      Given a photo 1000 minutes after "First walk"
+      And the recording of "First walk" goes until "2026-05-02T03:00:00Z"
       And recordings cannot be read
       When the owner chooses photos 1 and 5 of "First walk"
       Then it is refused: "photoIds" is NOT_OF_OUTING

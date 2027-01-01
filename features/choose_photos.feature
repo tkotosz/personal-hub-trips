@@ -28,6 +28,7 @@ Feature: Choosing photos
     Scenario: Many of one day
       Given 120 photos on 2026-05-02, one every 5 minutes from 09:00
       When the owner chooses all photos of day 2
+      And the owner opens the trip
       Then day 2 shows 120 of 120 photos
 
     Scenario: More than a day can show

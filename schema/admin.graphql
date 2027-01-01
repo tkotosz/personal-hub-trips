@@ -495,7 +495,7 @@ input ChooseTrailPhotosInput {
   trailId: ID!
   "One of its outings."
   activityId: ID!
-  "All that are shown of it, taken on it; at most 50. None: it shows no photos."
+  "All that are shown of it, taken on it; at most 200. None: it shows no photos."
   photoIds: [ID!]!
 }
 
@@ -537,7 +537,7 @@ input ChooseTripPhotosInput {
   tripId: ID!
   "Such as 2026-05-01."
   day: String!
-  "All that are shown on it, taken on that day; at most 50. None: it shows no photos."
+  "All that are shown on it, taken on that day; at most 200. None: it shows no photos."
   photoIds: [ID!]!
 }
 

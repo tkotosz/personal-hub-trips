@@ -123,6 +123,8 @@ final class PublicGraphQLTest extends TestCase
             photos: $photos,
         );
         $schema = WholeSchema::ofPublic();
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
 
         // everything the schema has: a field without a value where one has to be is an error
         $trip = self::ask($kernel, '{ publicTrip(slug: "silver-coast") ' . $schema->selection('PublicTrip') . ' }');
@@ -138,6 +140,8 @@ final class PublicGraphQLTest extends TestCase
         self::assertIsArray($trail['publicTrail']);
         self::assertIsArray($trail['publicTrail']['outings']);
         self::assertCount($outings, $trail['publicTrail']['outings']);
+        // the service has 128 MB
+        self::assertLessThan(90 * 1024 * 1024, memory_get_peak_usage() - $before);
 
         $all = self::ask($kernel, '{ publicAdventures ' . $schema->selection('PublicAdventure') . ' }');
         self::assertIsArray($all['publicAdventures']);

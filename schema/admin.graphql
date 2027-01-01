@@ -509,8 +509,11 @@ type TripPlanHead {
   weather: [PlanWeather!]!
   "What changed in it, the latest first."
   log: [PlanLogEntry!]!
-  "The ideas it came from."
-  ideas: [Spot!]!
+  """
+  The ideas it came from. Ask only for the `id` of each: explore knows nothing else of one that was removed, or merged into
+  another. Asked for more, that one is null, with an error.
+  """
+  ideas: [Spot]!
   "The trail it is an outing on. Null for none."
   trail: PlanTrail
   "The numbers of the stages of the trail it is for."

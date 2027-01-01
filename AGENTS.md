@@ -17,7 +17,8 @@ when a release needs a new setting, container or event label, which then changes
 
 - Hub conventions as plain code: `src/Presentation/Http/GraphQL/` (the two subgraphs, admin and public, resolvers
   running use cases; expected problems as `userErrors`, a `BrokenPipe` as a GraphQL error),
-  `src/Presentation/Http/Operations/` (health, metrics), `src/Presentation/Cli/` (`db:migrate`, `shares:renew`),
+  `src/Presentation/Http/Operations/` (health, metrics), `src/Presentation/Cli/` (`db:migrate`, `plans:fill`,
+  `shares:renew`),
   `config/services.php` (database, clock, logger, the runs kept, the spans).
 - Runs: the runs where a step threw are kept in `var/traces/` (`Traces`: no values, 200 a
   pipeline), a named volume in production (README "Failed runs"); every run and stage is a span
@@ -30,8 +31,8 @@ when a release needs a new setting, container or event label, which then changes
   `src/Presentation/Http/Shared/` and `Site/` are routed from outside, by their exact paths (personal-hub's
   `services/trips.yaml` and `services/site.yaml`).
 - **What visitors of the owner's site get** is named the same way in `SiteTripCopy`, `SiteTrailCopy` and `SiteParts`,
-  and again in `SiteCopiesTest`. `PostgresPublicPages` reads only `site_pages`, `site_slugs`, `site_pictures` and
-  `site_previews` (a test drops the other tables). Whatever a copy says comes from the days and activities that are
+  and again in `SiteCopiesTest`. `PostgresPublicPages` reads only `site_pages`, `site_slugs`, `site_pictures`,
+  `site_previews` and `site_plans` (a test drops the other tables). Whatever a copy says comes from the days and activities that are
   `isLongOver()`: a number taken from anything else tells where the owner is now. An end that is not known (`Activity::$endedAt`
   is null) is never taken for an early one. A photo's place comes from
   `SiteSource::placeOf()`: it may be a point on the way of an activity that was taken away.
@@ -57,13 +58,28 @@ when a release needs a new setting, container or event label, which then changes
   and no copy. `mainPhotoId` is null where the owner chose none; which one is large then, the pages decide.
 - A trip is changed only through `Trips::change()`, a trail through `Trails::change()`: it locks it, reads it and keeps the
   change. Never read one, change it and put it back: the app sends several changes at once.
+- **A plan is changed only through `TripPlans::changePlan()`**, under the lock of its trip; use cases go through
+  `FindPlan`. New files and what is read from the hub come before the lock: `FindPlan::changeAsGiven()` reads what was
+  given once to find every mistake, puts the files into the hub, and reads it again under the lock. It may still be
+  refused there, so a file is only ever added to the hub (`Files::put()`), never replaced.
+- **A plan has one reader**: `Given` with `PlanHead` and `PlanDay`, for GraphQL, the console and the store. A new field goes
+  there, into the schema's type and its input, and into `InventedPlan`, which the end-to-end test compares with what is
+  read again. What is kept stays readable, for the release before too: a new field of a stored document is never one that is
+  needed, and `Given::stored()` passes over what it does not know and all limits. What is accepted passes its own checks
+  when it is read again (`GivenTest`).
+- **What the site says of a plan** is `PublicPlan` and nothing else: four fields and the moment it is no longer said.
+  `StoredPlan::follow()` renews it with every change of a trip or its plan. Never say more of a trip that is still to come.
+- **A planned outing becomes part of its trail** in `PlannedOutings::take()`, called by whoever measures all activities
+  anyway (`ShowTrail`, `ShowAdventures`). It answers only for activities without an answer.
+- What a year shows comes from `StoredPlan::trips()`, two questions to the database. No activity or photo is asked for it.
 - **How far a trail is, is measured each time** (`Corridor`, `TrailProgress`), never kept or declared. The points of a
   trail are counted from its start through all of its stages (`TrailLine::points()`); those of a stage from 0.
 - The platform's services are asked only through `Activities` and `Photos`. One that does not answer as expected is a
   `SourceUnavailable`, and nothing is shown or changed; only missing recordings leave a trip without its heights.
 - Ids that go into a query as text are `HubId`s, which hold no quotes.
 - **This repository is public:** tests, examples, commit messages and pull requests use invented trips, trails, places
-  and dates. No log line says where a trip went. The files trails are made from are never in it.
+  and dates. No log line says where a trip went, and no exception, as those are logged: `HubFiles::put()` leaves out the
+  address, which has the name of the file. The files trails are made from are never in it.
 - Layers: `src/Domain/` (the model, the interfaces of what it needs), `src/Application/<UseCase>/`
   (a use case: a command in, a domain result or domain errors out; `Data/`, `Component/`,
   `Error/`, and `ReadModel/` for one that only reads), `src/Infrastructure/` (adapters of the
@@ -132,7 +148,7 @@ extension is missing: harmless here):
   their file and line, the errors each stage gives, what answers them, and `⚡` on a stage that may
   throw. `turnout map <text>` shows only the routes and commands whose name, path or class holds
   the text; `--no-files` leaves the files out. Each GraphQL endpoint is one route: the use cases its
-  resolvers run are in `AdminSubgraph` and `PublicSubgraph` (`src/Presentation/Http/GraphQL/`).
+  resolvers run are in `AdminSubgraph`, `PlanResolvers` and `PublicSubgraph` (`src/Presentation/Http/GraphQL/`).
 - `vendor/bin/turnout runs`: the runs kept in `var/traces/`, newest first, one line each: when,
   the label, the outcome (a value, which error, or broken) and the stage that broke. `--failed`
   shows the failed runs only.

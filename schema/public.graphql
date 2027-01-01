@@ -291,6 +291,17 @@ type PublicAddress {
   kind: PublicAdventureKind!
 }
 
+"A trip that is still to come, if the owner lets it be told: this is all that is ever said of it."
+type PublicPlan {
+  name: String!
+  "One sentence."
+  summary: String
+  "The month it begins in, such as 2026-06."
+  month: String!
+  "About how long it is, to ten kilometers. 0 while it is not known."
+  distanceMeters: Float!
+}
+
 type Query {
   "Those the owner put on their site: under way first, then the latest first."
   publicAdventures: [PublicAdventure!]! @listSize(assumedSize: 30)
@@ -298,4 +309,6 @@ type Query {
   publicAddress(slug: String!): PublicAddress
   publicTrip(slug: String!): PublicTrip
   publicTrail(slug: String!): PublicTrail
+  "Trips that are planned and have not begun, the next one first."
+  publicPlans: [PublicPlan!]! @listSize(assumedSize: 10)
 }

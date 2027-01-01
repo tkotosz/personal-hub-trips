@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ShowTrail\Component;
 
+use App\Application\PlannedOutings;
 use App\Application\ReadRecordings;
 use App\Application\ShowTrail\Data\CountedTrail;
 use App\Application\ShowTrail\Data\OnTrail;
@@ -12,11 +13,13 @@ use App\Application\ShowTrail\ReadModel\ShownTrail;
 use App\Application\ShowTrail\ReadModel\TrailPhoto;
 use App\Domain\Activities;
 use App\Domain\Activity;
+use App\Domain\AdventureState;
 use App\Domain\AlongTrail;
 use App\Domain\Day;
 use App\Domain\HubId;
 use App\Domain\Photo;
 use App\Domain\Photos;
+use App\Domain\Plan\PlannedTrip;
 use App\Domain\Trail;
 use App\Domain\TrailAnswer;
 use App\Domain\TrailLine;
@@ -68,6 +71,7 @@ final readonly class PutTogether
                 $counted->photos[$outing->activity->id->asString()] ?? 0,
                 $answer->photos?->isChosen() === true,
                 $answer->mainPhoto,
+                PlannedOutings::of($counted->measured->planned, $outing->activity)?->id,
             );
         }
 
@@ -81,6 +85,8 @@ final readonly class PutTogether
             self::cover($there, $photos),
             $counted->measured->site,
             $counted->measured->siteSource,
+            array_values(array_filter($counted->measured->planned, fn (PlannedTrip $trip): bool
+                => $trip->period->stateAt($this->clock->now(), $trip->zone) !== AdventureState::Finished)),
         );
     }
 

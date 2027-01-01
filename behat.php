@@ -6,14 +6,19 @@ use App\Tests\Application\ChangeTrailContext;
 use App\Tests\Application\ChangeTripContext;
 use App\Tests\Application\CreateTrailContext;
 use App\Tests\Application\CreateTripContext;
+use App\Tests\Application\FillPlanContext;
 use App\Tests\Application\HubContext;
 use App\Tests\Application\PhotosContext;
+use App\Tests\Application\PlanDaysContext;
+use App\Tests\Application\PlanTripContext;
 use App\Tests\Application\PreviewContext;
+use App\Tests\Application\PublicPlansContext;
 use App\Tests\Application\SharingContext;
 use App\Tests\Application\ShowAdventuresContext;
 use App\Tests\Application\ShowTrailContext;
 use App\Tests\Application\ShowTripContext;
 use App\Tests\Application\ShowTripsContext;
+use App\Tests\Application\ShowYearContext;
 use App\Tests\Application\SiteContext;
 use App\Tests\Application\WalksContext;
 use App\Tests\TestContainer;
@@ -33,6 +38,11 @@ return new Config()->withProfile(
             'autowire' => true,
         ])->withContexts(
             HubContext::class,
+            PlanTripContext::class,
+            PlanDaysContext::class,
+            ShowYearContext::class,
+            FillPlanContext::class,
+            PublicPlansContext::class,
             CreateTripContext::class,
             ShowTripContext::class,
             ShowTripsContext::class,

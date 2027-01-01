@@ -7,6 +7,7 @@ namespace App\Infrastructure\InMemory;
 use App\Domain\AdventureId;
 use App\Domain\Cover;
 use App\Domain\Photo;
+use App\Domain\Plan\PublicPlan;
 use App\Domain\Previews;
 use App\Domain\PublicCopy;
 use App\Domain\PublicPage;
@@ -26,6 +27,8 @@ use function Safe\json_encode;
 /** What is on the owner's site in memory, for the owner and for visitors: for the tests. */
 final class InMemorySite implements SitePages, PublicPages, Previews
 {
+    /** @var array<string, ?PublicPlan> by the id of the trip, kept by the store of the trips */
+    public array $plans = [];
     /** @var array<string, SitePage> by the id of the trip or the trail, those taken off too */
     private array $pages = [];
     /** @var array<string, true> by the same id */
@@ -153,6 +156,18 @@ final class InMemorySite implements SitePages, PublicPages, Previews
         usort($copies, static fn (array $a, array $b): int => [$b[0], $b[1]] <=> [$a[0], $a[1]]);
 
         return array_column($copies, 2);
+    }
+
+    public function plans(DateTimeImmutable $now): array
+    {
+        $plans = array_values(array_filter(
+            $this->plans,
+            static fn (?PublicPlan $plan): bool => $plan !== null && $plan->beginsAt > $now,
+        ));
+        usort($plans, static fn (PublicPlan $a, PublicPlan $b): int
+            => [$a->beginsAt, $a->name] <=> [$b->beginsAt, $b->name]);
+
+        return $plans;
     }
 
     public function cardAt(Slug $slug): ?PublicPage

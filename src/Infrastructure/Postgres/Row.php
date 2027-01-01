@@ -29,6 +29,11 @@ final readonly class Row
         return is_string($value) ? $value : null;
     }
 
+    public function number(string $column): int
+    {
+        return $this->numberOrNull($column) ?? throw new RuntimeException("The column $column has no number");
+    }
+
     public function numberOrNull(string $column): ?int
     {
         $value = $this->columns[$column] ?? null;

@@ -210,3 +210,54 @@ Feature: The page of a trail
       When the owner opens the trail
       Then the photos of "First walk" are at "km 4, away, km 5"
       And its recording was read once
+
+  Rule: What is planned on the trail is part of it once it is done
+
+    Background:
+      Given today is 2026-04-20
+      And the trip "Spring walk" from 2026-05-01 to 2026-05-02 in "Europe/London"
+      And the trip is planned on the stages "1, 2" of the trail
+
+    Scenario: Before, it stands on the page
+      Given the trip "Lake ride" from 2026-04-25 to 2026-04-25 in "Europe/London"
+      When the owner opens the trail
+      Then these outings are planned:
+        | name        | from       | to         | stages |
+        | Spring walk | 2026-05-01 | 2026-05-02 | 1, 2   |
+      And there are no outings
+
+    Scenario: After, what was done on its days is an outing
+      Given these activities along the trail:
+        | id     | name          | sport   | started              | from | to  | away |
+        | before | Evening walk  | hiking  | 2026-04-30T18:00:00Z | 0    | 5   | 0    |
+        | first  | To the mill   | hiking  | 2026-04-30T23:30:00Z | 0    | 9   | 0    |
+        | ride   | To the shop   | cycling | 2026-05-01T18:00:00Z | 9    | 12  | 0    |
+        | stroll | Around the inn | walking | 2026-05-02T18:00:00Z | 9    | 9.3 | 2    |
+        | second | To the lake   | hiking  | 2026-05-02T08:00:00Z | 9    | 20  | 0    |
+      And today is 2026-05-03
+      When the owner opens the trail
+      Then the outings are "To the mill, To the lake"
+      And "To the mill" was done on the trip "Spring walk"
+      And the owner is asked about "Evening walk", all likely ones
+      And no outings are planned
+
+    Scenario: The list of adventures knows it, too
+      Given these activities along the trail:
+        | id    | name        | sport  | started              | from | to |
+        | first | To the mill | hiking | 2026-05-01T08:00:00Z | 0    | 10 |
+      And today is 2026-05-03
+      When the owner opens the list of adventures
+      Then the adventures are:
+        | name        | from       | to         | state    | done        |
+        | Spring walk | 2026-05-01 | 2026-05-02 | finished |             |
+        | Silver Way  | 2026-05-01 | 2026-05-01 | ongoing  | 10 of 40 km |
+
+    Scenario: The owner takes it off
+      Given these activities along the trail:
+        | id    | name        | sport  | started              | from | to |
+        | first | To the mill | hiking | 2026-05-01T08:00:00Z | 0    | 10 |
+      And the owner opened the trail
+      And the owner says "To the mill" is not part of the trail
+      When the owner opens the trail
+      Then there are no outings
+      And "To the mill" was declined

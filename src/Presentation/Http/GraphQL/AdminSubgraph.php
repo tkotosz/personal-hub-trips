@@ -62,6 +62,7 @@ use App\Domain\InvalidValue;
 use App\Domain\NoSuchAdventure;
 use App\Domain\NoSuchTrail;
 use App\Domain\NoSuchTrip;
+use App\Domain\Plan\PlanMistakes;
 use App\Domain\Site;
 use App\Domain\SitePage;
 use App\Domain\Trail;
@@ -87,6 +88,7 @@ final class AdminSubgraph
     public function __construct(
         private readonly Pipelines $pipelines,
         private readonly TripFields $fields,
+        private readonly PlanResolvers $plans,
         private readonly Site $site,
     ) {
     }
@@ -96,6 +98,7 @@ final class AdminSubgraph
         return $this->subgraph ??= new Subgraph(
             sdl: file_get_contents(dirname(__DIR__, 4) . '/schema/admin.graphql'),
             resolvers: [
+                ...$this->plans->all(),
                 'Query.trips' => fn (): array => $this->trips(),
                 'Query.trip' => fn (mixed $root, array $args): ?array => $this->trip(self::text($args, 'id')),
                 'Mutation.createTrip' => fn (mixed $root, array $args): array => $this->create(self::input($args)),
@@ -180,6 +183,8 @@ final class AdminSubgraph
             self::text($input, 'from'),
             self::text($input, 'to'),
             self::text($input, 'timeZone'),
+            self::texts($input, 'ideaIds'),
+            ($input['areDatesSettled'] ?? true) === true,
         )), 'id');
     }
 
@@ -313,7 +318,7 @@ final class AdminSubgraph
      * @param string $id where the trip's id stands in the input
      * @return array<string, mixed>
      */
-    private function changed(Trip|InvalidValue|NoSuchTrip|BrokenPipe $result, string $id): array
+    private function changed(Trip|InvalidValue|PlanMistakes|NoSuchTrip|BrokenPipe $result, string $id): array
     {
         return match (true) {
             $result instanceof BrokenPipe => throw self::failure($result),
@@ -322,6 +327,10 @@ final class AdminSubgraph
                 'userErrors' => [self::noSuchTrip(['input', $id])],
             ],
             $result instanceof InvalidValue => ['trip' => null, 'userErrors' => [self::invalid($result)]],
+            $result instanceof PlanMistakes => [
+                'trip' => null,
+                'userErrors' => PlanResolvers::mistakes($result, ['input']),
+            ],
             // called by GraphQL only when it is asked for
             default => ['trip' => fn (): ?array => $this->trip($result->id->asString()), 'userErrors' => []],
         };

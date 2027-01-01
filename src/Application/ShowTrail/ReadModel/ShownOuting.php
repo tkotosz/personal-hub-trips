@@ -8,6 +8,7 @@ use App\Domain\Activity;
 use App\Domain\Day;
 use App\Domain\HubId;
 use App\Domain\Passage;
+use App\Domain\Uuid;
 use App\Domain\Words;
 
 /** An activity that is part of a trail, as the trail's page shows it. */
@@ -19,6 +20,7 @@ final readonly class ShownOuting
      * @param list<TrailPhoto> $photos in the order they were taken
      * @param int $photoCount all that were taken on it
      * @param ?HubId $main the one the owner chose as the large one, also while it is not among the photos
+     * @param ?Uuid $trip the planned one it was done on
      */
     public function __construct(
         public Activity $activity,
@@ -30,6 +32,7 @@ final readonly class ShownOuting
         public int $photoCount,
         public bool $arePhotosChosen,
         public ?HubId $main,
+        public ?Uuid $trip = null,
     ) {
     }
 

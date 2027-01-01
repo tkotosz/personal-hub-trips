@@ -4,30 +4,42 @@ declare(strict_types=1);
 
 namespace App\Application\ShowTrail\Component;
 
+use App\Application\PlannedOutings;
 use App\Application\ShowTrail\Data\FoundTrail;
 use App\Application\ShowTrail\Data\MeasuredTrail;
 use App\Application\ShowTrail\Data\OnTrail;
 use App\Domain\Activities;
 use App\Domain\Corridor;
+use App\Domain\NoSuchTrail;
+use App\Domain\Plan\TripPlans;
 
-/** Every activity against the trail: those the owner said yes to, and those that may be part of it too. */
+/** Every activity against the trail: those that are part of it, and those that may be. */
 final readonly class Measure
 {
-    public function __construct(private Activities $activities)
-    {
+    public function __construct(
+        private Activities $activities,
+        private TripPlans $plans,
+        private PlannedOutings $outings,
+    ) {
     }
 
-    public function __invoke(FoundTrail $found): MeasuredTrail
+    public function __invoke(FoundTrail $found): MeasuredTrail|NoSuchTrail
     {
         $corridor = Corridor::of($found->line);
+        $activities = $this->activities->all();
+        $planned = $this->plans->onTrails()[$found->trail->id->asString()] ?? [];
+        $trail = $this->outings->take($found->trail, $planned, $corridor, $activities);
+        if ($trail instanceof NoSuchTrail) {
+            return $trail;
+        }
         $outings = $asked = $declined = [];
-        foreach ($this->activities->all() as $activity) {
-            $answer = $found->trail->answer($activity->id);
+        foreach ($activities as $activity) {
+            $answer = $trail->answer($activity->id);
             if ($answer?->isPart === true) {
                 $outings[] = new OnTrail($activity, $corridor->passageOf($activity));
             } elseif ($answer !== null) {
                 $declined[] = $activity;
-            } elseif ($found->trail->kind->takes($activity->sport)) {
+            } elseif ($trail->kind->takes($activity->sport)) {
                 $passage = $corridor->passageOf($activity);
                 if ($passage->touches()) {
                     $asked[] = new OnTrail($activity, $passage);
@@ -39,11 +51,12 @@ final readonly class Measure
                 <=> [$a->passage->isMostlyOnIt(), $a->activity->startedAt]);
 
         return new MeasuredTrail(
-            $found->trail,
+            $trail,
             $found->line,
             $outings,
             $asked,
             $declined,
+            $planned,
             $found->site,
             $found->siteSource,
             $found->photosSeen,

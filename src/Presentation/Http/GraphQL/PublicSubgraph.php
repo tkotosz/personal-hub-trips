@@ -10,7 +10,10 @@ use App\Application\OpenPublicPage\Data\PublicPageQuery;
 use App\Application\OpenPublicPage\OpenPublicPage;
 use App\Application\ShowPublicAdventures\Data\PublicAdventuresQuery;
 use App\Application\ShowPublicAdventures\ShowPublicAdventures;
+use App\Application\ShowPublicPlans\Data\PublicPlansQuery;
+use App\Application\ShowPublicPlans\ShowPublicPlans;
 use App\Domain\NoSuchPage;
+use App\Domain\Plan\PublicPlan;
 use App\Domain\PublicPage;
 use App\Domain\Site;
 use RuntimeException;
@@ -42,6 +45,7 @@ final class PublicSubgraph
                 'Query.publicAddress' => fn (mixed $root, array $args): ?array => $this->address(self::slug($args)),
                 'Query.publicTrip' => fn (mixed $root, array $args): ?array => $this->page(self::slug($args), false),
                 'Query.publicTrail' => fn (mixed $root, array $args): ?array => $this->page(self::slug($args), true),
+                'Query.publicPlans' => fn (): array => $this->plans(),
                 'PublicPicture.small' => fn (mixed $picture): string => $this->site->smallPicture(self::name($picture)),
                 'PublicPicture.large' => fn (mixed $picture): ?string
                     => is_array($picture) && ($picture['hasLarge'] ?? null) === true
@@ -86,6 +90,22 @@ final class PublicSubgraph
                 'preview' => $page->preview === null ? null : $this->site->preview($page->preview),
             ],
         };
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function plans(): array
+    {
+        $shown = $this->pipelines->run(ShowPublicPlans::class, new PublicPlansQuery());
+
+        // each field is named here on purpose
+        return $shown instanceof BrokenPipe
+            ? throw self::failure($shown)
+            : array_map(static fn (PublicPlan $plan): array => [
+                'name' => $plan->name,
+                'summary' => $plan->summary,
+                'month' => $plan->month,
+                'distanceMeters' => $plan->distanceMeters,
+            ], $shown->plans);
     }
 
     /** @return array<mixed> */

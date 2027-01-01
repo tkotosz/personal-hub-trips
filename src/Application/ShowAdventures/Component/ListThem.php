@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace App\Application\ShowAdventures\Component;
 
+use App\Application\PlannedOutings;
 use App\Application\ShowAdventures\Data\AdventuresQuery;
 use App\Application\ShowAdventures\ReadModel\ListedAdventure;
 use App\Application\ShowAdventures\ReadModel\ListedAdventures;
 use App\Application\ShowAdventures\ReadModel\ListedTrail;
 use App\Domain\Activities;
 use App\Domain\Activity;
-use App\Domain\AdventureState;
 use App\Domain\Corridor;
 use App\Domain\Day;
 use App\Domain\Photo;
 use App\Domain\Photos;
+use App\Domain\Plan\PlannedTrip;
+use App\Domain\Plan\TripPlans;
 use App\Domain\Shares;
 use App\Domain\SitePages;
 use App\Domain\Trail;
@@ -34,6 +36,8 @@ final readonly class ListThem
         private SitePages $pages,
         private Activities $activities,
         private Photos $photos,
+        private TripPlans $plans,
+        private PlannedOutings $outings,
         private ClockInterface $clock,
     ) {
     }
@@ -42,29 +46,33 @@ final readonly class ListThem
     {
         $trips = $this->trips->all();
         $trails = $this->trails->all();
-        $activities = array_any($trails, static fn (Trail $trail): bool => $trail->outings() !== [])
-            ? $this->activities->all()
-            : [];
+        $onTrails = $this->plans->onTrails();
+        $hasOutings = static fn (Trail $trail): bool => $trail->outings() !== [];
+        $activities = $onTrails !== [] || array_any($trails, $hasOutings) ? $this->activities->all() : [];
         // what was said about activities that are gone is not on their pages
-        $trails = array_map(static fn (Trail $trail): Trail => $trail->onlyWith($activities), $trails);
+        $trails = array_map(fn (Trail $trail): Trail
+            => $this->withPlanned($trail, $onTrails, $activities)->onlyWith($activities), $trails);
         $covers = $this->photos->of(array_values(array_filter(array_map(
             static fn (Trip|Trail $adventure) => $adventure->coverPhoto(),
             [...$trips, ...$trails],
         ))));
         $shares = $this->shares->all();
         $pages = $this->pages->all();
+        $planned = $this->plans->planned();
+        $now = $this->clock->now();
 
         $listed = array_map(
-            fn (Trip $trip): ListedAdventure => new ListedAdventure(
+            static fn (Trip $trip): ListedAdventure => new ListedAdventure(
                 $trip->id,
                 $trip->name,
                 null,
                 $trip->period->first(),
                 $trip->period->last(),
-                $this->stateOf($trip),
+                $trip->period->stateAt($now, $trip->zone),
                 self::cover($trip, $covers),
                 isset($shares[$trip->id->asString()]),
                 isset($pages[$trip->id->asString()]),
+                isset($planned[$trip->id->asString()]),
             ),
             $trips,
         );
@@ -87,15 +95,19 @@ final readonly class ListThem
         return new ListedAdventures($listed);
     }
 
-    private function stateOf(Trip $trip): AdventureState
+    /**
+     * @param array<string, non-empty-list<PlannedTrip>> $onTrails
+     * @param list<Activity> $activities
+     */
+    private function withPlanned(Trail $trail, array $onTrails, array $activities): Trail
     {
-        $today = Day::of($this->clock->now(), $trip->zone);
+        $planned = $onTrails[$trail->id->asString()] ?? [];
+        $line = $planned === [] ? null : $this->trails->line($trail->id);
+        $taken = $line === null
+            ? $trail
+            : $this->outings->take($trail, $planned, Corridor::of($line), $activities);
 
-        return match (true) {
-            $today->isBefore($trip->period->first()) => AdventureState::Planned,
-            $trip->period->last()->isBefore($today) => AdventureState::Finished,
-            default => AdventureState::Ongoing,
-        };
+        return $taken instanceof Trail ? $taken : $trail;
     }
 
     /** @param list<Activity> $activities the first one first */
@@ -126,6 +138,7 @@ final readonly class ListThem
             $cover,
             false,
             $isOnSite,
+            false,
         );
     }
 

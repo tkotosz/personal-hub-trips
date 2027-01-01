@@ -12,6 +12,8 @@ final class InMemoryFiles implements Files
 {
     /** @var array<string, string> bytes by file */
     public array $files = [];
+    /** @var array<string, string> of those that were put there, by id */
+    public array $paths = [];
     /** @var list<string> those of other services */
     public array $notForUs = [];
 
@@ -22,5 +24,19 @@ final class InMemoryFiles implements Files
         }
 
         return $this->files[$file] ?? null;
+    }
+
+    public function nameOf(string $file): ?string
+    {
+        return $this->read($file) === null ? null : basename($this->paths[$file] ?? $file);
+    }
+
+    public function put(string $path, string $bytes, string $mediaType): ?string
+    {
+        $id = 'put-' . md5($path);
+        $this->files[$id] ??= $bytes;
+        $this->paths[$id] = $path;
+
+        return $this->files[$id] === $bytes ? $id : null;
     }
 }

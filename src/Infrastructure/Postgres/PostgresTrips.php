@@ -9,6 +9,7 @@ use App\Domain\HubId;
 use App\Domain\Name;
 use App\Domain\NoSuchTrip;
 use App\Domain\Period;
+use App\Domain\Plan\TripPlan;
 use App\Domain\TimeZone;
 use App\Domain\Trip;
 use App\Domain\TripDay;
@@ -41,18 +42,26 @@ final readonly class PostgresTrips implements Trips
         return $this->read('WHERE id = :id', ['id' => $id->asString()])[0] ?? null;
     }
 
-    public function add(Trip $trip): void
+    public function add(Trip $trip, ?TripPlan $plan = null): void
     {
-        $this->database->atOnce(function () use ($trip): void {
+        $this->database->atOnce(function () use ($trip, $plan): void {
             $this->write($trip);
+            if ($plan !== null) {
+                StoredPlan::write($this->database, $trip->id, $plan);
+            }
         });
+    }
+
+    /** Within a transaction: whoever changes the trip, or what is planned for it, waits here until that is over. */
+    public function locked(Uuid $id): ?Trip
+    {
+        return $this->read('WHERE id = :id', ['id' => $id->asString()], 'FOR UPDATE')[0] ?? null;
     }
 
     public function change(Uuid $id, callable $change): Trip|DomainError
     {
         return $this->database->atOnce(function () use ($id, $change): Trip|DomainError {
-            // whoever changes it too waits here until this change is kept
-            $trip = $this->read('WHERE id = :id', ['id' => $id->asString()], 'FOR UPDATE')[0] ?? null;
+            $trip = $this->locked($id);
             if ($trip === null) {
                 return new NoSuchTrip();
             }
@@ -65,6 +74,7 @@ final readonly class PostgresTrips implements Trips
                     ['id' => $id->asString()],
                 );
                 SiteState::moveOn($this->database, $id);
+                StoredPlan::follow($this->database, $id);
             }
 
             return $changed;

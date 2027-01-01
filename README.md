@@ -11,16 +11,19 @@ far it is, what was done and what is ahead.
   each time a trip is opened, so a new name or a new photo shows at once.
 - **A trail** is a name, a line from a GPX file, and the activities the owner said are part of it. How far it is, is
   measured. See "How far a trail is".
+- **A plan** is what the owner prepares for a trip: as a whole, and day by day with its way, its times and its night. See
+  "What is planned".
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `trips`, `trip(id)` (everything its page shows, in
   one answer), and `createTrip`, `changeTrip`, `changeTripDay`, `chooseTripPhotos`, `chooseMainPhoto`, `captionTripPhoto`,
   `leaveOutTripActivity`, `shareTrip`, `stopSharingTrip`, `removeTrip`; `trail(id)`, and `createTrail`, `changeTrail`,
   `drawTrail`, `answerTrailActivity`, `noteTrailOuting`, `chooseTrailPhotos`, `chooseOutingMainPhoto`, `removeTrail`;
-  `adventures`, trips and trails in one list; `showOnSite`, `takeOffSite` for both.
+  `adventures`, trips and trails in one list; `showOnSite`, `takeOffSite` for both; `tripYear(year)` and `tripPlan(id)`, and
+  `changeTripPlan`, `saveTripPlanDay`, `drawTripPlanDay`, `choosePlanVersion`, `tickTripTodo`, `setDaysOffAllowance`.
 - **For guests of a shared trip**, reached from outside: `GET /trip/<address>/data` (JSON) and
   `GET /trip/<address>/photos/<name>` (WebP). See "Sharing".
 - **For visitors of the owner's site**: public GraphQL at `/graphql/public` (`schema/public.graphql`), asked by the
-  platform's gateway for visitors: `publicAdventures`, `publicAddress`, `publicTrip`, `publicTrail`. And, reached from
-  outside, `GET /pictures/<name>/small` and `/large` (WebP), and `/preview` (JPEG). See "On the owner's site".
+  platform's gateway for visitors: `publicAdventures`, `publicAddress`, `publicTrip`, `publicTrail`, `publicPlans`. And,
+  reached from outside, `GET /pictures/<name>/small` and `/large` (WebP), and `/preview` (JPEG). See "On the owner's site".
 - **No events:** it publishes and consumes none, so there is no outbox and no broker connection.
 - `GET /health`, `GET /metrics` (`trips_trips`, `trips_trails`, `trips_shared`, `trips_on_site`, `trips_recordings`); JSON logs,
   traces, migrations in the `-migrate` container, as personal-hub's service contract asks. Kept in its own database.
@@ -62,14 +65,72 @@ Changes to a trip wait for each other (a lock on its row), so two at once never 
   are measured on the new line.
 - **What counts:** a part of the trail once an outing came within 150 meters of it. A stage is done from 80% on, and then
   counts in full. A stamp is reached within 150 meters.
-- **Which activities are part of it** only the owner says (`answerTrailActivity`): a round trip can share half of its way
+- **Which activities are part of it** the owner says (`answerTrailActivity`): a round trip can share half of its way
   with a trail and mean something else. The page asks about every activity of the right kind (on foot, or by bike) that was
   on a kilometer of the trail or more. It is a likely one when half of its own way was on the trail.
+- **What was planned is not asked about:** an activity of the right kind that was on a kilometer of the trail or more,
+  and began on a day of a trip planned on it, is part of the trail by itself. It becomes so when the trail, or the list
+  of adventures, is opened, or when the trail's copy for the site is renewed. An answer of the owner is never changed,
+  so what they take off stays off. On the owner's site it stands as every other outing of the trail. Outings that are
+  still to come stand on the trail's page (`planned`), and one that was done names its trip (`tripId`).
 - **The stages of an outing** are those it was about: half of the stage, or a kilometer that was a fifth or more of what it did
   of the trail. Starting a little before a stage counts for how far the trail is, but not as an outing of the stage before.
-- **Nothing of this is kept.** Each time a page is opened, all activities are asked for in one question and compared with
+- **Nothing of this is kept** but the answers. Each time a page is opened, all activities are asked for in one question and compared with
   the line, which takes a tenth of a second for hundreds of them.
 - **Photos** of an outing are suggested and chosen as those of a day of a trip, its main photo too.
+
+## What is planned
+
+- **A trip has one plan or none.** It gets one with the first thing that is said about it. Nothing of it is on the trip's own
+  page, in a copy for guests, or on the page of the trip on the owner's site.
+- **The days are kept by their number**, not by their date: a trip that moves takes them along, and one that gets shorter
+  keeps the plan of the days it lost, for when it has them again.
+- **A plan is a document**, read by one reader (`Given`, `PlanHead`, `PlanDay`), whoever gives it: the app, Claude or the
+  console. All that is wrong in it is said at once, each with the way to it (`day.route.line`), and then nothing is kept.
+- **The plan as a whole is changed in parts** (`changeTripPlan`): what is left out stays. **A day is saved as a whole**
+  (`saveTripPlanDay`) with the version that was read: when someone else changed it meanwhile, it is refused (`CHANGED`). What
+  is heavy stays when it is left out: the line and the file of a way, the picture of a sight. Those of versions, other ways
+  and sights are found by name. An empty text takes one away.
+- **An outing on a trail** is planned like any trip: its plan names the trail (`trailId`) and the stages it is for
+  (`stages`). See "How far a trail is" for what happens once it is done.
+- **A way comes from a GPX file** in this service's own folder of the hub's files, or from one that is given as text
+  (`gpx`, at most 2 MB): that one is put there as it is, to the last byte (`trips/<trip>/<file name>`), once everything else
+  given with it is right. The page gets at most 600 points of it, the bike computer the file. Given with a line of its own,
+  the file is only kept: it may have no heights, or no track.
+- **No file in the hub is ever replaced**, as a plan may still have it: a new one of the same name gets a number
+  (`mill (2).gpx`). One that a day no longer has, or that came with a change that was refused after all, stays there.
+- **A ferry is no riding:** more than a kilometer between two points, in a file that has them much closer elsewhere, or
+  more than a kilometer over the sea, with a point about every 100 meters, each at height 0, and closer ones on land. A file
+  does not say which it is, so the distance that is given beside it counts more. A rise of less than 5 meters is none.
+- **Versions** are the ways a day can go; one is chosen, and those of other days that go with it are chosen with it.
+  Distances of a year (`tripYear`) come from the chosen one. A year is read from sums kept beside the days, without asking
+  another service.
+- **Visitors of the owner's site** read only the name, the sentence, the month and the length to ten kilometers
+  (`publicPlans`), only of trips the owner allows it for (`isOnSite`), and only until the trip begins. It is a copy of its own
+  (`site_plans`), which every change of the trip and its plan renews. When a release from before it moves a trip, the
+  database deletes that trip's copy, until the next change.
+
+### Filling in a plan
+
+`plans:fill` reads one JSON document from the standard input and gives the id of the trip:
+
+```sh
+vendor/bin/turnout plans:fill < plan.json                  # makes the trip
+vendor/bin/turnout plans:fill --trip=<id> < plan.json      # fills in one without a plan
+vendor/bin/turnout plans:fill --trip=<id> --again < plan.json   # changes a plan: what is not in the document stays
+```
+
+```json
+{
+  "trip": { "name": "Silver Coast", "from": "2026-05-01", "to": "2026-05-03", "timeZone": "Europe/London" },
+  "plan": { "summary": "From the gate to the mill", "todos": [{ "what": "Book the ferry", "isHard": true }] },
+  "days": [{ "number": 1, "kind": "RIDE", "title": "To the mill", "route": { "fileName": "mill.gpx", "gpx": "<gpx …" } }]
+}
+```
+
+`plan` is a `ChangeTripPlanInput` without `tripId`, and a day a `PlanDayInput` with its `number` (`schema/admin.graphql`).
+With `--trip`, `trip` may be left out; given, it has to be as the trip is. A document with a mistake is refused as a whole,
+with a list of them (exit code 2).
 
 ## Sharing
 
@@ -113,7 +174,8 @@ read it there, so it says less than a shared trip:
   (`src/Application/`), and once more in `SiteCopiesTest`. Never in it: ids of the hub, clock times, activities left out,
   asked about or declined, virtual rides, what the temperature felt like, the country of a town. The weather is rounded (whole
   degrees and meters per second, one of eight directions): the exact values would say at which hours the owner was out.
-  `/graphql/public` and the pictures read only the tables `site_pages`, `site_slugs`, `site_pictures` and `site_previews`.
+  `/graphql/public` and the pictures read only the tables `site_pages`, `site_slugs`, `site_pictures`, `site_previews` and
+  `site_plans`.
 - **What the owner takes away is gone with that change**, also while other services are down: the copy is made anew
   within it, from the trip or trail as it is now and what the services said the last time (`site_sources`, which no
   visitor's question reads). A photo that got its place from an activity taken away has no place any more. What was added
@@ -180,7 +242,7 @@ site. It has vips, for the previews.
 | `ACTIVITIES_URL` | The admin subgraph of `activities`; empty: `http://activities:8080/graphql/admin` |
 | `EXPLORE_URL` | The admin subgraph of `explore`, which knows the towns, 0.8.0 or later; empty: `http://explore:8080/graphql/admin` |
 | `PHOTOS_URL` | The admin subgraph of `photos`, 1.2.0 or later; empty: `http://photos:8080/graphql/admin` |
-| `FILES_URL` | The service `files`: the lines of trails in this service's own folder, and the folder `photos`, which it may read; empty: `http://files:8080` |
+| `FILES_URL` | The service `files`: the lines of trails and the files of plans in this service's own folder, where it also puts new ones, and the folder `photos`, which it may read; empty: `http://files:8080` |
 | `SHARE_BASE_URL` | Where guests open a shared trip, without a slash at the end; empty: `https://share.localhost` |
 | `SITE_BASE_URL` | The owner's public site, such as `https://example.org`; the server and `shares:renew` get the same. Empty: the hub has none, and `showOnSite` answers `NO_SITE` |
 | `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
@@ -189,6 +251,7 @@ site. It has vips, for the previews.
 |---|---|
 | (the image's own) | The HTTP server |
 | `vendor/bin/turnout db:migrate` | Once before each new version starts |
+| `vendor/bin/turnout plans:fill` | By hand: makes or fills in a planned trip from a document ("Filling in a plan") |
 | `vendor/bin/turnout shares:renew` | Always running, once: keeps the copies of shared trips and of the owner's site up to date, and makes the previews of its pages |
 
 It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-traces` on the hub.
@@ -197,6 +260,7 @@ It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/` (`ShowTrip`, `CreateTrip`,
 `ChoosePhotos`, …), `src/Infrastructure/` (PostgreSQL, the platform's services, GPX files, vips,
-in memory), and the ways in: `src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`, `shares:renew`). The five kinds of tests: `features/` (Behat),
+in memory), and the ways in: `src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`, `plans:fill`,
+`shares:renew`). The five kinds of tests: `features/` (Behat),
 `tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`. Every trip and trail in
 them is invented.

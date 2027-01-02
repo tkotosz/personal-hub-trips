@@ -32,6 +32,14 @@
       <place:kind>bakery</place:kind>
     </extensions>
   </wpt>
+  <wpt lat="39.8" lon="2.9102">
+    <name>Boat, Port Vell</name>
+    <cmt>ferry</cmt>
+    <type>transport</type>
+    <extensions>
+      <place:kind>ferry</place:kind>
+    </extensions>
+  </wpt>
   <wpt lat="39.8005" lon="2.9142">
     <name>Chapel &amp; well</name>
     <cmt>monument</cmt>
@@ -76,7 +84,7 @@
     </extensions>
   </wpt>
   <wpt lat="39.7992" lon="2.9335">
-    <name>Cala Petita</name>
+    <name>Beach, Cala Petita</name>
     <cmt>swimming</cmt>
     <type>generic</type>
     <extensions>

@@ -6,6 +6,7 @@ namespace App\Domain\Plan;
 
 use function Safe\preg_match;
 use function Safe\preg_replace;
+use function Safe\preg_split;
 
 /**
  * How places come onto the track for Garmin Connect, which leaves out every one that is beside it. The rules are in
@@ -173,7 +174,8 @@ final readonly class OntoTrack
     private static function ownName(string $name, PlaceKind $kind): string
     {
         $isGeneric = static fn (string $words): bool => in_array(mb_strtolower($words), $kind->generic(), true);
-        [$first, $rest] = [...explode(': ', $name, 2), ''];
+        // as in "Drinking water: Old tap" and "Beach, Cala Petita"
+        [$first, $rest] = [...preg_split('/[:,] /', $name, 2), ''];
         $own = $rest !== '' && $isGeneric($first) ? $rest : $name;
         if ($isGeneric($own)) {
             return '';

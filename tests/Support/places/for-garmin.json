@@ -4,6 +4,7 @@
     {"lat":39.8,"lon":2.90312,"name":"R,Shop,220m,Spar","description":"220 m to the right, at 39.79802, 2.90312. Closed in winter. Open: Mo-Sa 08:00-20:00","comment":"convenience_store","type":"store"},
     {"lat":39.8,"lon":2.906,"name":"Water","description":"","comment":"water","type":"water"},
     {"lat":39.8,"lon":2.905649,"name":"Bakery,Forn Vell","description":"Ask for the cake.","comment":"food","type":"food"},
+    {"lat":39.8,"lon":2.9102,"name":"Ferry,Port Vell","description":"","comment":"ferry","type":"transport"},
     {"lat":39.8,"lon":2.9142,"name":"L,Chapel & well,60m","description":"56 m to the left, at 39.80050, 2.91420.","comment":"monument","type":"overlook"},
     {"lat":39.806,"lon":2.915,"name":"R,View,120m","description":"119 m to the right, at 39.80700, 2.91550.","comment":"viewpoint","type":"overlook"},
     {"lat":39.80357,"lon":2.915,"name":"Camp,Pinar","description":"Pitches under the trees.","comment":"camping","type":"campsite"},

@@ -132,7 +132,7 @@ enum PlaceKind: string
     public function word(): string
     {
         return match ($this) {
-            self::Sight, self::Ferry, self::Tunnel, self::Warning => '',
+            self::Sight, self::Tunnel, self::Warning => '',
             self::Bike => 'Bike help',
             default => ucfirst($this->value),
         };
@@ -148,7 +148,8 @@ enum PlaceKind: string
             self::View => ['view', 'viewpoint'],
             self::Swim => ['swim', 'beach', 'plaža'],
             self::Bike => ['bike help', 'bike shop', 'bike repair stand', 'repair stand'],
-            self::Sight, self::Ferry, self::Tunnel, self::Warning => [],
+            self::Ferry => ['ferry', 'boat'],
+            self::Sight, self::Tunnel, self::Warning => [],
             default => [$this->value],
         };
     }

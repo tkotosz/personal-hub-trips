@@ -117,25 +117,33 @@ final readonly class MeasuredWay
 
     /**
      * Where on the way each of a list of positions is. When the way passes one several times, the order of the list
-     * decides: the passes are chosen so that the list runs backwards as rarely as possible.
+     * decides: the passes are chosen so that the list runs backwards as rarely as possible. Where that makes no
+     * difference the nearer pass is meant, and the earlier one of those equally near.
      *
      * @param list<array{float, float}> $positions
      * @return list<Pass>
      */
     public function places(array $positions): array
     {
-        // for each position, each of its passes: how often the list runs backwards up to there, and which one of the
-        // position before that takes
+        // for each position, each of its passes: how often the list runs backwards up to there, how much farther off
+        // than the nearest ones all of them are, and which one of the position before that takes
         $choices = [];
         foreach ($positions as $position) {
             $last = $choices[count($choices) - 1] ?? [];
             $now = [];
-            foreach ($this->passes($position) as $pass) {
-                $best = ['pass' => $pass, 'backwards' => 0, 'before' => null];
+            $passes = $this->passes($position);
+            $nearest = $passes === [] ? 0.0 : min(array_column($passes, 'away'));
+            foreach ($passes as $pass) {
+                // whole meters: on one and the same road, there and back are equally near
+                $farther = (int) floor($pass['away'] - $nearest);
+                $best = ['pass' => $pass, 'cost' => [0, $farther], 'before' => null];
                 foreach ($last as $i => $before) {
-                    $backwards = $before['backwards'] + ($before['pass']['along'] > $pass['along'] ? 1 : 0);
-                    if ($best['before'] === null || $backwards < $best['backwards']) {
-                        $best = ['pass' => $pass, 'backwards' => $backwards, 'before' => $i];
+                    $cost = [
+                        $before['cost'][0] + ($before['pass']['along'] > $pass['along'] ? 1 : 0),
+                        $before['cost'][1] + $farther,
+                    ];
+                    if ($best['before'] === null || $cost < $best['cost']) {
+                        $best = ['pass' => $pass, 'cost' => $cost, 'before' => $i];
                     }
                 }
                 $now[] = $best;
@@ -147,8 +155,8 @@ final readonly class MeasuredWay
         $chosen = null;
         foreach (array_reverse($choices) as $of) {
             if ($chosen === null) {
-                $backwards = array_column($of, 'backwards');
-                $chosen = $of === [] ? null : array_search(min($backwards ?: [0]), $backwards, true);
+                $costs = array_column($of, 'cost');
+                $chosen = $costs === [] ? null : array_search(min($costs), $costs, true);
             }
             if (!is_int($chosen) || !isset($of[$chosen])) {
                 // a way without a step: there is nowhere to be on

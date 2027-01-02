@@ -30,6 +30,9 @@ final readonly class DrawnWay
     private const float HIGHEST_METERS = 12_000.0;
     private const float LONGEST_METERS = 1_000_000.0;
     private const int MOST_FERRIES = 50;
+    /** A ferry goes around land, too: it is drawn with a point about every kilometer, and all of them with so many. */
+    private const float FERRY_POINT_METERS = 1000.0;
+    private const int MOST_FERRY_POINTS = 50;
 
     /**
      * @param string $line encoded
@@ -68,15 +71,17 @@ final readonly class DrawnWay
         }
 
         $isFerry = self::ferries($way);
-        $along = [0.0];
+        $along = $sailed = [0.0];
         foreach ($isFerry as $i => $ferry) {
-            $along[] = $along[$i] + ($ferry ? 0.0 : $way[$i][0]->metersTo($way[$i + 1][0]));
+            $step = $way[$i][0]->metersTo($way[$i + 1][0]);
+            $along[] = $along[$i] + ($ferry ? 0.0 : $step);
+            $sailed[] = $sailed[$i] + ($ferry ? $step : 0.0);
         }
         $meters = $along[count($along) - 1];
         if ($way === [] || $meters <= 0.0 || $meters > self::LONGEST_METERS) {
             return self::noLine('It has no track to ride or walk, or one that is too long for a day.');
         }
-        $shown = self::shown($along, $isFerry);
+        $shown = self::shown($along, $sailed, $isFerry);
         if ($shown === null) {
             return self::noLine('It has more gaps than a day has ferries.');
         }
@@ -144,10 +149,11 @@ final readonly class DrawnWay
      * The points that stay: both ends, those where a ferry leaves and lands, and others the same distance apart.
      *
      * @param list<float> $along
+     * @param list<float> $sailed how far it is by ferry up to each point
      * @param list<bool> $isFerry
      * @return ?list<int> null when there are too many ferries
      */
-    private static function shown(array $along, array $isFerry): ?array
+    private static function shown(array $along, array $sailed, array $isFerry): ?array
     {
         $last = count($along) - 1;
         $isEnd = static fn (int $i): bool => $i === 0 || $i === $last
@@ -156,13 +162,16 @@ final readonly class DrawnWay
         if (count($ends) > 2 * self::MOST_FERRIES + 2) {
             return null;
         }
-        $apart = $along[$last] / (self::MOST_POINTS - count($ends) - 1);
+        $atSea = max(self::FERRY_POINT_METERS, $sailed[$last] / self::MOST_FERRY_POINTS);
+        $apart = $along[$last] / (self::MOST_POINTS - count($ends) - (int) ($sailed[$last] / $atSea) - 1);
         $shown = [];
-        $next = 0.0;
+        // one in each stretch of that length: after a long step the next one comes the sooner
+        $stretch = [-1, 0];
         foreach ($along as $i => $meters) {
-            if (isset($ends[$i]) || ($meters >= $next && !($isFerry[$i - 1] ?? false))) {
+            $now = [(int) floor($meters / $apart), (int) floor($sailed[$i] / $atSea)];
+            if (isset($ends[$i]) || $now[0] > $stretch[0] || $now[1] > $stretch[1]) {
                 $shown[] = $i;
-                $next = $meters + $apart;
+                $stretch = $now;
             }
         }
 

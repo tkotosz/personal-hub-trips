@@ -90,6 +90,14 @@ final class SharedPlanContext implements Context
         Assert::eq($this->get($this->file), new SharedFile(OpenPlan::gpx($parts)));
     }
 
+    #[Then('guests get the file of day :number for Garmin with :name')]
+    public function guestsGetTheFileForGarmin(int $number, string $name): void
+    {
+        $file = $this->get($this->day($number)->in('route')->in('garminFile')->text('id'));
+        Assert::isInstanceOf($file, SharedFile::class);
+        Assert::contains($file->bytes, "<name>$name</name>");
+    }
+
     #[Then('guests get these files of the plan: :names')]
     public function guestsGetTheseFiles(string $names): void
     {

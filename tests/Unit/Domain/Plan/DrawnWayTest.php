@@ -56,6 +56,40 @@ final class DrawnWayTest extends TestCase
         self::assertEqualsWithDelta(3000 + 1000 + 200, $way->meters, 2);
     }
 
+    public function testAFerryIsDrawnAroundTheLand(): void
+    {
+        $at = static fn (float $km, float $north): array => [47.0 + $north / 111.195, 20.0 + $km / 75.834, 0.0];
+        $sea = [];
+        for ($km = 3.08; $km < 23.0; $km += 0.08) {
+            $sea[] = $at($km, 2.0 * sin(($km - 3.0) / 20.0 * M_PI));
+        }
+        $land = static fn (float $from): array => array_map(
+            static fn (int $i): array => [...array_slice($at($from + $i * 0.02, 0.0), 0, 2), 5.0],
+            range(0, 150),
+        );
+
+        $way = self::way([...$land(0.0), ...$sea, ...$land(23.1)]);
+
+        $line = EncodedLine::read($way->line);
+        $north = (max([47.0, ...array_column($line, 0)]) - 47.0) * 111.195;
+        self::assertEqualsWithDelta(2.0, $north, 0.05, 'the bend is there');
+        $onBoard = max([0, ...array_count_values($way->alongMeters)]);
+        self::assertGreaterThan(18, $onBoard, 'a point about every kilometer');
+        self::assertLessThan(25, $onBoard);
+        self::assertLessThanOrEqual(DrawnWay::MOST_POINTS, count($line));
+    }
+
+    public function testALongStepDoesNotCostPoints(): void
+    {
+        // a point every 110 or 190 meters, where the page would take one every 168
+        $points = [];
+        for ($i = 0, $km = 0.0; $km < 100.0; $i++, $km += $i % 2 === 0 ? 0.11 : 0.19) {
+            $points[] = [...InventedTrail::at($km), 50.0];
+        }
+
+        self::assertGreaterThan(540, count(self::way($points)->alongMeters));
+    }
+
     public function testAShortRoadAtTheHeightOfTheSeaIsNone(): void
     {
         $way = self::way([

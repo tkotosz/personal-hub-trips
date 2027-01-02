@@ -7,6 +7,7 @@ use App\Domain\Clips;
 use App\Domain\Files;
 use App\Domain\Lakes;
 use App\Domain\Photos;
+use App\Domain\Plan\PlannedGpx;
 use App\Domain\Plan\TripPlans;
 use App\Domain\PreviewMaker;
 use App\Domain\Previews;
@@ -20,6 +21,7 @@ use App\Domain\SitePages;
 use App\Domain\TrailFiles;
 use App\Domain\Trails;
 use App\Domain\Trips;
+use App\Infrastructure\Gpx\DomPlannedGpx;
 use App\Infrastructure\Gpx\GpxTrailFiles;
 use App\Infrastructure\Hub\HubActivities;
 use App\Infrastructure\Hub\HubClips;
@@ -121,6 +123,7 @@ return [
     )),
     // the lines of trails and the large pictures others see: files of the platform's service files
     TrailFiles::class => GpxTrailFiles::class,
+    PlannedGpx::class => DomPlannedGpx::class,
     Files::class => static fn (Container $c): Files => new HubFiles(
         HttpClient::create(),
         $setting($c, 'FILES_URL', 'http://files:8080'),

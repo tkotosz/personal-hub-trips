@@ -31,6 +31,16 @@ final class PlanMistakes implements DomainError
         return self::one(['version'], 'NOT_FOUND', 'The day has no such version: they are counted from 0.');
     }
 
+    /** @param int $version the one it is now */
+    public static function changedMeanwhile(int $version): self
+    {
+        return self::one(
+            ['version'],
+            'CHANGED',
+            "The day was changed since it was read: it is version $version now.",
+        );
+    }
+
     /** What was read twice is said once. */
     public function add(PlanMistake $mistake): void
     {

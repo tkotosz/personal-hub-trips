@@ -23,6 +23,8 @@ final class GivenFiles
 
     /** @var array<string, GpxFile|InvalidValue> by id */
     private array $inHub = [];
+    /** @var array<string, DrawnWay|InvalidValue> by content */
+    private array $read = [];
     /** @var array<string, array{name: string, gpx: string}> by name and content */
     private array $new = [];
     /** @var array<string, string> the ids of the new ones that were put into the hub, by the same */
@@ -70,12 +72,24 @@ final class GivenFiles
         if ($gpx === null) {
             return $given->id('fileId');
         }
-        $way = $this->ways->wayIn($gpx);
+        $way = $this->wayIn($gpx);
         if ($way instanceof InvalidValue && !self::isGpx($way)) {
             $given->wrong('gpx', $way->code, $way->message);
         }
 
         return $this->add($given, 'name', self::gpxName($name), $gpx);
+    }
+
+    /**
+     * A new one that was made here, not given.
+     *
+     * @param string $name that of the one it is made from
+     */
+    public function of(string $name, string $gpx): GpxFile|InvalidValue
+    {
+        $way = $this->wayIn($gpx);
+
+        return $way instanceof InvalidValue ? $way : new GpxFile($this->newId(self::gpxName($name), $gpx), $name, $way);
     }
 
     /** One in the hub a way can be drawn from. */
@@ -130,7 +144,7 @@ final class GivenFiles
     private function made(Given $given, string $gpx): GpxFile|InvalidValue
     {
         $name = $given->line('fileName') ?? $given->missing('fileName', '');
-        $way = $this->ways->wayIn($gpx);
+        $way = $this->wayIn($gpx);
 
         return $way instanceof InvalidValue && !self::isGpx($way)
             ? $way
@@ -144,18 +158,30 @@ final class GivenFiles
             $given->wrong($field, 'INVALID', 'The name of a file has no slash.');
         }
         $name = self::gpxName($name);
+
+        return $this->newId($name, $gpx);
+    }
+
+    private function newId(string $name, string $gpx): string
+    {
         $key = "$name " . hash('sha256', $gpx);
         $this->new[$key] = ['name' => $name, 'gpx' => $gpx];
 
         return $this->ids[$key] ?? self::NEW;
     }
 
-    private function inHub(HubId $id): GpxFile|InvalidValue
+    /** What is given is read twice, and that takes a while for a long way with many places. */
+    private function wayIn(string $gpx): DrawnWay|InvalidValue
     {
-        return $this->inHub[$id->asString()] ??= $this->read($id);
+        return $this->read[hash('sha256', $gpx)] ??= $this->ways->wayIn($gpx);
     }
 
-    private function read(HubId $id): GpxFile|InvalidValue
+    private function inHub(HubId $id): GpxFile|InvalidValue
+    {
+        return $this->inHub[$id->asString()] ??= $this->readInHub($id);
+    }
+
+    private function readInHub(HubId $id): GpxFile|InvalidValue
     {
         $way = $this->ways->way($id);
 

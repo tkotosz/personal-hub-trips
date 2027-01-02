@@ -24,6 +24,9 @@ use App\Domain\Share;
  */
 final readonly class GuestPlan
 {
+    /** Before the id of a file that guests get as Garmin needs it: it is made when they ask for it. */
+    public const string FOR_GARMIN = 'garmin:';
+
     private const array TODO = ['what', 'note', 'due', 'dueText', 'isHard', 'phone', 'isDone'];
     private const array TICKET = ['what', 'note', 'state'];
     private const array WEATHER = ['place', 'heightMeters', 'dayAndNight', 'coldestNight', 'dryDays'];
@@ -44,7 +47,8 @@ final readonly class GuestPlan
 
     /**
      * @param array<string, mixed> $content
-     * @param array<string, string> $files its GPX files in the hub, by the name guests know them by
+     * @param array<string, string> $files its GPX files in the hub, by the name guests know them by; those of ways
+     *     twice, once as they are for Garmin
      * @param list<array{number: int, sights: list<array{name: string, picture: ?string}>}> $sights with their
      *     pictures, WebP in Base64: most of a long plan, so the page asks for them later
      */
@@ -74,7 +78,12 @@ final readonly class GuestPlan
             $head['files'],
             static fn (array $file): bool => in_array($file['fileId'], $gpx, true),
         ));
-        $ids = [...array_column($files, 'fileId'), ...self::waysOf($shown)];
+        $ways = self::waysOf($shown);
+        $ids = [
+            ...array_column($files, 'fileId'),
+            ...$ways,
+            ...array_map(static fn (string $id): string => self::FOR_GARMIN . $id, $ways),
+        ];
 
         return new self([
             'state' => $shown->trip->state->value,
@@ -134,6 +143,9 @@ final readonly class GuestPlan
         return $route === null ? null : [
             ...self::only($route, self::ROUTE),
             'file' => $route['fileId'] === null ? null : ['id' => self::nameOf($route['fileId'], $share)],
+            'garminFile' => $route['fileId'] === null
+                ? null
+                : ['id' => self::nameOf(self::FOR_GARMIN . $route['fileId'], $share)],
         ];
     }
 
@@ -142,11 +154,7 @@ final readonly class GuestPlan
     {
         $files = [];
         foreach (array_keys($shown->trip->trip->period->days) as $index) {
-            $fields = $shown->plan->day($index + 1)->fields;
-            $ways = [$fields, ...$fields['versions'], ...$fields['otherWays']];
-            foreach (array_column($ways, 'route') as $route) {
-                $files[] = $route['fileId'] ?? null;
-            }
+            $files = [...$files, ...array_column($shown->plan->day($index + 1)->ways(), 'fileId')];
         }
 
         return array_values(array_filter($files, is_string(...)));

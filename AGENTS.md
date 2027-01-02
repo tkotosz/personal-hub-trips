@@ -17,7 +17,7 @@ when a release needs a new setting, container or event label, which then changes
 
 - Hub conventions as plain code: `src/Presentation/Http/GraphQL/` (the two subgraphs, admin and public, resolvers
   running use cases; expected problems as `userErrors`, a `BrokenPipe` as a GraphQL error),
-  `src/Presentation/Http/Operations/` (health, metrics), `src/Presentation/Cli/` (`db:migrate`, `plans:fill`,
+  `src/Presentation/Http/Operations/` (health, metrics), `src/Presentation/Cli/` (`db:migrate`, `plans:check`, `plans:fill`,
   `shares:renew`),
   `config/services.php` (database, clock, logger, the runs kept, the spans).
 - Runs: the runs where a step threw are kept in `var/traces/` (`Traces`: no values, 200 a
@@ -85,6 +85,11 @@ when a release needs a new setting, container or event label, which then changes
   read again. What is kept stays readable, for the release before too: a new field of a stored document is never one that is
   needed, and `Given::stored()` passes over what it does not know and all limits. What is accepted passes its own checks
   when it is read again (`GivenTest`).
+- **The places of a way come from its GPX file and nowhere else** (`PlacesOnWay`, made by `DrawnWay::along()`). `elsewhere` of a
+  kept way is null while its file does not say where its places are; only then do `points` and the positions of sights count
+  as given. What writes places writes a new file (`PlannedGpx::with()`) and draws the way from that.
+- **The rules for places on the track** (`MeasuredWay`, `OntoTrack`) are those of `docs/format.md` in github.com/tkotosz/gpx, where
+  `gpx fix` has them too: change them in both, with the example in `tests/Support/places/`, which is the same there.
 - **What the site says of a plan** is `PublicPlan` and nothing else: four fields and the moment it is no longer said.
   `StoredPlan::follow()` renews it with every change of a trip or its plan. Never say more of a trip that is still to come.
 - **A planned outing becomes part of its trail** in `PlannedOutings::take()`, called by whoever measures all activities

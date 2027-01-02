@@ -92,24 +92,44 @@ final readonly class PlanDay
     /**
      * With the way of a file. A day nothing was planned for is a ride then.
      *
-     * @param ?int $version whose way it is, counted from 0; null: the day's own
-     * @return ?self null when it has no such version
+     * @param array<string, string> $renamed places that have another name in it: the old one, and the new one
      */
-    public function drawn(?int $version, GpxFile $file): ?self
+    public function drawn(WayOfDay $way, GpxFile $file, array $renamed = []): self|PlanMistakes
     {
-        if ($version === null) {
-            return $this->with([
+        if (!$way->isIn($this)) {
+            return $way->notFound();
+        }
+        [$versions, $otherWays] = [$this->fields['versions'], $this->fields['otherWays']];
+        $changed = match (true) {
+            $way->version !== null => ['versions' => array_values(array_replace($versions, [
+                $way->version => [
+                    ...$versions[$way->version],
+                    'route' => PlanRoute::drawn($versions[$way->version]['route'], $file),
+                ],
+            ]))],
+            $way->otherWay !== null => ['otherWays' => array_values(array_replace($otherWays, [
+                $way->otherWay => [
+                    ...$otherWays[$way->otherWay],
+                    'route' => PlanRoute::drawn($otherWays[$way->otherWay]['route'], $file),
+                ],
+            ]))],
+            default => [
                 'kind' => $this->version === 0 ? 'RIDE' : $this->fields['kind'],
                 'route' => PlanRoute::drawn($this->fields['route'], $file),
-            ]);
-        }
-        $versions = $this->fields['versions'];
-        if (!isset($versions[$version])) {
-            return null;
-        }
-        $versions[$version]['route'] = PlanRoute::drawn($versions[$version]['route'], $file);
+            ],
+        };
 
-        return $this->with(['versions' => $versions]);
+        return $this->with($changed)->withSightsWhereTheyAre($renamed);
+    }
+
+    /** @return list<Route> all of its ways */
+    public function ways(): array
+    {
+        return array_values(array_filter([
+            $this->fields['route'],
+            ...array_column($this->fields['versions'], 'route'),
+            ...array_column($this->fields['otherWays'], 'route'),
+        ], static fn (?array $route): bool => $route !== null));
     }
 
     /** What the year says of it, by its chosen version. */
@@ -135,7 +155,51 @@ final readonly class PlanDay
         ));
     }
 
-    /** @param array{kind?: string, route?: Route, versions?: list<Version>, chosen?: int} $changed */
+    /**
+     * As its files have them now.
+     *
+     * @param array<string, string> $renamed
+     */
+    private function withSightsWhereTheyAre(array $renamed): self|PlanMistakes
+    {
+        $places = self::placesOf($this->fields['route'], $this->fields['versions'], $this->fields['otherWays']);
+        if ($places === null) {
+            return $this;
+        }
+        $sights = [];
+        $mistakes = new PlanMistakes();
+        foreach ($this->fields['sights'] as $sight) {
+            $sight['name'] = $renamed[PlacesOfDay::plain($sight['name'])] ?? $sight['name'];
+            $place = $places->called($sight['name']);
+            if ($place === null && $sight['latitude'] !== null) {
+                $mistakes->add(new PlanMistake(['sights', $sight['name']], 'SIGHT_LOST', sprintf(
+                    'The day has the sight "%s", but its GPX files have no place of that name.',
+                    $sight['name'],
+                )));
+            }
+            $sights[] = [...$sight, ...$place ?? []];
+        }
+
+        return $mistakes->all === []
+            ? new self($this->number, $this->version, [...$this->fields, 'sights' => $sights], $this->newPictures)
+            : $mistakes;
+    }
+
+    /**
+     * @param ?Route $route
+     * @param list<Version> $versions
+     * @param list<OtherWay> $otherWays
+     */
+    private static function placesOf(?array $route, array $versions, array $otherWays): ?PlacesOfDay
+    {
+        return PlacesOfDay::of([$route, ...array_column($versions, 'route')], array_column($otherWays, 'route'));
+    }
+
+    /**
+     * @param array{
+     *     kind?: string, route?: Route, versions?: list<Version>, chosen?: int, otherWays?: list<OtherWay>
+     * } $changed
+     */
     private function with(array $changed): self
     {
         return new self($this->number, $this->version + 1, [...$this->fields, ...$changed]);
@@ -164,9 +228,12 @@ final readonly class PlanDay
             static fn (Given $way): array => self::otherWay($way, $kept['otherWays'] ?? [], $files),
             self::MOST_OTHER_WAYS,
         );
+        $route = $given->one('route', static fn (Given $route): array
+            => PlanRoute::read($route, $kept['route'] ?? null, $files));
+        $places = $files === null ? null : self::placesOf($route, $versions, $otherWays);
         $sights = $given->each(
             'sights',
-            static fn (Given $sight): array => self::sight($sight, $picture),
+            static fn (Given $sight): array => self::sight($sight, $picture, $places, $kept['sights'] ?? []),
             self::MOST_SIGHTS,
         );
         // what is kept of them is found by their names
@@ -186,8 +253,7 @@ final readonly class PlanDay
             'lead' => $given->text('lead'),
             'label' => $given->line('label'),
             'timeZone' => $given->timeZone('timeZone'),
-            'route' => $given->one('route', static fn (Given $route): array
-                => PlanRoute::read($route, $kept['route'] ?? null, $files)),
+            'route' => $route,
             'versions' => $versions,
             'chosen' => $given->number('chosen', 0, max(0, count($versions) - 1)) ?? 0,
             'timesNote' => $given->text('timesNote'),
@@ -270,10 +336,13 @@ final readonly class PlanDay
 
     /**
      * @param callable(Given): ?string $picture
+     * @param ?PlacesOfDay $places null: no file says where its places are, so the sight does
+     * @param list<Sight> $kept
      * @return Sight
      */
-    private static function sight(Given $given, callable $picture): array
+    private static function sight(Given $given, callable $picture, ?PlacesOfDay $places, array $kept): array
     {
+        $hasNoPlace = $given->flag('hasNoPlace');
         $sight = [
             'name' => $given->lineOf('name'),
             'where' => $given->line('where'),
@@ -290,6 +359,28 @@ final readonly class PlanDay
             $given->wrong('latitude', 'INVALID', 'A place has a latitude and a longitude.');
         }
 
-        return $sight;
+        $place = $places?->called($sight['name']);
+        if ($places === null || $hasNoPlace) {
+            return $hasNoPlace ? [...$sight, 'latitude' => null, 'longitude' => null] : $sight;
+        }
+        if ($place === null) {
+            $before = array_find($kept, static fn (array $before): bool => $before['name'] === $sight['name']);
+            if ($sight['latitude'] !== null || ($before['latitude'] ?? null) !== null) {
+                $given->wrong('latitude', 'NOT_IN_FILE', 'The GPX files of the day have no place of this name, and a '
+                    . 'sight is where they say: add it with changeTripPlanPlaces, or say that the sight hasNoPlace.');
+            }
+
+            return $sight;
+        }
+        if (
+            $sight['latitude'] !== null && $sight['longitude'] !== null
+            && !(PlanRoute::areTheSame($sight['latitude'], $place['latitude'])
+                && PlanRoute::areTheSame($sight['longitude'], $place['longitude']))
+        ) {
+            $given->wrong('latitude', 'FROM_FILE', 'The place of this name is elsewhere in the GPX file of the day: '
+                . 'leave latitude and longitude out. To move it, use changeTripPlanPlaces.');
+        }
+
+        return [...$sight, ...$place];
     }
 }

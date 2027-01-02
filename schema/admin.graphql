@@ -681,11 +681,11 @@ type PlanRoute {
   unpaved: [PlanStretch!]!
   facts: [PlanFact!]!
   towns: [PlanTown!]!
-  "The first one along the way first."
+  "The first one along the way first. They come from the GPX file, when that says where its places really are; changeTripPlanPlaces changes them."
   points: [PlanPoint!]!
-  "The name of its file for the bike computer."
+  "The name of its GPX file."
   fileName: String
-  "The GPX file itself, as it was planned: every point and waypoint, for the bike computer. `line` is only for showing. Null without one."
+  "The GPX file itself, as it was planned: every point, and each place where it really is. The line and the places here are read from it. For a bike computer or a watch there is `tripPlanGarminFile`. Null without one."
   file: File
 }
 
@@ -1338,6 +1338,71 @@ input DrawTripPlanDayInput {
   fileId: ID!
 }
 
+"""
+Places on a way of a day, in its GPX file: that gets a new version as another file, and the day is drawn from it. First
+`remove`, then `change`, then `add`. A place is known by its name, and when several have it by where they are, too.
+"""
+input ChangeTripPlanPlacesInput {
+  tripId: ID!
+  number: Int!
+  "The one of the day that was read."
+  version: Int!
+  "The way of one of its `versions`, counted from 0. Without this and `ofOtherWay`: the way of the day itself."
+  ofVersion: Int
+  "One of its `otherWays`, counted from 0."
+  ofOtherWay: Int
+  add: [AddPlanPlaceInput!]! = []
+  change: [ChangePlanPlaceInput!]! = []
+  remove: [PlanPlaceInput!]! = []
+}
+
+input PlanPlaceInput {
+  name: String!
+  "Needed when several places have the name: the one nearest to there is meant."
+  alongMeters: Int
+}
+
+input AddPlanPlaceInput {
+  name: String!
+  kind: PlanPointKind!
+  "Where it really is, not where the way passes it; for an area a point inside its outline."
+  latitude: Float!
+  longitude: Float!
+  note: String
+  opening: String
+  url: String
+  "Where one leaves the way for it, only when that is not the nearest point of the way."
+  turnoff: PlanTurnoffInput
+  "True: it is not on the way but to see before or after, and shown with the sight of its name."
+  isElsewhere: Boolean! = false
+  "About where the way passes it, when it comes along more than once. Left out: the first time."
+  alongMeters: Int
+}
+
+"What is left out stays. An empty text takes it away. A sight of the day keeps its place when that gets another name."
+input ChangePlanPlaceInput {
+  "The one it has now."
+  name: String!
+  "Needed when several places have the name: the one nearest to there is meant."
+  alongMeters: Int
+  newName: String
+  kind: PlanPointKind
+  latitude: Float
+  longitude: Float
+  note: String
+  opening: String
+  url: String
+  turnoff: PlanTurnoffInput
+  isElsewhere: Boolean
+}
+
+input PlanTurnoffInput {
+  latitude: Float!
+  longitude: Float!
+  "How far it is from there. Left out: as the crow flies."
+  meters: Float
+}
+
 "The whole day: what is left out is taken away, but for the lines and files of routes, and pictures."
 input PlanDayInput {
   kind: PlanDayKind!
@@ -1382,7 +1447,7 @@ input PlanRouteInput {
   unpaved: [PlanStretchInput!]! = []
   facts: [PlanFactInput!]! = []
   towns: [PlanTownInput!]! = []
-  "At most 400, in any order: they are kept in that of the way."
+  "Leave it out: the places come from the GPX file, and others than those in it are refused (FROM_FILE); changeTripPlanPlaces changes them. Only for a way without a file that says where its places are (its format: docs/format.md of github.com/tkotosz/gpx): at most 400, in any order."
   points: [PlanPointInput!]! = []
   "Needed with `gpx`."
   fileName: String
@@ -1530,10 +1595,13 @@ input PlanSightInput {
   where: String
   text: String
   url: String
+  "Leave out where it is: it is the place of this name in the GPX files of the day. Only for a day without a file that says where its places are."
   latitude: Float
   longitude: Float
   alongMeters: Int
   offMeters: Int
+  "True: it is nowhere in particular. Needed when the GPX files no longer have the place of a sight that had one."
+  hasNoPlace: Boolean! = false
   credit: String
   "WebP in Base64, at most 100 KB. Left out: the one of the sight with this name. An empty text takes it away."
   picture: String
@@ -1551,6 +1619,8 @@ type Query {
   tripYear(year: Int!): TripYear!
   "Null when there is no such trip."
   tripPlan(id: ID!): TripPlan
+  "The GPX file of a way of a trip's plan as Garmin Connect needs it, made now: each place on the track, its name beginning with side, kind and distance. `fileId` is the one of the way's `file`. Null when no way of the plan has it."
+  tripPlanGarminFile(tripId: ID!, fileId: ID!): String
 }
 
 type Mutation {
@@ -1607,8 +1677,10 @@ type Mutation {
   changeTripPlan(input: ChangeTripPlanInput!): TripPlanPayload!
   "The whole day. `version` is the one that was read: another one gives the code CHANGED. A route without `line` keeps the line, heights and distances of the one that is there; a sight without `picture` keeps the one of that name."
   saveTripPlanDay(input: SaveTripPlanDayInput!): TripPlanPayload!
-  "The way of a day, or of one of its versions, from a GPX file in the hub's files. What stands along it stays. A day nothing was planned for is a RIDE then."
+  "The way of a day, or of one of its versions, and its places, from a GPX file in the hub's files. What else stands along it stays. A day nothing was planned for is a RIDE then. SIGHT_LOST: the file has no place for a sight of the day that had one."
   drawTripPlanDay(input: DrawTripPlanDayInput!): TripPlanPayload!
+  "Adds, changes and takes away places on a way of a day. NO_FILE: the way has no GPX file that says where its places are. SIGHT_LOST: a sight of the day would lose its place."
+  changeTripPlanPlaces(input: ChangeTripPlanPlacesInput!): TripPlanPayload!
   "Which version of a day is the plan, counted from 0. Those of other days that go with it are chosen, too."
   choosePlanVersion(tripId: ID!, number: Int!, version: Int!): TripPlanPayload!
   tickTripTodo(tripId: ID!, todoId: ID!, isDone: Boolean!): TripPlanPayload!

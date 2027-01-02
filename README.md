@@ -147,10 +147,11 @@ what the owner had said about it is kept with it.
   is heavy stays when it is left out: the line and the file of a way, the picture of a sight. Those of versions, other ways
   and sights are found by name. An empty text takes one away. What stands along a way (`points`) is put in the order of the
   way, and the departures of a ferry in that of the day.
-- **Around a day** stand what to look out for (`warnings`), the ways by car (`drives`, each with two stops or more, and with
-  its line when somebody looked it up) and pages elsewhere (`links`). A sight may say where on the way it is (`alongMeters`,
-  `offMeters`). A drive that is given without its line has none. What is not settled is a to-do of the trip: the two `open`
-  lists are deprecated, and still kept and answered.
+- **Around a day** stand what to look out for (`warnings`), the ways to its start and home (`drives`, each `by` car,
+  train, bus or ferry, with two stops or more, and with its line when somebody looked it up) and pages elsewhere
+  (`links`). A sight may say where on the way it is (`alongMeters`, `offMeters`). A drive that is given without its line
+  has none. What is not settled is a to-do of the trip: the two `open` lists are deprecated, and still kept and
+  answered.
 - **An outing on a trail** is planned like any trip: its plan names the trail (`trailId`) and the stages it is for
   (`stages`). See "How far a trail is" for what happens once it is done.
 - **A way comes from a GPX file** in this service's own folder of the hub's files, or from one that is given as text

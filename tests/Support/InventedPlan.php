@@ -139,6 +139,7 @@ final readonly class InventedPlan
             'warnings' => [['what' => 'No water on the way', 'note' => 'Fill up **at the gate**']],
             'drives' => [[
                 'name' => 'To the start',
+                'by' => 'TRAIN',
                 'stops' => [
                     ['name' => 'Silverton', 'what' => null, 'latitude' => 10.0, 'longitude' => 20.0],
                     ['name' => 'Mill yard', 'what' => 'Leave car A', 'latitude' => 10.5, 'longitude' => 20.5],

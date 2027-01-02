@@ -657,7 +657,7 @@ type PlanDay {
   notes: [PlanNote!]!
   "What to look out for on this day, such as no water on the way. `note` is rich."
   warnings: [PlanNote!]!
-  "The ways by car around the day, in the order they are driven: to the start, and home."
+  "The ways by car, train, bus or ferry around the day, in the order they are taken: to the start, and home."
   drives: [PlanDrive!]!
   "Pages about the day elsewhere, such as the official one of the stage."
   links: [PlanLink!]!
@@ -849,14 +849,24 @@ type PlanLeg {
   departures: [Int!]!
 }
 
+"What one travels with around a day."
+enum PlanTravelBy {
+  CAR
+  TRAIN
+  BUS
+  FERRY
+}
+
+"A way around the day that is not ridden or walked."
 type PlanDrive {
   "Such as To the start."
   name: String!
+  by: PlanTravelBy!
   "At least two, in the order they are reached."
   stops: [PlanStop!]!
   minutes: Int
   distanceMeters: Float
-  "Encoded polyline (5 decimals, latitude first) along the roads, at most 600 points. Empty: nobody looked it up; the app draws it straight from stop to stop."
+  "Encoded polyline (5 decimals, latitude first) along the roads or the rails, at most 600 points. Empty: nobody looked it up."
   line: String!
 }
 
@@ -1344,7 +1354,7 @@ input PlanDayInput {
   night: PlanNightInput
   notes: [PlanNoteInput!]! = []
   warnings: [PlanNoteInput!]! = []
-  "At most 10, in the order they are driven."
+  "At most 10, in the order they are taken."
   drives: [PlanDriveInput!]! = []
   links: [PlanLinkInput!]! = []
   open: [String!]! = []
@@ -1491,6 +1501,7 @@ input PlanLegInput {
 
 input PlanDriveInput {
   name: String!
+  by: PlanTravelBy! = CAR
   "At least 2 and at most 20, in the order they are reached."
   stops: [PlanStopInput!]!
   "At most 4320."

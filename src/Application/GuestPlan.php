@@ -36,7 +36,7 @@ final readonly class GuestPlan
         'links', 'backup',
     ];
     private const array VERSION = ['name', 'times', 'endsThere', 'title', 'timesNote', 'night', 'goesWith'];
-    private const array DRIVE = ['name', 'stops', 'minutes', 'distanceMeters'];
+    private const array DRIVE = ['name', 'by', 'stops', 'minutes', 'distanceMeters'];
     private const array OTHER_WAY = ['name', 'when', 'minutes'];
     private const array SIGHT = [
         'name', 'where', 'text', 'url', 'latitude', 'longitude', 'alongMeters', 'offMeters', 'credit',

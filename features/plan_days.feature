@@ -154,7 +154,7 @@ Feature: The days of a plan
         | {"gpx": "GPX 0-10 without heights", "fileName": "a"}                            | gpx            | NO_HEIGHTS  |
         | {"gpx": "<gpx>", "fileName": "a", "line": "", "distanceMeters": 5, "climbMeters": 1} | gpx        | NO_GPX      |
         | {"gpx": "GPX 0-10", "fileName": "a/b"}                                           | fileName       | INVALID     |
-        | {"fileId": "mill.gpx", "line": "", "distanceMeters": 0.5, "climbMeters": -1}     | climbMeters    | INVALID     |
+        | {"fileId": "mill.gpx", "distanceMeters": 0.5, "climbMeters": -1}                 | climbMeters    | INVALID     |
         | {"distanceMeters": 5, "climbMeters": 1, "line": "_p~iF~ps\|U", "heights": [1]}   | line           | NOT_AS_MANY |
         | {"distanceMeters": 5, "climbMeters": 1, "line": "no line", "heights": [1]}       | line           | INVALID     |
         | {"distanceMeters": 5, "climbMeters": 1, "alongMeters": [1]}                      | line           | MISSING     |
@@ -245,12 +245,12 @@ Feature: The days of a plan
         | number | NOT_FOUND |
 
     Scenario: What stands along a way is kept in its order, whatever order it is given in
-      When the owner saves day 1:
+      When the owner saves day 2:
         | kind   | "RIDE" |
         | route  | {"distanceMeters": 90000, "climbMeters": 80, "points": [{"alongMeters": 40000, "kind": "WATER", "name": "Mill well", "latitude": 10, "longitude": 20}, {"alongMeters": 12000, "kind": "WATER", "name": "Gate well", "latitude": 10, "longitude": 20}, {"alongMeters": 40000, "kind": "SHOP", "name": "Mill shop", "latitude": 10, "longitude": 20}]} |
         | backup | {"title": "Around the bay", "legs": [{"minutes": 40, "ferry": "The small one", "departures": [900, 420, 660]}]} |
-      Then along the way of day 1 are "Gate well, Mill well, Mill shop"
-      And the ferry around on day 1 leaves at "420, 660, 900"
+      Then along the way of day 2 are "Gate well, Mill well, Mill shop"
+      And the ferry around on day 2 leaves at "420, 660, 900"
 
     Scenario: Times that can't be
       When the owner saves day 1:

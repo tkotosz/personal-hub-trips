@@ -60,12 +60,9 @@ final readonly class GpxTrailFiles implements TrailFiles
         return $drawn instanceof InvalidValue ? $drawn : DrawnWater::of($drawn[0]);
     }
 
-    /** @return ?list<GpxPlace> null when the file does not say where they really are */
-    private static function places(string $gpx): ?array
+    /** @return list<GpxPlace> */
+    private static function places(string $gpx): array
     {
-        if (!str_contains($gpx, Waypoint::PLACE)) {
-            return null;
-        }
         $reader = XMLReader::fromString($gpx, null, LIBXML_NONET | LIBXML_COMPACT);
         $places = [];
         while ($reader->read()) {

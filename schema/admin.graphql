@@ -681,7 +681,7 @@ type PlanRoute {
   unpaved: [PlanStretch!]!
   facts: [PlanFact!]!
   towns: [PlanTown!]!
-  "The first one along the way first. They come from the GPX file, when that says where its places really are; changeTripPlanPlaces changes them."
+  "The first one along the way first. They come from the GPX file the way is drawn from, each where it is there; changeTripPlanPlaces changes them."
   points: [PlanPoint!]!
   "The name of its GPX file."
   fileName: String
@@ -1447,7 +1447,7 @@ input PlanRouteInput {
   unpaved: [PlanStretchInput!]! = []
   facts: [PlanFactInput!]! = []
   towns: [PlanTownInput!]! = []
-  "Leave it out: the places come from the GPX file, and others than those in it are refused (FROM_FILE); changeTripPlanPlaces changes them. Only for a way without a file that says where its places are (its format: docs/format.md of github.com/tkotosz/gpx): at most 400, in any order."
+  "Leave it out: the places come from the GPX file, and others than those in it are refused (FROM_FILE); changeTripPlanPlaces changes them. How a file has them: docs/format.md of github.com/tkotosz/gpx. Only for a way that is not drawn from a file: at most 400, in any order."
   points: [PlanPointInput!]! = []
   "Needed with `gpx`."
   fileName: String
@@ -1595,7 +1595,7 @@ input PlanSightInput {
   where: String
   text: String
   url: String
-  "Leave out where it is: it is the place of this name in the GPX files of the day. Only for a day without a file that says where its places are."
+  "Leave out where it is: it is the place of this name in the GPX files of the day. Only for a day whose ways are not drawn from files."
   latitude: Float
   longitude: Float
   alongMeters: Int
@@ -1679,7 +1679,7 @@ type Mutation {
   saveTripPlanDay(input: SaveTripPlanDayInput!): TripPlanPayload!
   "The way of a day, or of one of its versions, and its places, from a GPX file in the hub's files. What else stands along it stays. A day nothing was planned for is a RIDE then. SIGHT_LOST: the file has no place for a sight of the day that had one."
   drawTripPlanDay(input: DrawTripPlanDayInput!): TripPlanPayload!
-  "Adds, changes and takes away places on a way of a day. NO_FILE: the way has no GPX file that says where its places are. SIGHT_LOST: a sight of the day would lose its place."
+  "Adds, changes and takes away places on a way of a day. NO_FILE: the way is not drawn from a GPX file. SIGHT_LOST: a sight of the day would lose its place."
   changeTripPlanPlaces(input: ChangeTripPlanPlacesInput!): TripPlanPayload!
   "Which version of a day is the plan, counted from 0. Those of other days that go with it are chosen, too."
   choosePlanVersion(tripId: ID!, number: Int!, version: Int!): TripPlanPayload!

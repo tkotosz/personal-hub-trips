@@ -164,8 +164,8 @@ what the owner had said about it is kept with it.
   other `points`, or another `line`, than the file has are refused (`FROM_FILE`). A sight of the day is where the place of
   its name is; a change that would lose that place is refused, unless the sight is said to have none (`hasNoPlace`).
   `changeTripPlanPlaces` adds, changes and takes away places: the way gets a new file with them. `plans:check` reads all
-  files again and says whether the plans still have what is in them. A file that does not use that format gives only the
-  way; its places are then given in `points`.
+  files again and says whether the plans still have what is in them. A file of another program gives its places, too, by
+  the kinds such programs have. Only a way that is not drawn from a file is given its `points`.
 - **The file for Garmin is made when it is asked for** (`tripPlanGarminFile`, and for guests `garminFile`), and never kept:
   Garmin Connect leaves out every place that is not exactly on the track, so each goes onto it there. The rules are in the
   same format. `gpx fix` of that repository follows them too, and both are tested with the example in

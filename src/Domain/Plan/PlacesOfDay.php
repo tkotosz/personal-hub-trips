@@ -20,7 +20,7 @@ final readonly class PlacesOfDay
     /**
      * @param list<?Route> $ways those the day can go, the first one to say where a place is first
      * @param list<?Route> $otherWays a place that is only there is not on the way
-     * @return ?self null when none of them has a file that says where its places are
+     * @return ?self null when none of them is drawn from a file
      */
     public static function of(array $ways, array $otherWays): ?self
     {

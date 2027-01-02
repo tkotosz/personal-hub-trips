@@ -38,7 +38,6 @@ final readonly class DrawnWay
      * @param string $line encoded
      * @param list<int> $alongMeters how far each point is, ferries not counted
      * @param list<int> $heights
-     * @param ?PlacesOnWay $places null when the file does not say where its places are
      * @param MeasuredWay $way with all of its points
      */
     private function __construct(
@@ -47,16 +46,16 @@ final readonly class DrawnWay
         public string $line,
         public array $alongMeters,
         public array $heights,
-        public ?PlacesOnWay $places,
+        public PlacesOnWay $places,
         public MeasuredWay $way,
     ) {
     }
 
     /**
      * @param list<array{float, float, ?float}> $points latitude and longitude in degrees, height in meters
-     * @param ?list<GpxPlace> $places in the order of the file; null when it does not say where they are
+     * @param list<GpxPlace> $places in the order of the file
      */
-    public static function along(array $points, ?array $places = null): self|InvalidValue
+    public static function along(array $points, array $places = []): self|InvalidValue
     {
         $way = [];
         foreach ($points as [$latitude, $longitude, $height]) {
@@ -90,7 +89,7 @@ final readonly class DrawnWay
             array_map(static fn (array $point): array => [$point[0]->latitude, $point[0]->longitude], $way),
             $along,
         );
-        $onWay = $places === null ? null : PlacesOnWay::of($places, $measured);
+        $onWay = PlacesOnWay::of($places, $measured);
         if ($onWay instanceof InvalidValue) {
             return $onWay;
         }

@@ -57,8 +57,8 @@ final class PlanRoute
      * Given without a line, it is drawn from the file it is given with. Without both, the line that is there stays, and
      * without a file the file that is there. Given with a line, no way has to be in the file.
      *
-     * A file that says where its places are is the only source of the way and of these: `elsewhere`, the places that
-     * are not on the way, is null for any other.
+     * The file a way is drawn from is the only source of it and of its places: `elsewhere`, those that are not on the
+     * way, is null without one.
      *
      * @param ?Route $kept what is there already
      * @param ?GivenFiles $files null: it comes from the store
@@ -122,7 +122,7 @@ final class PlanRoute
     }
 
     /**
-     * With a file and the way that is drawn from it, and its places when it says where they are. What else stands along
+     * With a file, and the way and the places that are drawn from it. What else stands along
      * it stays as it was.
      *
      * @param ?Route $route null: there was no way yet
@@ -138,10 +138,8 @@ final class PlanRoute
                 'line' => $file->way->line,
                 'alongMeters' => $file->way->alongMeters,
                 'heights' => $file->way->heights,
-                'elsewhere' => $file->way->places?->elsewhere,
-            ] : [],
-            ...$file->way instanceof DrawnWay && $file->way->places !== null ? [
                 'points' => $file->way->places->points,
+                'elsewhere' => $file->way->places->elsewhere,
             ] : [],
             'fileName' => $file->name,
             'fileId' => $file->id,

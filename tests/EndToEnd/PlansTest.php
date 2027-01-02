@@ -28,6 +28,7 @@ use Turnout\Testing\Responses;
 
 use function Safe\file_put_contents;
 use function Safe\json_encode;
+use function Safe\preg_replace;
 use function Safe\tempnam;
 use function Safe\unlink;
 
@@ -51,7 +52,10 @@ final class PlansTest extends TestCase
         ]);
         $container = $this->kernel->container();
         $container->get(TestClock::class)->set('2026-01-10T10:00:00Z');
-        $container->get(InMemoryFiles::class)->files = ['mill.gpx' => InventedRide::gpx(0.0, 10.0)];
+        $container->get(InMemoryFiles::class)->files = [
+            // without heights no way is drawn from it, so the day is given its own line and places
+            'mill.gpx' => preg_replace('~<ele>.*?</ele>~', '', InventedRide::gpx(0.0, 10.0)),
+        ];
     }
 
     protected function tearDown(): void

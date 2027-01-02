@@ -37,7 +37,7 @@ final readonly class CheckCommand
                 $one['what'],
             ), $checked->different),
             sprintf(
-                '%d ways are as in their files, %d are not, %d have no file that says where its places are.',
+                '%d ways are as in their files, %d are not, %d have a line without a file.',
                 $checked->same,
                 count($checked->different),
                 $checked->without,

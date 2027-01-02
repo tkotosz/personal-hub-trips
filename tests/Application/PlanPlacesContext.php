@@ -47,6 +47,14 @@ final class PlanPlacesContext implements Context
         $this->files->files[$name] = InventedPlaces::gpx($turns, $rows);
     }
 
+    #[Given('/^the file "([^"]+)" of another program goes from km (\d+) to (\d+), with these places:$/')]
+    public function theOtherFileHasPlaces(string $name, int $from, int $to, TableNode $places): void
+    {
+        /** @var list<array<string, string>> $rows */
+        $rows = $places->getHash();
+        $this->files->files[$name] = InventedPlaces::ofAnotherProgram([(float) $from, (float) $to], $rows);
+    }
+
     #[When('the owner changes the places of day :number:')]
     public function theOwnerChanges(int $number, TableNode $changes): void
     {

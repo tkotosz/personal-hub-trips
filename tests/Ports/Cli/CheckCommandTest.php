@@ -25,7 +25,10 @@ final class CheckCommandTest extends TestCase
         $ran = self::check(new CheckedPlans(5, [], 2));
 
         self::assertSame(0, $ran->code);
-        self::assertStringContainsString('5 ways are as in their files, 0 are not, 2 have no file', $ran->output);
+        self::assertStringContainsString(
+            '5 ways are as in their files, 0 are not, 2 have a line without a file',
+            $ran->output,
+        );
     }
 
     public function testOneIsNot(): void

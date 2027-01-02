@@ -47,6 +47,19 @@ Feature: The places of a planned day
         | The inn   | FOOD  | 16 | 50  |
         | Gate well | WATER | 18 | 0   |
 
+    Scenario: The file of another program, with the kinds it has
+      Given the file "other.gpx" of another program goes from km 0 to 10, with these places:
+        | name      | kind           | at | north |
+        | Gate well | Drinking Water | 2  | 200   |
+        | Mill camp | Campground     | 9  | 0     |
+      When the owner saves day 2:
+        | kind  | "RIDE"                  |
+        | route | {"fileId": "other.gpx"} |
+      Then these places are along the way of day 2:
+        | name      | kind  | km | off |
+        | Gate well | WATER | 2  | 200 |
+        | Mill camp | CAMP  | 9  | 0   |
+
     Scenario: The rest of the day is changed
       When the owner saves day 1:
         | kind   | "RIDE"                                                           |

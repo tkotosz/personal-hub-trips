@@ -32,6 +32,24 @@ final readonly class InventedPlaces
             . "<trk><name>A ride</name><trkseg>$points</trkseg></trk></gpx>\n";
     }
 
+    /**
+     * Without anything of the format: the kind is the symbol such a program has for it.
+     *
+     * @param list<float> $turns
+     * @param list<array<string, string>> $places each with a `name`, a `kind`, where it is `at` and how far `north`
+     */
+    public static function ofAnotherProgram(array $turns, array $places): string
+    {
+        $gpx = self::gpx($turns, $places);
+
+        return str_replace(
+            ['<extensions><place:kind>', '</place:kind></extensions>',
+                ' xmlns:place="https://github.com/tkotosz/gpx/place/1"'],
+            ['<sym>', '</sym>', ''],
+            $gpx,
+        );
+    }
+
     /** @return array{float, float} */
     public static function at(float $km, float $north = 0.0): array
     {

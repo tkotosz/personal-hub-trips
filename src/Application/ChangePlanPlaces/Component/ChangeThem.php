@@ -48,8 +48,8 @@ final readonly class ChangeThem
                 }
                 $route = $command->way->routeOf($day);
                 if ($route === null || $route['fileId'] === null || $route['elsewhere'] === null) {
-                    return PlanMistakes::one([], 'NO_FILE', 'The way has no GPX file that says where its places are: '
-                        . 'give it one with saveTripPlanDay.');
+                    return PlanMistakes::one([], 'NO_FILE', 'The way is not drawn from a GPX file, which would '
+                        . 'have the places: give it one with saveTripPlanDay.');
                 }
                 $made ??= $this->changed($command->changes, $route['fileId']);
                 if ($made instanceof PlanMistakes) {

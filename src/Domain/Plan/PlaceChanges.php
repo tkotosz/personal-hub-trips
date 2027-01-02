@@ -26,7 +26,7 @@ final class PlaceChanges
         $this->places = array_map(fn (GpxPlace $place, int $i): array => [
             'place' => $place,
             'was' => $i,
-            'along' => $this->way->places?->alongMeters[$i] ?? null,
+            'along' => $this->way->places->alongMeters[$i] ?? null,
         ], $places, array_keys($places));
     }
 

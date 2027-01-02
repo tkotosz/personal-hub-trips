@@ -60,8 +60,8 @@ final readonly class ReadAgain
             'line' => $way->line,
             'alongMeters' => $way->alongMeters,
             'heights' => $way->heights,
-            'points' => $way->places?->points,
-            'elsewhere' => $way->places?->elsewhere,
+            'points' => $way->places->points,
+            'elsewhere' => $way->places->elsewhere,
         ];
         $different = array_filter(
             array_keys($inFile),

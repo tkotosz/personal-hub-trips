@@ -336,7 +336,7 @@ final readonly class PlanDay
 
     /**
      * @param callable(Given): ?string $picture
-     * @param ?PlacesOfDay $places null: no file says where its places are, so the sight does
+     * @param ?PlacesOfDay $places null: no way is drawn from a file, so the sight says where it is
      * @param list<Sight> $kept
      * @return Sight
      */

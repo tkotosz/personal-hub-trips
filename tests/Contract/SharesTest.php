@@ -95,9 +95,18 @@ final class SharesTest extends TestCase
         self::assertNull($shares->pictureAt($share->address, 'p2'));
         self::assertSame('c2', $shares->clipAt($share->address, 'p2'));
         self::assertNull($shares->clipAt($share->address, 'p1'));
+        self::assertSame('g1', $shares->fileAt($share->address, 'way'));
+        self::assertNull($shares->fileAt($share->address, 'p1'));
+        self::assertJsonStringEqualsJsonString('[{"number": 1}]', $shares->sightsAt($share->address) ?? '');
         self::assertNull($shares->contentAt($shares->nextAddress()));
         self::assertNull($shares->pictureAt($shares->nextAddress(), 'p1'));
         self::assertNull($shares->clipAt($shares->nextAddress(), 'p2'));
+        self::assertNull($shares->fileAt($shares->nextAddress(), 'way'));
+        self::assertNull($shares->sightsAt($shares->nextAddress()));
+
+        $shares->publish($share, new SharedPage(['name' => 'Over'], []), new DateTimeImmutable(self::NOON));
+        self::assertNull($shares->sightsAt($share->address), 'no plan is shown any more');
+        self::assertNull($shares->fileAt($share->address, 'way'));
     }
 
     /** @param Closure(): array{Shares, Trips} $stores */
@@ -113,6 +122,8 @@ final class SharesTest extends TestCase
         $shares->keep(new Share($trip->id, $old->address, false, false, $old->sharedAt));
         self::assertNull($shares->contentAt($old->address));
         self::assertNull($shares->clipAt($old->address, 'p2'));
+        self::assertNull($shares->fileAt($old->address, 'way'));
+        self::assertNull($shares->sightsAt($old->address));
         $shares->publish($old, self::page('with photos'), new DateTimeImmutable(self::NOON));
         self::assertNull($shares->contentAt($old->address));
 
@@ -150,7 +161,7 @@ final class SharesTest extends TestCase
 
     private static function page(string $name): SharedPage
     {
-        return new SharedPage(['name' => $name], ['p1' => 'f1'], ['p2' => 'c2']);
+        return new SharedPage(['name' => $name], ['p1' => 'f1'], ['p2' => 'c2'], ['way' => 'g1'], [['number' => 1]]);
     }
 
     private static function trip(Trips $trips): Trip

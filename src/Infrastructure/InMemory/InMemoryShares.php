@@ -102,7 +102,19 @@ final class InMemoryShares implements Shares
         return $this->pageAt($address)->clips[$name] ?? null;
     }
 
-    /** What the store of the trips does when one is changed. */
+    public function fileAt(ShareAddress $address, string $name): ?string
+    {
+        return $this->pageAt($address)->files[$name] ?? null;
+    }
+
+    public function sightsAt(ShareAddress $address): ?string
+    {
+        $sights = $this->pageAt($address)?->sights;
+
+        return $sights === null ? null : json_encode($sights);
+    }
+
+    /** What the store of the trips does when one or its plan is changed. */
     public function tripChanged(Uuid $trip): void
     {
         $share = $this->of($trip);

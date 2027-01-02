@@ -20,6 +20,7 @@ use App\Tests\Application\PlanTripContext;
 use App\Tests\Application\PreviewContext;
 use App\Tests\Application\PublicPlansContext;
 use App\Tests\Application\SaveLakeContext;
+use App\Tests\Application\SharedPlanContext;
 use App\Tests\Application\SharingContext;
 use App\Tests\Application\ShowAdventuresContext;
 use App\Tests\Application\ShowLakesContext;
@@ -57,6 +58,7 @@ return new Config()->withProfile(
             ChangeTripContext::class,
             PhotosContext::class,
             SharingContext::class,
+            SharedPlanContext::class,
             ClipsContext::class,
             WalksContext::class,
             CreateTrailContext::class,

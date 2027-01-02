@@ -59,7 +59,7 @@ final class GuestPlanTest extends TestCase
             array_keys(self::first($day, 'versions')),
         );
         self::assertEqualsCanonicalizing(
-            ['name', 'stops', 'minutes', 'distanceMeters'],
+            ['name', 'by', 'stops', 'minutes', 'distanceMeters'],
             array_keys(self::first($day, 'drives')),
         );
         self::assertEqualsCanonicalizing(

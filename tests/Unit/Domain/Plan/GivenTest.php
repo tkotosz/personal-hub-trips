@@ -77,6 +77,14 @@ final class GivenTest extends TestCase
         self::assertSame([null], array_column($day['sights'], 'offMeters'));
     }
 
+    public function testADriveThatWasKeptBeforeItSaidWithWhatIsByCar(): void
+    {
+        $drives = [self::drive(2), self::drive(2, ['by' => 'FERRY'])];
+        $day = PlanDay::fromStore(1, 2, ['kind' => 'TRAVEL', 'drives' => $drives])->fields;
+
+        self::assertSame(['CAR', 'FERRY'], array_column($day['drives'], 'by'));
+    }
+
     /** @return iterable<string, array{array<string, mixed>, list<string>}> a drive, and where it is too much */
     public static function longDrives(): iterable
     {

@@ -22,7 +22,8 @@ use DateTimeImmutable;
  */
 final readonly class GuestCopy
 {
-    public static function of(ShownTrip $shown, Share $share): SharedPage
+    /** @param ?GuestPlan $plan null: none is shown */
+    public static function of(ShownTrip $shown, Share $share, ?GuestPlan $plan): SharedPage
     {
         $trip = $shown->trip;
         $pictures = $clips = [];
@@ -55,7 +56,8 @@ final readonly class GuestCopy
                 array_keys($shown->days),
                 $shown->days,
             ),
-        ], $pictures, $clips);
+            'plan' => $plan?->content,
+        ], $pictures, $clips, $plan->files ?? [], $plan?->sights);
     }
 
     /** @return array<string, mixed> */

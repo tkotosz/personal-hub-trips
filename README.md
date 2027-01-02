@@ -28,7 +28,8 @@ far it is, what was done and what is ahead; and the **lakes** worth riding aroun
   `tripPlan(id)`, and `changeTripPlan`, `saveTripPlanDay`, `drawTripPlanDay`, `choosePlanVersion`, `tickTripTodo`,
   `setDaysOffAllowance`.
 - **For guests of a shared trip**, reached from outside: `GET /trip/<address>/data` (JSON),
-  `GET /trip/<address>/photos/<name>` (WebP) and `GET /trip/<address>/photos/<name>/clip` (MP4). See "Sharing".
+  `GET /trip/<address>/photos/<name>` (WebP), `GET /trip/<address>/photos/<name>/clip` (MP4), and of its plan
+  `GET /trip/<address>/files/<name>` (GPX) and `GET /trip/<address>/sights` (JSON with pictures). See "Sharing".
 - **For visitors of the owner's site**: public GraphQL at `/graphql/public` (`schema/public.graphql`), asked by the
   platform's gateway for visitors: `publicAdventures`, `publicAddress`, `publicTrip`, `publicTrail`, `publicPlans`, and
   `publicLakes`, `publicLakePages`, `publicLakePage` for the lakes. And, reached from outside,
@@ -204,8 +205,14 @@ shared yet.
   page. Photos and notes can be kept out of it. Of a trip of one day a guest also gets when each activity ended and how far
   along the way each photo was taken; in the copy of a longer one these fields are not there.
 - **Photos** have a name of their own at each address. Only those in the copy can be had.
-- **When sharing ends** the address and the copy are deleted. That address, one that never was and a photo that is not on the
-  page get the same 404. Shared again, a trip gets another address.
+- **The plan of the trip** is in it too, as `plan`, until the trip is over and something was done on it; then what was done
+  takes its place. Its fields are named in `src/Application/GuestPlan.php`, and again in `GuestPlanTest`. Never in it: days
+  off and days of work, what is still open, the log, what was left behind, and whether it is on the owner's site. Of its
+  files a guest gets the GPX ones, each by a name of its own at each address: others may be only the owner's. The pictures
+  of the sights are apart (`/sights`), as they are most of a long plan. A plan is shared as a whole: keeping photos or notes
+  out is about what was done.
+- **When sharing ends** the address and the copy are deleted. That address, one that never was and a photo or a file that is
+  not on the page get the same 404. Shared again, a trip gets another address.
 - **A copy is only put in place while the trip is as it was read:** one that was being made while the owner took something
   away is dropped.
 
@@ -343,7 +350,8 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 
 `tkotosz/personal-hub-trips:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`,
 `/graphql/public`, `/health`, `/metrics`, and to be routed from outside: `/trip/<address>/data`,
-`/trip/<address>/photos/<name>` and `/trip/<address>/photos/<name>/clip` for guests, `/pictures/<name>/<small, large,
+`/trip/<address>/photos/<name>`, `/trip/<address>/photos/<name>/clip`, `/trip/<address>/files/<name>` and
+`/trip/<address>/sights` for guests, `/pictures/<name>/<small, large,
 preview or clip>` on the address of the owner's site. It has vips, for the previews.
 
 | Setting | What it is |

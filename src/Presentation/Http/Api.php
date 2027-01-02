@@ -9,7 +9,9 @@ use App\Presentation\Http\GraphQL\PublicGraphQLEndpoint;
 use App\Presentation\Http\Operations\HealthEndpoint;
 use App\Presentation\Http\Operations\MetricsEndpoint;
 use App\Presentation\Http\Shared\SharedClipEndpoint;
+use App\Presentation\Http\Shared\SharedFileEndpoint;
 use App\Presentation\Http\Shared\SharedPictureEndpoint;
+use App\Presentation\Http\Shared\SharedSightsEndpoint;
 use App\Presentation\Http\Shared\SharedTripEndpoint;
 use App\Presentation\Http\Site\SiteClipEndpoint;
 use App\Presentation\Http\Site\SitePictureEndpoint;
@@ -38,6 +40,8 @@ final readonly class Api implements Application
                 HealthEndpoint::class,
                 MetricsEndpoint::class,
                 SharedTripEndpoint::class,
+                SharedSightsEndpoint::class,
+                SharedFileEndpoint::class,
                 SharedPictureEndpoint::class,
                 SharedClipEndpoint::class,
                 // before the pictures: their route takes any last part

@@ -67,6 +67,11 @@ final readonly class PostgresTripPlans implements TripPlans
                 return $plan;
             }
             StoredPlan::write($this->database, $trip, $plan, $before);
+            // guests of a shared trip see its plan
+            $this->database->run(
+                'UPDATE trip_shares SET state = state + 1 WHERE trip = :trip',
+                ['trip' => $trip->asString()],
+            );
 
             return $locked;
         });

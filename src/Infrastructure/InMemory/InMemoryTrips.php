@@ -144,6 +144,7 @@ final class InMemoryTrips implements Trips, TripPlans
             return $plan;
         }
         $this->keep($known, $plan);
+        $this->shares->tripChanged($trip);
 
         return $known;
     }

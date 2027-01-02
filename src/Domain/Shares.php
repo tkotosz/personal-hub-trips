@@ -37,4 +37,10 @@ interface Shares
 
     /** @return ?string the file of the clip of a video in the copy */
     public function clipAt(ShareAddress $address, string $name): ?string;
+
+    /** @return ?string the GPX file in the copy */
+    public function fileAt(ShareAddress $address, string $name): ?string;
+
+    /** @return ?string the sights of the plan in the copy with their pictures, as JSON; null when none is shown there */
+    public function sightsAt(ShareAddress $address): ?string;
 }

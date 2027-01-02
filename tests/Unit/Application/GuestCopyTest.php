@@ -55,19 +55,20 @@ final class GuestCopyTest extends TestCase
     {
         $expected = [
             'name', 'from', 'to', 'timeZone', 'text', 'distanceMeters', 'elevationGainMeters',
-            'elevationLossMeters', 'newTownCount', 'newSummitCount',
+            'elevationLossMeters', 'newTownCount', 'newSummitCount', 'plan',
             ...array_map(static fn (string $field): string => "cover.$field", self::PHOTO),
             ...array_map(static fn (string $field): string => "days.$field", self::DAY),
             ...array_map(static fn (string $field): string => "days.photos.$field", self::PHOTO),
         ];
 
-        self::assertEqualsCanonicalizing($expected, self::fields(GuestCopy::of(self::shown(), self::share())->content));
+        $copy = GuestCopy::of(self::shown(), self::share(), null);
+        self::assertEqualsCanonicalizing($expected, self::fields($copy->content));
     }
 
     public function testWhatATripOfOneDayTellsBesides(): void
     {
-        $longer = GuestCopy::of(self::shown(), self::share())->content;
-        $content = GuestCopy::of(self::shown(days: 1), self::share())->content;
+        $longer = GuestCopy::of(self::shown(), self::share(), null)->content;
+        $content = GuestCopy::of(self::shown(days: 1), self::share(), null)->content;
 
         self::assertSame(
             ['days.activities.endedAt', 'days.photos.alongMeters'],
@@ -84,7 +85,7 @@ final class GuestCopyTest extends TestCase
 
     public function testNothingInItLeadsBackToTheHub(): void
     {
-        $copy = GuestCopy::of(self::shown(), self::share());
+        $copy = GuestCopy::of(self::shown(), self::share(), null);
 
         $content = json_encode($copy->content);
         $secrets = ['secret-activity', 'secret-photo', 'secret-file', 'secret-clip', 'secret-trip', 'Left out'];
@@ -96,7 +97,7 @@ final class GuestCopyTest extends TestCase
         self::assertSame([array_key_first($copy->pictures) => 'secret-clip'], $copy->clips);
         self::assertNotSame(
             array_keys($copy->pictures),
-            array_keys(GuestCopy::of(self::shown(), self::share('BBBBBBBBBBBBBBBBBBBBBB'))->pictures),
+            array_keys(GuestCopy::of(self::shown(), self::share('BBBBBBBBBBBBBBBBBBBBBB'), null)->pictures),
             'at another address a photo has another name',
         );
     }
@@ -106,13 +107,13 @@ final class GuestCopyTest extends TestCase
         $share = self::share();
         $without = new Share($share->trip, $share->address, false, true, $share->sharedAt);
 
-        $copy = GuestCopy::of(self::shown(), $without);
+        $copy = GuestCopy::of(self::shown(), $without, null);
         self::assertSame([[], []], [$copy->pictures, $copy->clips]);
     }
 
     public function testTheMainPhotoOfADayIsNamedAsThePhotoIs(): void
     {
-        $days = GuestCopy::of(self::shown(), self::share())->content['days'];
+        $days = GuestCopy::of(self::shown(), self::share(), null)->content['days'];
 
         self::assertIsArray($days);
         self::assertIsArray($days[0]);

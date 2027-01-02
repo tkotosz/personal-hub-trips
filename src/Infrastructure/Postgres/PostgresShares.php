@@ -15,7 +15,7 @@ use RuntimeException;
 
 use function Safe\json_encode;
 
-/** The shares in the table `trip_shares`. `PostgresTrips` moves the state on with every change of a trip. */
+/** The shares in the table `trip_shares`. `PostgresTrips` and `PostgresTripPlans` move the state on with every change. */
 final readonly class PostgresShares implements Shares
 {
     public function __construct(private Database $database)
@@ -49,7 +49,8 @@ final readonly class PostgresShares implements Shares
             . ' VALUES (:trip, :address, :with_photos, :with_notes, :shared_at, 1)'
             . ' ON CONFLICT (trip) DO UPDATE SET address = EXCLUDED.address, with_photos = EXCLUDED.with_photos,'
             . ' with_notes = EXCLUDED.with_notes, shared_at = EXCLUDED.shared_at, state = trip_shares.state + 1,'
-            . ' content = NULL, pictures = NULL, clips = NULL, copied_state = NULL, copied_at = NULL, tried_at = NULL',
+            . ' content = NULL, pictures = NULL, clips = NULL, files = NULL, sights = NULL,'
+            . ' copied_state = NULL, copied_at = NULL, tried_at = NULL',
             [
                 'trip' => $share->trip->asString(),
                 'address' => $share->address->asString(),
@@ -68,13 +69,15 @@ final readonly class PostgresShares implements Shares
     public function publish(Share $share, SharedPage $page, DateTimeImmutable $now): void
     {
         $this->database->run(
-            'UPDATE trip_shares SET content = :content, pictures = :pictures, clips = :clips, copied_state = state,'
-            . ' copied_at = :now'
+            'UPDATE trip_shares SET content = :content, pictures = :pictures, clips = :clips, files = :files,'
+            . ' sights = :sights, copied_state = state, copied_at = :now'
             . ' WHERE trip = :trip AND address = :address AND state = :state',
             [
                 'content' => json_encode($page->content),
                 'pictures' => json_encode((object) $page->pictures),
                 'clips' => json_encode((object) $page->clips),
+                'files' => json_encode((object) $page->files),
+                'sights' => $page->sights === null ? null : json_encode($page->sights),
                 'now' => Times::write($now),
                 'trip' => $share->trip->asString(),
                 'address' => $share->address->asString(),
@@ -90,15 +93,25 @@ final readonly class PostgresShares implements Shares
 
     public function pictureAt(ShareAddress $address, string $name): ?string
     {
-        return $this->fileAt('pictures', $address, $name);
+        return $this->namedIn('pictures', $address, $name);
     }
 
     public function clipAt(ShareAddress $address, string $name): ?string
     {
-        return $this->fileAt('clips', $address, $name);
+        return $this->namedIn('clips', $address, $name);
     }
 
-    private function fileAt(string $column, ShareAddress $address, string $name): ?string
+    public function fileAt(ShareAddress $address, string $name): ?string
+    {
+        return $this->namedIn('files', $address, $name);
+    }
+
+    public function sightsAt(ShareAddress $address): ?string
+    {
+        return $this->rowAt('sights', $address)?->textOrNull('sights');
+    }
+
+    private function namedIn(string $column, ShareAddress $address, string $name): ?string
     {
         $row = $this->rowAt($column, $address);
         $file = $row?->textOrNull($column) === null ? null : $row->byName($column)[$name] ?? null;

@@ -19,6 +19,7 @@ final readonly class PublishCopy
     public function __construct(
         private ReadThumbnails $thumbnails,
         private Shares $shares,
+        private PlanForGuests $plans,
         private SiteCopies $site,
         private ClockInterface $clock,
     ) {
@@ -29,7 +30,11 @@ final readonly class PublishCopy
         $shown = ($this->thumbnails)($shown);
         // null: the owner stopped sharing it meanwhile
         if ($shown instanceof ShownTrip && $shown->share !== null) {
-            $this->shares->publish($shown->share, GuestCopy::of($shown, $shown->share), $this->clock->now());
+            $this->shares->publish(
+                $shown->share,
+                GuestCopy::of($shown, $shown->share, $this->plans->of($shown, $shown->share)),
+                $this->clock->now(),
+            );
         }
         if ($shown->site !== null) {
             $this->site->publish($shown, $shown->site->state);

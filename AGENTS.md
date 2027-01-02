@@ -26,7 +26,7 @@ when a release needs a new setting, container or event label, which then changes
   step that threw carries `runId` beside `traceId`. Use cases run from resolvers through
   `Pipelines::run()`, so they are kept, logged and traced as requests are. The tests keep no runs
   (`TestContainer`: `Traces => null`). The volume is listed in `personal-hub.writable-volumes` there.
-- **What guests of a shared trip get** is named field by field in `GuestCopy`, and again in its test. Never give them a
+- **What guests of a shared trip get** is named field by field in `GuestCopy`, of its plan in `GuestPlan`, and again in their tests. Never give them a
   read model as it is, an id of the hub, or an answer that depends on another service. Only the endpoints in
   `src/Presentation/Http/Shared/` and `Site/` are routed from outside, by their exact paths (personal-hub's
   `services/trips.yaml` and `services/site.yaml`).
@@ -63,7 +63,7 @@ when a release needs a new setting, container or event label, which then changes
   missing ones (`MakePreview`) only in a round without a copy or a list of the lakes to make; no failure of theirs breaks a round.
 - **A clip is streamed, never read as a string** (`Clips`, not `Files`), and no answer to a player is longer than
   `ClipAnswer::PART`: it has to fit into the connection's buffers, or a few paused players stop the whole service.
-- Every change of a trip moves the state of its share on, and that of a trip, a trail or a lake the state of its page on the
+- Every change of a trip or its plan moves the state of its share on, and that of a trip, a trail or a lake the state of its page on the
   site (`SiteState`, called by `PostgresTrips`, `PostgresTrails` and `PostgresLakes`). A copy counts only for the state it was
   made of.
 - The service publishes and consumes no events: no outbox, no broker connection, no event labels. A

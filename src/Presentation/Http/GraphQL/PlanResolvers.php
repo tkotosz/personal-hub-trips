@@ -8,10 +8,14 @@ use App\Application\AllowDaysOff\AllowDaysOff;
 use App\Application\AllowDaysOff\Data\DaysToAllow;
 use App\Application\ChangePlan\ChangePlan;
 use App\Application\ChangePlan\Data\PlanChange;
+use App\Application\ChangePlanPlaces\ChangePlanPlaces;
+use App\Application\ChangePlanPlaces\Data\PlacesToChange;
 use App\Application\ChoosePlanVersion\ChoosePlanVersion;
 use App\Application\ChoosePlanVersion\Data\VersionToChoose;
 use App\Application\DrawPlanDay\Data\DayToDraw;
 use App\Application\DrawPlanDay\DrawPlanDay;
+use App\Application\MakeGarminFile\Data\WayFile;
+use App\Application\MakeGarminFile\MakeGarminFile;
 use App\Application\SavePlanDay\Data\DayToSave;
 use App\Application\SavePlanDay\SavePlanDay;
 use App\Application\ShowPlan\Data\PlanQuery;
@@ -25,6 +29,7 @@ use App\Application\TickTodo\TickTodo;
 use App\Domain\NoSuchTrip;
 use App\Domain\Plan\PlanMistake;
 use App\Domain\Plan\PlanMistakes;
+use App\Domain\Plan\WayOfDay;
 use App\Domain\Trip;
 use RuntimeException;
 use Turnout\Pipeline\BrokenPipe;
@@ -43,9 +48,13 @@ final readonly class PlanResolvers
         return [
             'Query.tripYear' => fn (mixed $root, array $args): array => $this->year(self::number($args, 'year')),
             'Query.tripPlan' => fn (mixed $root, array $args): ?array => $this->plan(self::text($args, 'id')),
+            'Query.tripPlanGarminFile' => fn (mixed $root, array $args): ?string
+                => $this->garminFile(self::text($args, 'tripId'), self::text($args, 'fileId')),
             'Mutation.changeTripPlan' => fn (mixed $root, array $args): array => $this->change(self::input($args)),
             'Mutation.saveTripPlanDay' => fn (mixed $root, array $args): array => $this->saveDay(self::input($args)),
             'Mutation.drawTripPlanDay' => fn (mixed $root, array $args): array => $this->drawDay(self::input($args)),
+            'Mutation.changeTripPlanPlaces' => fn (mixed $root, array $args): array
+                => $this->changePlaces(self::input($args)),
             'Mutation.choosePlanVersion' => fn (mixed $root, array $args): array => $this->changed(
                 $this->pipelines->run(ChoosePlanVersion::class, new VersionToChoose(
                     self::text($args, 'tripId'),
@@ -142,6 +151,37 @@ final readonly class PlanResolvers
             is_int($input['version'] ?? null) ? $input['version'] : null,
             self::text($input, 'fileId'),
         )), ['input']);
+    }
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function changePlaces(array $input): array
+    {
+        $keys = ['tripId', 'number', 'version', 'ofVersion', 'ofOtherWay'];
+
+        return $this->changed($this->pipelines->run(ChangePlanPlaces::class, new PlacesToChange(
+            self::text($input, 'tripId'),
+            self::number($input, 'number'),
+            self::number($input, 'version'),
+            new WayOfDay(
+                is_int($input['ofVersion'] ?? null) ? $input['ofVersion'] : null,
+                is_int($input['ofOtherWay'] ?? null) ? $input['ofOtherWay'] : null,
+            ),
+            array_diff_key($input, array_flip($keys)),
+        )), ['input']);
+    }
+
+    private function garminFile(string $trip, string $file): ?string
+    {
+        $made = $this->pipelines->run(MakeGarminFile::class, new WayFile($trip, $file));
+
+        return match (true) {
+            $made instanceof BrokenPipe => throw self::failure($made),
+            $made instanceof NoSuchTrip => null,
+            default => $made->gpx,
+        };
     }
 
     /** @return array<string, mixed> */

@@ -8,12 +8,17 @@ use App\Application\AllowDaysOff\AllowDaysOff;
 use App\Application\AllowDaysOff\Data\DaysToAllow;
 use App\Application\ChangePlan\ChangePlan;
 use App\Application\ChangePlan\Data\PlanChange;
+use App\Application\ChangePlanPlaces\ChangePlanPlaces;
+use App\Application\ChangePlanPlaces\Data\PlacesToChange;
 use App\Application\ChoosePlanVersion\ChoosePlanVersion;
 use App\Application\ChoosePlanVersion\Data\VersionToChoose;
 use App\Application\CreateTrip\CreateTrip;
 use App\Application\CreateTrip\Data\TripToCreate;
 use App\Application\DrawPlanDay\Data\DayToDraw;
 use App\Application\DrawPlanDay\DrawPlanDay;
+use App\Application\MakeGarminFile\Data\GarminFile;
+use App\Application\MakeGarminFile\Data\WayFile;
+use App\Application\MakeGarminFile\MakeGarminFile;
 use App\Application\SavePlanDay\Data\DayToSave;
 use App\Application\SavePlanDay\SavePlanDay;
 use App\Application\ShowPlan\Data\PlanQuery;
@@ -36,6 +41,7 @@ use App\Domain\Plan\PlanMistake;
 use App\Domain\Plan\PlanMistakes;
 use App\Domain\Plan\PlannedTrip;
 use App\Domain\Plan\TripPlan;
+use App\Domain\Plan\WayOfDay;
 use App\Domain\TimeZone;
 use App\Domain\Trip;
 use App\Domain\Uuid;
@@ -220,6 +226,21 @@ final class AdminGraphQLPlansTest extends TestCase
             new DayToDraw('x', 1, 2, 'f1'),
             'drawTripPlanDay(input: { tripId: "x", number: 1, version: 2, fileId: "f1" })',
         ];
+        yield 'the places of a day' => [
+            ChangePlanPlaces::class,
+            new PlacesToChange('x', 1, 2, new WayOfDay(), [
+                'add' => [],
+                'change' => [['name' => 'Mill', 'note' => 'Shut']],
+                'remove' => [['name' => 'Gate', 'alongMeters' => 5]],
+            ]),
+            'changeTripPlanPlaces(input: { tripId: "x", number: 1, version: 2,'
+                . ' change: [{ name: "Mill", note: "Shut" }], remove: [{ name: "Gate", alongMeters: 5 }] })',
+        ];
+        yield 'the places of another way' => [
+            ChangePlanPlaces::class,
+            new PlacesToChange('x', 1, 2, new WayOfDay(null, 3), ['add' => [], 'change' => [], 'remove' => []]),
+            'changeTripPlanPlaces(input: { tripId: "x", number: 1, version: 2, ofOtherWay: 3 })',
+        ];
         yield 'another version' => [
             ChoosePlanVersion::class,
             new VersionToChoose('x', 1, 2),
@@ -262,6 +283,22 @@ final class AdminGraphQLPlansTest extends TestCase
         self::assertSame(['data' => ['a' => ['plan' => null, 'userErrors' => [
             ['path' => [...$at, 'tripId'], 'code' => 'NOT_FOUND', 'message' => 'There is no such trip.'],
         ]]]], self::ask($mutation, [$useCase => StandIn::giving(new NoSuchTrip())]));
+    }
+
+    public function testTheFileForGarmin(): void
+    {
+        $query = '{ tripPlanGarminFile(tripId: "x", fileId: "f1") }';
+        $make = StandIn::giving(new GarminFile('<gpx/>'));
+
+        self::assertSame(
+            ['data' => ['tripPlanGarminFile' => '<gpx/>']],
+            self::ask($query, [MakeGarminFile::class => $make]),
+        );
+        self::assertEquals(new WayFile('x', 'f1'), $make->received());
+        self::assertSame(
+            ['data' => ['tripPlanGarminFile' => null]],
+            self::ask($query, [MakeGarminFile::class => StandIn::giving(new NoSuchTrip())]),
+        );
     }
 
     public function testDaysOff(): void

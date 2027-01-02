@@ -37,7 +37,7 @@ final class GuestPlanTest extends TestCase
     ];
     private const array ROUTE = [
         'distanceMeters', 'climbMeters', 'line', 'alongMeters', 'heights', 'unpaved', 'facts', 'towns', 'points',
-        'fileName', 'file',
+        'fileName', 'file', 'garminFile',
     ];
 
     public function testTheFieldsGuestsGetAndNoOther(): void
@@ -91,7 +91,8 @@ final class GuestPlanTest extends TestCase
         $route = self::first($copy->content, 'days')['route'];
         self::assertIsArray($route);
 
-        self::assertSame(['ticket-1', 'mill.gpx'], array_values($copy->files));
+        self::assertSame(['ticket-1', 'mill.gpx', 'garmin:mill.gpx'], array_values($copy->files));
+        self::assertSame(['id' => array_search('garmin:mill.gpx', $copy->files, true)], $route['garminFile']);
         self::assertSame(['id' => array_search('mill.gpx', $copy->files, true)], $route['file']);
         self::assertSame([], array_intersect_key($copy->files, self::copy('BBBBBBBBBBBBBBBBBBBBBB')->files));
     }
@@ -101,7 +102,7 @@ final class GuestPlanTest extends TestCase
         $copy = self::copy(gpx: []);
 
         self::assertSame([], $copy->content['files']);
-        self::assertSame(['mill.gpx'], array_values($copy->files));
+        self::assertSame(['mill.gpx', 'garmin:mill.gpx'], array_values($copy->files));
     }
 
     public function testThePicturesOfTheSightsAreApart(): void

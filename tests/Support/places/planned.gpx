@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="by hand" xmlns="http://www.topografix.com/GPX/1/1" xmlns:place="https://github.com/tkotosz/gpx/place/1">
+  <wpt lat="39.8" lon="2.9">
+    <name>Start</name>
+    <type>generic</type>
+  </wpt>
+  <wpt lat="39.79802" lon="2.90312">
+    <name>Spar</name>
+    <cmt>convenience_store</cmt>
+    <desc>Closed in **winter**.</desc>
+    <link href="https://example.org/spar"/>
+    <type>store</type>
+    <extensions>
+      <place:kind>shop</place:kind>
+      <place:opening>Mo-Sa 08:00-20:00</place:opening>
+    </extensions>
+  </wpt>
+  <wpt lat="39.80005" lon="2.9061">
+    <name>Water</name>
+    <cmt>water</cmt>
+    <type>water</type>
+    <extensions>
+      <place:kind>water</place:kind>
+    </extensions>
+  </wpt>
+  <wpt lat="39.80007" lon="2.9063">
+    <name>Forn Vell</name>
+    <cmt>food</cmt>
+    <desc>Ask for [the cake](https://example.org/cake)</desc>
+    <type>food</type>
+    <extensions>
+      <place:kind>bakery</place:kind>
+    </extensions>
+  </wpt>
+  <wpt lat="39.8005" lon="2.9142">
+    <name>Chapel &amp; well</name>
+    <cmt>monument</cmt>
+    <type>overlook</type>
+    <extensions>
+      <place:kind>sight</place:kind>
+    </extensions>
+  </wpt>
+  <wpt lat="39.807" lon="2.9155">
+    <name>Viewpoint</name>
+    <cmt>viewpoint</cmt>
+    <type>overlook</type>
+    <extensions>
+      <place:kind>view</place:kind>
+    </extensions>
+  </wpt>
+  <wpt lat="39.8035" lon="2.9153">
+    <name>Camping Pinar</name>
+    <cmt>camping</cmt>
+    <desc>Pitches under the trees.</desc>
+    <type>campsite</type>
+    <extensions>
+      <place:kind>camp</place:kind>
+    </extensions>
+  </wpt>
+  <wpt lat="39.8033" lon="2.9148">
+    <name>Drinking water: Old tap</name>
+    <cmt>water</cmt>
+    <type>water</type>
+    <extensions>
+      <place:kind>water</place:kind>
+    </extensions>
+  </wpt>
+  <wpt lat="39.8125" lon="2.9215">
+    <name>Cave, upper entrance</name>
+    <cmt>monument</cmt>
+    <desc>Steep at the end.</desc>
+    <type>overlook</type>
+    <extensions>
+      <place:kind>sight</place:kind>
+      <place:turnoff lat="39.8" lon="2.9216" meters="1600"/>
+    </extensions>
+  </wpt>
+  <wpt lat="39.7992" lon="2.9335">
+    <name>Cala Petita</name>
+    <cmt>swimming</cmt>
+    <type>generic</type>
+    <extensions>
+      <place:kind>swim</place:kind>
+    </extensions>
+  </wpt>
+  <wpt lat="39.85" lon="2.99">
+    <name>Museum of Salt</name>
+    <cmt>monument</cmt>
+    <desc>By bus in the evening.</desc>
+    <type>overlook</type>
+    <extensions>
+      <place:kind>sight</place:kind>
+      <place:elsewhere/>
+    </extensions>
+  </wpt>
+  <wpt lat="39.8009" lon="2.94">
+    <name>Bar Sol</name>
+    <cmt>food</cmt>
+    <type>danger</type>
+  </wpt>
+  <trk><name>An invented day</name><trkseg>
+    <trkpt lat="39.80000" lon="2.90000"><ele>20.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90060"><ele>20.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90120"><ele>21.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90180"><ele>21.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90240"><ele>22.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90300"><ele>22.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90360"><ele>23.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90420"><ele>23.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90480"><ele>24.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90540"><ele>24.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90600"><ele>25.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90660"><ele>25.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90720"><ele>26.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90780"><ele>26.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90840"><ele>27.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90900"><ele>27.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.90960"><ele>28.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91020"><ele>28.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91080"><ele>29.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91140"><ele>29.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91200"><ele>30.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91260"><ele>30.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91320"><ele>31.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91380"><ele>31.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91440"><ele>32.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91500"><ele>32.5</ele></trkpt>
+    <trkpt lat="39.80050" lon="2.91500"><ele>33.0</ele></trkpt>
+    <trkpt lat="39.80100" lon="2.91500"><ele>33.5</ele></trkpt>
+    <trkpt lat="39.80150" lon="2.91500"><ele>34.0</ele></trkpt>
+    <trkpt lat="39.80200" lon="2.91500"><ele>34.5</ele></trkpt>
+    <trkpt lat="39.80250" lon="2.91500"><ele>35.0</ele></trkpt>
+    <trkpt lat="39.80300" lon="2.91500"><ele>35.5</ele></trkpt>
+    <trkpt lat="39.80350" lon="2.91500"><ele>36.0</ele></trkpt>
+    <trkpt lat="39.80400" lon="2.91500"><ele>36.5</ele></trkpt>
+    <trkpt lat="39.80450" lon="2.91500"><ele>37.0</ele></trkpt>
+    <trkpt lat="39.80500" lon="2.91500"><ele>37.5</ele></trkpt>
+    <trkpt lat="39.80550" lon="2.91500"><ele>38.0</ele></trkpt>
+    <trkpt lat="39.80600" lon="2.91500"><ele>38.5</ele></trkpt>
+    <trkpt lat="39.80550" lon="2.91500"><ele>39.0</ele></trkpt>
+    <trkpt lat="39.80500" lon="2.91500"><ele>39.5</ele></trkpt>
+    <trkpt lat="39.80450" lon="2.91500"><ele>40.0</ele></trkpt>
+    <trkpt lat="39.80400" lon="2.91500"><ele>40.5</ele></trkpt>
+    <trkpt lat="39.80350" lon="2.91500"><ele>41.0</ele></trkpt>
+    <trkpt lat="39.80300" lon="2.91500"><ele>41.5</ele></trkpt>
+    <trkpt lat="39.80250" lon="2.91500"><ele>42.0</ele></trkpt>
+    <trkpt lat="39.80200" lon="2.91500"><ele>42.5</ele></trkpt>
+    <trkpt lat="39.80150" lon="2.91500"><ele>43.0</ele></trkpt>
+    <trkpt lat="39.80100" lon="2.91500"><ele>43.5</ele></trkpt>
+    <trkpt lat="39.80050" lon="2.91500"><ele>44.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91500"><ele>44.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91560"><ele>45.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91620"><ele>45.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91680"><ele>46.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91740"><ele>46.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91800"><ele>47.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91860"><ele>47.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91920"><ele>48.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.91980"><ele>48.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92040"><ele>49.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92100"><ele>49.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92160"><ele>50.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92220"><ele>50.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92280"><ele>51.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92340"><ele>51.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92400"><ele>52.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92460"><ele>52.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92520"><ele>53.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92580"><ele>53.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92640"><ele>54.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92700"><ele>54.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92760"><ele>55.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92820"><ele>55.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92880"><ele>56.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.92940"><ele>56.5</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.93000"><ele>57.0</ele></trkpt>
+    <trkpt lat="39.80000" lon="2.93700"><ele>57.5</ele></trkpt>
+    <trkpt lat="39.80030" lon="2.93780"><ele>58.0</ele></trkpt>
+    <trkpt lat="39.80060" lon="2.93860"><ele>58.5</ele></trkpt>
+    <trkpt lat="39.80090" lon="2.93940"><ele>59.0</ele></trkpt>
+    <trkpt lat="39.80120" lon="2.94020"><ele>59.5</ele></trkpt>
+    <trkpt lat="39.80150" lon="2.94100"><ele>60.0</ele></trkpt>
+    <trkpt lat="39.80180" lon="2.94180"><ele>60.5</ele></trkpt>
+    <trkpt lat="39.80210" lon="2.94260"><ele>61.0</ele></trkpt>
+    <trkpt lat="39.80240" lon="2.94340"><ele>61.5</ele></trkpt>
+    <trkpt lat="39.80270" lon="2.94420"><ele>62.0</ele></trkpt>
+    <trkpt lat="39.80300" lon="2.94500"><ele>62.5</ele></trkpt>
+  </trkseg></trk>
+</gpx>

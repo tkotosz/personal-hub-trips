@@ -11,6 +11,7 @@ use App\Domain\InvalidValue;
 use App\Domain\NoSuchTrip;
 use App\Domain\Plan\PlanMistakes;
 use App\Domain\Plan\TripPlan;
+use App\Domain\Plan\WayOfDay;
 use App\Domain\Trip;
 
 final readonly class DrawIt
@@ -31,10 +32,10 @@ final readonly class DrawIt
                 if ($file instanceof InvalidValue) {
                     return PlanMistakes::one([$file->field], $file->code, $file->message);
                 }
-                $day = $plan->day($command->number)->drawn($command->version, $file);
+                $day = FindPlan::noSuchDay($trip, $command->number)
+                    ?? $plan->day($command->number)->drawn(new WayOfDay($command->version), $file);
 
-                return FindPlan::noSuchDay($trip, $command->number)
-                    ?? ($day === null ? PlanMistakes::noSuchVersion() : $plan->withDay($day));
+                return $day instanceof PlanMistakes ? $day : $plan->withDay($day);
             },
         );
     }

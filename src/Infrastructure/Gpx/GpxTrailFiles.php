@@ -12,8 +12,10 @@ use App\Domain\Files;
 use App\Domain\HubId;
 use App\Domain\InvalidValue;
 use App\Domain\Plan\DrawnWay;
+use App\Domain\Plan\GpxPlace;
 use App\Domain\TrailFiles;
 use App\Domain\TrailLine;
+use DOMElement;
 use XMLReader;
 
 /**
@@ -47,7 +49,7 @@ final readonly class GpxTrailFiles implements TrailFiles
 
         return $drawn instanceof InvalidValue ? $drawn : DrawnWay::along(array_merge(
             ...array_map(static fn (DrawnStage $track): array => $track->points, $drawn[0]),
-        ));
+        ), self::places($gpx));
     }
 
     public function lake(HubId $file): DrawnWater|InvalidValue
@@ -56,6 +58,28 @@ final readonly class GpxTrailFiles implements TrailFiles
         $drawn = $gpx instanceof InvalidValue ? $gpx : self::drawn($gpx);
 
         return $drawn instanceof InvalidValue ? $drawn : DrawnWater::of($drawn[0]);
+    }
+
+    /** @return ?list<GpxPlace> null when the file does not say where they really are */
+    private static function places(string $gpx): ?array
+    {
+        if (!str_contains($gpx, Waypoint::PLACE)) {
+            return null;
+        }
+        $reader = XMLReader::fromString($gpx, null, LIBXML_NONET | LIBXML_COMPACT);
+        $places = [];
+        while ($reader->read()) {
+            if ($reader->nodeType !== XMLReader::ELEMENT || $reader->depth !== 1 || $reader->localName !== 'wpt') {
+                continue;
+            }
+            $element = $reader->expand();
+            $place = $element instanceof DOMElement ? new Waypoint($element)->place() : null;
+            if ($place !== null) {
+                $places[] = $place;
+            }
+        }
+
+        return $places;
     }
 
     private function text(HubId $file): string|InvalidValue

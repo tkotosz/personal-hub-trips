@@ -35,6 +35,8 @@ final readonly class DrawnWay
      * @param string $line encoded
      * @param list<int> $alongMeters how far each point is, ferries not counted
      * @param list<int> $heights
+     * @param ?PlacesOnWay $places null when the file does not say where its places are
+     * @param MeasuredWay $way with all of its points
      */
     private function __construct(
         public float $meters,
@@ -42,11 +44,16 @@ final readonly class DrawnWay
         public string $line,
         public array $alongMeters,
         public array $heights,
+        public ?PlacesOnWay $places,
+        public MeasuredWay $way,
     ) {
     }
 
-    /** @param list<array{float, float, ?float}> $points latitude and longitude in degrees, height in meters */
-    public static function along(array $points): self|InvalidValue
+    /**
+     * @param list<array{float, float, ?float}> $points latitude and longitude in degrees, height in meters
+     * @param ?list<GpxPlace> $places in the order of the file; null when it does not say where they are
+     */
+    public static function along(array $points, ?array $places = null): self|InvalidValue
     {
         $way = [];
         foreach ($points as [$latitude, $longitude, $height]) {
@@ -74,6 +81,15 @@ final readonly class DrawnWay
             return self::noLine('It has more gaps than a day has ferries.');
         }
 
+        $measured = new MeasuredWay(
+            array_map(static fn (array $point): array => [$point[0]->latitude, $point[0]->longitude], $way),
+            $along,
+        );
+        $onWay = $places === null ? null : PlacesOnWay::of($places, $measured);
+        if ($onWay instanceof InvalidValue) {
+            return $onWay;
+        }
+
         return new self(
             round($meters, 1),
             self::climb(array_column($way, 1), $isFerry),
@@ -81,6 +97,8 @@ final readonly class DrawnWay
                 => [$way[$i][0]->latitude, $way[$i][0]->longitude], $shown)),
             array_map(static fn (int $i): int => (int) round($along[$i]), $shown),
             array_map(static fn (int $i): int => (int) round($way[$i][1]), $shown),
+            $onWay,
+            $measured,
         );
     }
 

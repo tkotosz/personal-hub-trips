@@ -8,6 +8,9 @@ use BackedEnum;
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
+use DOMDocument;
+use DOMElement;
+use DOMText;
 use Exception;
 use InvalidArgumentException;
 use PDO;
@@ -91,6 +94,10 @@ final class Layers
                 Selector::inNamespace('Safe'),
                 // the lines of trails are read with it
                 Selector::classname(XMLReader::class),
+                // and the places in GPX files of plans are changed with it
+                Selector::classname(DOMDocument::class),
+                Selector::classname(DOMElement::class),
+                Selector::classname(DOMText::class),
                 // the platform's services are asked with it
                 Selector::inNamespace('Symfony\Contracts\HttpClient'),
                 Selector::classname(Exception::class),

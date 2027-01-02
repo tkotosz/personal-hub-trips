@@ -149,15 +149,27 @@ what the owner had said about it is kept with it.
   way, and the departures of a ferry in that of the day.
 - **Around a day** stand what to look out for (`warnings`), the ways to its start and home (`drives`, each `by` car,
   train, bus or ferry, with two stops or more, and with its line when somebody looked it up) and pages elsewhere
-  (`links`). A sight may say where on the way it is (`alongMeters`, `offMeters`). A drive that is given without its line
+  (`links`). A drive that is given without its line
   has none. What is not settled is a to-do of the trip: the two `open` lists are deprecated, and still kept and
   answered.
 - **An outing on a trail** is planned like any trip: its plan names the trail (`trailId`) and the stages it is for
   (`stages`). See "How far a trail is" for what happens once it is done.
 - **A way comes from a GPX file** in this service's own folder of the hub's files, or from one that is given as text
   (`gpx`, at most 2 MB): that one is put there as it is, to the last byte (`trips/<trip>/<file name>`), once everything else
-  given with it is right. The page gets at most 600 points of it, the bike computer the file. Given with a line of its own,
-  the file is only kept: it may have no heights, or no track.
+  given with it is right. The page gets at most 600 points of it. Given with a line of its own, the file is only kept: it
+  may have no heights, or no track.
+- **The places along a way come from the same file**, each where it really is, in the
+  [planned route format](https://github.com/tkotosz/gpx/blob/main/docs/format.md). Where the way passes one and how far off it is are
+  worked out, and the order of the file says which time is meant where the way comes along twice. Nothing else can say them:
+  other `points`, or another `line`, than the file has are refused (`FROM_FILE`). A sight of the day is where the place of
+  its name is; a change that would lose that place is refused, unless the sight is said to have none (`hasNoPlace`).
+  `changeTripPlanPlaces` adds, changes and takes away places: the way gets a new file with them. `plans:check` reads all
+  files again and says whether the plans still have what is in them. A file that does not use that format gives only the
+  way; its places are then given in `points`.
+- **The file for Garmin is made when it is asked for** (`tripPlanGarminFile`, and for guests `garminFile`), and never kept:
+  Garmin Connect leaves out every place that is not exactly on the track, so each goes onto it there. The rules are in the
+  same format. `gpx fix` of that repository follows them too, and both are tested with the example in
+  `tests/Support/places/`.
 - **No file in the hub is ever replaced**, as a plan may still have it: a new one of the same name gets a number
   (`mill (2).gpx`). One that a day no longer has, or that came with a change that was refused after all, stays there.
 - **A ferry is no riding:** more than a kilometer between two points, in a file that has them much closer elsewhere, or
@@ -209,7 +221,8 @@ shared yet.
 - **The plan of the trip** is in it too, as `plan`, until the trip is over and something was done on it; then what was done
   takes its place. Its fields are named in `src/Application/GuestPlan.php`, and again in `GuestPlanTest`. Never in it: days
   off and days of work, what is still open, the log, what was left behind, and whether it is on the owner's site. Of its
-  files a guest gets the GPX ones, each by a name of its own at each address: others may be only the owner's. The pictures
+  files a guest gets the GPX ones, each by a name of its own at each address, and those of ways by another one as Garmin needs
+  them: others may be only the owner's. The pictures
   of the sights are apart (`/sights`), as they are most of a long plan. A plan is shared as a whole: keeping photos or notes
   out is about what was done.
 - **When sharing ends** the address and the copy are deleted. That address, one that never was and a photo or a file that is
@@ -371,6 +384,7 @@ preview or clip>` on the address of the owner's site. It has vips, for the previ
 |---|---|
 | (the image's own) | The HTTP server |
 | `vendor/bin/turnout db:migrate` | Once before each new version starts |
+| `vendor/bin/turnout plans:check` | By hand: whether the ways and places of all plans are those of their GPX files; it changes nothing |
 | `vendor/bin/turnout plans:fill` | By hand: makes or fills in a planned trip from a document ("Filling in a plan") |
 | `vendor/bin/turnout shares:renew` | Always running, once: keeps the copies of shared trips and of the owner's site up to date, the list of the lakes there too, and makes the previews of its pages |
 
@@ -380,7 +394,7 @@ It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `trips-
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/` (`ShowTrip`, `CreateTrip`,
 `ChoosePhotos`, …), `src/Infrastructure/` (PostgreSQL, the platform's services, GPX files, vips,
-in memory), and the ways in: `src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`, `plans:fill`,
+in memory), and the ways in: `src/Presentation/Http/` and `src/Presentation/Cli/` (`db:migrate`, `plans:check`, `plans:fill`,
 `shares:renew`). The five kinds of tests: `features/` (Behat),
 `tests/Unit/`, `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`. Every trip and trail in
 them is invented.

@@ -36,9 +36,6 @@ final readonly class SaveIt
         return $before->version === $command->version
             ? Given::from($command->day, static fn (Given $given): TripPlan
                 => $plan->withDay(PlanDay::read($given, $before, $files)), ['day'])
-            : PlanMistakes::one(['version'], 'CHANGED', sprintf(
-                'The day was changed since it was read: it is version %d now.',
-                $before->version,
-            ));
+            : PlanMistakes::changedMeanwhile($before->version);
     }
 }
